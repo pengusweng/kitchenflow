@@ -141,7 +141,7 @@ model IdempotencyKey {
 
   user User @relation("IdempotencyKeyUser", fields: [user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([user_id, key])
+  @@unique([user_id, key], name: "user_key")
   @@index([expires_at])
   @@map("idempotency_keys")
 }
