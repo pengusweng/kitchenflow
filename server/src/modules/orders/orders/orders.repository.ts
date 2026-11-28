@@ -12,7 +12,7 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import type { OrderItemsService } from '../order-items/order-items.service';
-import type { CreateOrderDTO } from './dto/order.dto';
+import type { CreateOrderDTO } from './dto/create-order.dto';
 
 const includeOrder = {
   order_items_order: { include: { order_item_modifiers_order_item: true } },
@@ -23,14 +23,11 @@ export type SavedOrder = Prisma.OrderGetPayload<{
   include: typeof includeOrder;
 }>;
 
-type CreateOrderContext = {
+export type CreateOrderContext = {
   actorId: string;
+  orderDate: Date;
+  orderNumber: number;
   orderCode: string;
-  hash: string;
-  number: number;
-  order_date: Date;
-  created_at: Date;
-  lines: Awaited<ReturnType<OrderItemsService['snapshots']>>;
 };
 
 /** Filters for the back-office list. Dates are order_date values (Manila dates stored at midnight UTC). */
@@ -54,34 +51,16 @@ export class OrdersRepository {
   create(
     dto: CreateOrderDTO,
     context: CreateOrderContext,
-    tx: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
     return tx.order.create({
       data: {
-        order_id: dto.order_id,
-        order_channel: dto.order_channel,
-        merchant_store_reference: dto.merchant_store_reference,
-        external_order_reference: dto.external_order_reference,
-        table_reference: dto.table_reference,
-        notes: dto.notes,
+        ...dto,
         created_by_id: context.actorId,
+        order_date: context.orderDate,
+        order_number: context.orderNumber,
         order_code: context.orderCode,
-        order_number: context.number,
-        order_date: context.order_date,
-        created_at: context.created_at,
-        create_request_hash: context.hash,
-        order_items_order: {
-          create: context.lines.map((line) => ({
-            menu_item_id: line.menu_item_id,
-            item_name: line.item_name,
-            quantity: line.quantity,
-            unit_price: line.unit_price,
-            notes: line.notes,
-            order_item_modifiers_order_item: { create: line.modifiers },
-          })),
-        },
       },
-      include: includeOrder,
     });
   }
 
@@ -269,17 +248,19 @@ export class OrdersRepository {
     throw new ServiceUnavailableException();
   }
 
-  async nextOrderNumber(tx: Prisma.TransactionClient) {
-    // Keep creation time and the Manila date aligned regardless of database timezone.
-    const [{ created_at, order_date }] = await tx.$queryRaw<
-      { created_at: Date; order_date: Date }[]
-    >`SELECT CURRENT_TIMESTAMP AS created_at, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
+  async nextOrderNumber(
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const [{ order_date }] = await tx.$queryRaw<{ order_date: Date }[]>`
+      SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
+
     const counter = await tx.orderDailyCounter.upsert({
       where: { order_date },
       create: { order_date, last_number: 1 },
       update: { last_number: { increment: 1 } },
     });
-    return { created_at, order_date, number: counter.last_number };
+
+    return { orderDate: order_date, orderNumber: counter.last_number };
   }
 
   async nextTicketNumber(tx: Prisma.TransactionClient) {

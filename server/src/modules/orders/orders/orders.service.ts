@@ -21,9 +21,10 @@ import { assertValidPagination } from '../../../shared/assertions/assert-valid-p
 import { FindAllOrdersDTO } from './dto/find-all-orders.dto';
 import { FindUnpaidTodayOrdersDTO } from './dto/find-unpaid-today-orders.dto';
 import { OrdersRepository, type SavedOrder } from './orders.repository';
-import { CreateOrderDTO, CancelOrderDTO } from './dto/order.dto';
+import { CancelOrderDTO } from './dto/order.dto';
 import { PaymentsRepository } from '../../billing/payments/payments.repository';
 import { isPlatformChannel } from '../../billing/payments/payment-rules';
+import { CreateOrderDTO } from './dto/create-order.dto';
 
 @Injectable()
 export class OrdersService {
@@ -35,55 +36,29 @@ export class OrdersService {
     private readonly payments: PaymentsRepository,
   ) {}
 
-  async create(actorId: string, dto: CreateOrderDTO) {
-    this.items.validateLines(dto.lines);
+  async create(
+    actorId: string,
+    dto: CreateOrderDTO,
+    tx?: Prisma.TransactionClient,
+  ) {
+    this.logger.debug(`Creating order initiated by actorId=${actorId}`);
 
-    const hash = this.buildHash(dto);
-    return this.repository.transaction(async (tx) => {
-      const existing = await this.repository.findById(dto.order_id, tx);
+    this.assertChannelReferences(dto);
 
-      if (existing) {
-        this.assertNoRequestConflicts(existing, hash);
-        return this.response(existing);
-      }
+    const { orderDate, orderNumber } =
+      await this.repository.nextOrderNumber(tx);
 
-      if (isPlatformChannel(dto.order_channel)) {
-        await this.assertValidDeliveryOrder(dto, tx);
-      } else if (dto.merchant_store_reference || dto.external_order_reference) {
-        throw new BadRequestException({
-          code: 'INVALID_ORDER_REQUEST',
-          message: 'Platform references are only valid for platform orders.',
-        });
-      }
+    const orderCode = `ORD-${String(orderNumber).padStart(5, '0')}`;
 
-      if (dto.order_channel === 'DINE_IN' && !dto.table_reference?.trim()) {
-        throw new BadRequestException({
-          code: 'DINE_IN_NO_TABLE_REFERENCE',
-          message: 'Dine-in requires a table reference.',
-        });
-      }
+    const order = await this.repository.create(
+      dto,
+      { actorId, orderDate, orderNumber, orderCode },
+      tx,
+    );
 
-      const { lines } = await this.snapshots(tx, dto.order_channel, dto.lines);
+    this.logger.log(`Actor ${actorId} created order ${order.order_id}.`);
 
-      const { created_at, order_date, number } =
-        await this.repository.nextOrderNumber(tx);
-
-      const order = await this.repository.create(
-        dto,
-        {
-          actorId,
-          orderCode: `ORD-${number.toString().padStart(5, '0')}`,
-          hash,
-          number,
-          order_date,
-          created_at,
-          lines,
-        },
-        tx,
-      );
-
-      return this.response(order);
-    });
+    return order;
   }
 
   /** All orders for the back-office list, newest first, with per-status counts. */
@@ -359,31 +334,27 @@ export class OrdersService {
     });
   }
 
-  private buildHash(dto: CreateOrderDTO) {
-    const request = {
-      channel: dto.order_channel,
-      merchant: dto.merchant_store_reference ?? null,
-      external: dto.external_order_reference ?? null,
-      table: dto.table_reference ?? null,
-      notes: dto.notes ?? null,
-      lines: dto.lines.map((l) => ({
-        menu: l.menu_item_id,
-        quantity: l.quantity,
-        modifiers: [...(l.modifier_ids ?? [])].sort(),
-        notes: l.notes ?? null,
-      })),
-    };
+  private assertChannelReferences(dto: CreateOrderDTO) {
+    const isPlatform = isPlatformChannel(dto.order_channel);
+    const hasPlatformReferences =
+      dto.merchant_store_reference && dto.external_order_reference;
 
-    return createHash('sha256').update(JSON.stringify(request)).digest('hex');
-  }
+    if (isPlatform && !hasPlatformReferences) {
+      this.logger.warn(
+        `${dto.order_channel} order has no store or order reference.`,
+      );
 
-  private assertNoRequestConflicts(existing: Order, hash: string) {
-    if (existing.create_request_hash !== hash) {
-      throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        code: 'ORDER_ID_CONFLICT',
-        message: 'Order ID was already used for a different request.',
+      throw new BadRequestException({
+        code: 'EMPTY_DELIVERY_REFERENCES',
+        message: 'Platform store and order references are required.',
+      });
+    }
+
+    if (dto.order_channel === OrderChannel.DINE_IN && !dto.table_reference) {
+      this.logger.warn('Dine-in order has no table reference.');
+      throw new BadRequestException({
+        code: 'DINE_IN_NO_TABLE_REFERENCE',
+        message: 'Dine-in requires a table reference.',
       });
     }
   }

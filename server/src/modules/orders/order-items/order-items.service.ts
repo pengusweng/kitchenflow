@@ -83,33 +83,6 @@ export class OrderItemsService {
     }
   }
 
-  validateLines(lines: OrderLineDTO[]) {
-    if (!Array.isArray(lines) || lines.length < 1 || lines.length > 100)
-      throw new BadRequestException(
-        'An order must contain between 1 and 100 lines.',
-      );
-    for (const line of lines) {
-      if (
-        !line ||
-        !Number.isSafeInteger(line.quantity) ||
-        line.quantity < 1 ||
-        line.quantity > 9999
-      )
-        throw new BadRequestException(
-          'Line quantity must be an integer between 1 and 9999.',
-        );
-      const modifiers = line.modifier_ids ?? [];
-      if (
-        !Array.isArray(modifiers) ||
-        modifiers.length > 100 ||
-        new Set(modifiers).size !== modifiers.length
-      )
-        throw new BadRequestException(
-          'Modifiers must be a unique list of at most 100 IDs.',
-        );
-    }
-  }
-
   /** The order's subtotal: every line's total added together, before discounts. */
   subtotal(lines: ItemSnapshot[]): Prisma.Decimal {
     return lines.reduce(

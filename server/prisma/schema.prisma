@@ -222,7 +222,6 @@ model Order {
   order_date               DateTime      @db.Date
   order_number             Int
 
-  create_request_hash      String?       @db.VarChar(64)
   created_by_id            String        @db.Uuid
   order_channel            OrderChannel
 

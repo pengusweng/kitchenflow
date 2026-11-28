@@ -24,7 +24,8 @@ import {
 } from '../../auth/auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { CreateOrderDTO, CancelOrderDTO } from './dto/order.dto';
+import { CreateOrderDTO } from './dto/create-order.dto';
+import { CancelOrderDTO } from './dto/order.dto';
 import { KitchenTicketChanges } from '../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
 import { OrdersService } from './orders.service';
 import {
