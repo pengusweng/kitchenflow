@@ -29,6 +29,12 @@ export type CreateOrderContext = {
   orderCode: string;
 };
 
+/** Subtotal is set on confirm; a discount changes only the total. */
+export type OrderTotals = {
+  subtotal?: Prisma.Decimal;
+  total: Prisma.Decimal;
+};
+
 /** Filters for the back-office list. Dates are order_date values (Manila dates stored at midnight UTC). */
 export type OrderOverviewFilters = {
   search?: string;
@@ -234,6 +240,23 @@ export class OrdersRepository {
     });
   }
 
+  async updatePaymentStatus(
+    orderId: string,
+    newStatus: PaymentStatus,
+    expectedStatus: OrderStatus,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    return tx.order.update({
+      where: {
+        order_id: orderId,
+        status: expectedStatus,
+      },
+      data: {
+        payment_status: newStatus,
+      },
+    });
+  }
+
   /** Throws P2025 when the order is no longer a draft. */
   cancelDraft(
     orderId: string,
@@ -254,21 +277,27 @@ export class OrdersRepository {
     });
   }
 
+  /** Throws P2025 when the order is a draft, cancelled, or no longer unpaid. */
   markPaid(orderId: string, tx: Prisma.TransactionClient) {
     return tx.order.update({
-      where: { order_id: orderId },
+      where: {
+        order_id: orderId,
+        payment_status: PaymentStatus.UNPAID,
+        status: { notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED] },
+      },
       data: { payment_status: PaymentStatus.PAID, modified_at: new Date() },
     });
   }
 
-  setTotal(
+  /** Throws P2025 once the order is paid, since the amount due is settled. */
+  setTotals(
     orderId: string,
-    total: Prisma.Decimal,
+    totals: OrderTotals,
     tx: Prisma.TransactionClient,
   ) {
     return tx.order.update({
-      where: { order_id: orderId },
-      data: { total, modified_at: new Date() },
+      where: { order_id: orderId, payment_status: PaymentStatus.UNPAID },
+      data: { ...totals, modified_at: new Date() },
     });
   }
 

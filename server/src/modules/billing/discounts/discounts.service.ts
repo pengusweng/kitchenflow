@@ -5,11 +5,11 @@ import {
   Logger,
 } from '@nestjs/common';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
-import { assertExists } from '../../../shared/assertions/assert-exists';
 import {
   OrdersRepository,
   type SavedOrder,
 } from '../../orders/orders/orders.repository';
+import { OrdersService } from '../../orders/orders/orders.service';
 import { isPlatformChannel } from '../payments/payment-rules';
 import { seniorDiscount } from './discount-rules';
 import { DiscountsRepository } from './discounts.repository';
@@ -22,6 +22,7 @@ export class DiscountsService {
   constructor(
     private readonly discountsRepository: DiscountsRepository,
     private readonly ordersRepository: OrdersRepository,
+    private readonly ordersService: OrdersService,
   ) {}
 
   /** Saves the discount and the order's new amount due, both or neither. */
@@ -31,8 +32,7 @@ export class DiscountsService {
     );
 
     return this.ordersRepository.transaction(async (tx) => {
-      const order = await this.ordersRepository.findById(orderId, tx);
-      assertExists(order, 'Order', orderId, this.logger);
+      const order = await this.ordersService.findOne(orderId, tx);
       this.assertDiscountable(order);
 
       const { vatExempt, discount, total } = seniorDiscount(order.subtotal);
@@ -44,7 +44,7 @@ export class DiscountsService {
         appliedById,
         tx,
       );
-      await this.ordersRepository.setTotal(orderId, total, tx);
+      await this.ordersService.setTotals(orderId, { total }, tx);
 
       this.logger.log(
         `Applied ${dto.discount_type} discount ${saved.order_discount_id} to order ${orderId}; total is now ${total.toFixed(2)}`,

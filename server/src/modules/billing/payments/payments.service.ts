@@ -20,6 +20,7 @@ import {
 import { FindPaymentsDTO } from './dto/find-payments.dto';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
 import { isPlatformChannel } from './payment-rules';
+import { OrdersService } from '../../orders/orders/orders.service';
 
 @Injectable()
 export class PaymentsService {
@@ -27,27 +28,10 @@ export class PaymentsService {
 
   constructor(
     private readonly paymentsRepository: PaymentsRepository,
-    private readonly ordersRepository: OrdersRepository,
-    private readonly usersRepository: UsersRepository,
+    private readonly ordersService: OrdersService,
   ) {}
 
-  /** Saves the payment and marks its order PAID, both or neither. */
-  async create(
-    dto: CreatePaymentDTO,
-    orderId: string,
-    receivedByID: string,
-    tx?: Prisma.TransactionClient,
-  ) {
-    if (tx) {
-      return this.recordPayment(dto, orderId, receivedByID, tx);
-    }
-
-    return this.ordersRepository.transaction((tx) =>
-      this.recordPayment(dto, orderId, receivedByID, tx),
-    );
-  }
-
-  private async recordPayment(
+  async recordPayment(
     dto: CreatePaymentDTO,
     orderId: string,
     receivedByID: string,
@@ -57,11 +41,7 @@ export class PaymentsService {
       `Creating payment for ${orderId}, received by ${receivedByID}`,
     );
 
-    const order = await this.ordersRepository.findById(orderId, tx);
-    const user = await this.usersRepository.findOne(receivedByID, true, tx);
-
-    assertExists(order, 'Order', orderId, this.logger);
-    assertExists(user, 'UserId', receivedByID, this.logger);
+    const order = await this.ordersService.findOne(orderId, tx);
 
     this.assertPayable(order);
     this.assertMethodFitsChannel(dto.payment_method, order.order_channel);
@@ -84,7 +64,8 @@ export class PaymentsService {
       receivedByID,
       tx,
     );
-    await this.ordersRepository.markPaid(orderId, tx);
+
+    await this.ordersService.markPaid(orderId, tx);
 
     this.logger.log(
       `Created payment ${payment.payment_id} for order ${orderId}, received by ${receivedByID}`,

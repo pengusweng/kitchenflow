@@ -8,7 +8,7 @@ import {
 import { KitchenTicketStatus, Prisma } from '@prisma/client';
 import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
-import { OrdersRepository } from '../../orders/orders/orders.repository';
+import { OrdersService } from '../../orders/orders/orders.service';
 import { CreateKitchenTicketDTO } from './dto/create-kitchen-ticket.dto';
 import { KitchenTicketChanges } from './kitchen-ticket-changes.service';
 import { KitchenTicketRepository } from './kitchen-ticket.repository';
@@ -33,14 +33,13 @@ export class KitchenTicketService {
 
   constructor(
     private readonly kitchenTicketRepository: KitchenTicketRepository,
-    private readonly ordersRepository: OrdersRepository,
+    private readonly ordersService: OrdersService,
     private readonly changes: KitchenTicketChanges,
   ) {}
 
   async create(dto: CreateKitchenTicketDTO) {
     this.logger.debug(`Creating kitchen ticket for order ${dto.order_id}`);
-    const order = await this.ordersRepository.findById(dto.order_id);
-    assertExists(order, 'Order', dto.order_id, this.logger);
+    await this.ordersService.findOne(dto.order_id);
 
     const ticket = await this.kitchenTicketRepository.create(dto);
 

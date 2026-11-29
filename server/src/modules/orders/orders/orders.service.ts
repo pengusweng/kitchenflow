@@ -1,4 +1,3 @@
-import { OrderItemsService } from '../order-items/order-items.service';
 import {
   BadRequestException,
   ConflictException,
@@ -10,9 +9,12 @@ import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
 import { FindAllOrdersDTO } from './dto/find-all-orders.dto';
 import { FindUnpaidTodayOrdersDTO } from './dto/find-unpaid-today-orders.dto';
-import { OrdersRepository, type SavedOrder } from './orders.repository';
+import {
+  OrdersRepository,
+  type OrderTotals,
+  type SavedOrder,
+} from './orders.repository';
 import { CancelOrderDTO } from './dto/order.dto';
-import { PaymentsRepository } from '../../billing/payments/payments.repository';
 import { isPlatformChannel } from '../../billing/payments/payment-rules';
 import { CreateOrderDTO } from './dto/create-order.dto';
 
@@ -20,11 +22,7 @@ import { CreateOrderDTO } from './dto/create-order.dto';
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
 
-  constructor(
-    private readonly repository: OrdersRepository,
-    private readonly items: OrderItemsService,
-    private readonly payments: PaymentsRepository,
-  ) {}
+  constructor(private readonly repository: OrdersRepository) {}
 
   async create(
     actorId: string,
@@ -245,11 +243,20 @@ export class OrdersService {
       });
     }
 
+    if (order.status === OrderStatus.DRAFT) {
+      this.logger.warn(`Order ${orderId} is a draft; use cancelDraft.`);
+
+      throw new ConflictException({
+        code: 'ORDER_IS_DRAFT',
+        message: 'Draft orders are cancelled through POST /orders/:id/cancel.',
+      });
+    }
+
     // only updates if nobody completed or cancelled it since the check above
     const cancelledOrder = await this.repository.updateStatus(
       orderId,
       OrderStatus.CANCELLED,
-      [OrderStatus.DRAFT, OrderStatus.CONFIRMED, OrderStatus.PREPARING],
+      [OrderStatus.CONFIRMED, OrderStatus.PREPARING],
       {
         cancelled_at: new Date(),
         cancellation_reason: dto.cancellation_reason.trim(),
@@ -261,6 +268,40 @@ export class OrdersService {
     this.logger.log(`Actor ${actorId} cancelled order ${orderId}.`);
 
     return cancelledOrder;
+  }
+
+  /**
+   * Payments checks the order is payable before calling this; the guarded
+   * update only stops a second payment that raced past those checks.
+   */
+  async markPaid(orderId: string, tx: Prisma.TransactionClient) {
+    this.logger.debug(`Marking order ${orderId} as paid`);
+
+    const paidOrder = await this.repository.markPaid(orderId, tx);
+
+    this.logger.log(`Order ${orderId} marked as paid.`);
+
+    return paidOrder;
+  }
+
+  /**
+   * Confirm sets the subtotal and total; a discount sets only the total.
+   * The guarded update refuses once the order is paid.
+   */
+  async setTotals(
+    orderId: string,
+    totals: OrderTotals,
+    tx: Prisma.TransactionClient,
+  ) {
+    this.logger.debug(`Setting totals for order ${orderId}`);
+
+    const updatedOrder = await this.repository.setTotals(orderId, totals, tx);
+
+    this.logger.log(
+      `Order ${orderId} totals set: subtotal=${updatedOrder.subtotal.toFixed(2)}, total=${updatedOrder.total.toFixed(2)}`,
+    );
+
+    return updatedOrder;
   }
 
   async cancelDraft(orderId: string, actorId: string) {

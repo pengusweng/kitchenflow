@@ -8,7 +8,6 @@ import { OrderItemsService } from '../../orders/order-items/order-items.service'
 import { OrdersRepository } from '../../orders/orders/orders.repository';
 import { OrdersService } from '../../orders/orders/orders.service';
 import { CancelOrderDTO } from '../../orders/orders/dto/order.dto';
-import { assertExists } from '../../../shared/assertions/assert-exists';
 import { UsersRepository } from '../../users/users.repository';
 import { UsersService } from '../../users/users.service';
 import { HandoffRepository } from '../handoff/handoff.repository';
@@ -199,12 +198,7 @@ export class KitchenFulfillmentService {
 
   async cancel(orderId: string, actorId: string, dto: CancelOrderDTO) {
     const result = await this.ordersRepository.transaction(async (tx) => {
-      const existing = await this.ordersRepository.findOneDetailedById(
-        orderId,
-        tx,
-      );
-
-      assertExists(existing, 'Order', orderId);
+      const existing = await this.ordersService.findOne(orderId, tx);
 
       if (!existing.kitchen_tickets_order) {
         throw new ConflictException({
