@@ -1,7 +1,6 @@
 import {
   OrdersDocs,
   CreateOrderDocs,
-  VerifyOrderDocs,
   ConfirmOrderDocs,
   CancelOrderDocs,
   FindOneOrderDocs,
@@ -25,14 +24,12 @@ import {
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { CreateOrderDTO } from './dto/create-order.dto';
-import { CancelOrderDTO } from './dto/order.dto';
 import { KitchenTicketChanges } from '../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
 import { OrdersService } from './orders.service';
 import {
   Audit,
   fromParam,
   fromResult,
-  NoAudit,
 } from '../../../shared/audit/audit.decorator';
 
 @Controller('orders')
@@ -70,14 +67,6 @@ export class OrdersController {
     return this.orders.create(req.session.user.user_id, dto);
   }
 
-  @VerifyOrderDocs()
-  @Post(':orderId/verify')
-  @NoAudit('read-only price and availability check; writes nothing')
-  @HttpCode(200)
-  verify(@Param('orderId', ParseUUIDPipe) orderId: string) {
-    return this.orders.verify(orderId);
-  }
-
   @ConfirmOrderDocs()
   @Post(':orderId/confirm')
   @Audit({
@@ -108,9 +97,8 @@ export class OrdersController {
   @HttpCode(200)
   cancel(
     @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Body() dto: CancelOrderDTO,
     @Req() req: AuthenticatedRequest,
   ) {
-    return this.orders.cancelDraft(orderId, req.session.user.user_id, dto);
+    return this.orders.cancelDraft(orderId, req.session.user.user_id);
   }
 }

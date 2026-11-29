@@ -1,21 +1,11 @@
 import { OrderItemsService } from '../order-items/order-items.service';
-import { OrderLineDTO } from '../order-items/dto/order-line.dto';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   Logger,
-  NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
-import {
-  Order,
-  OrderChannel,
-  OrderStatus,
-  PaymentMethod,
-  Prisma,
-} from '@prisma/client';
-import { createHash } from 'node:crypto';
+import { OrderChannel, OrderStatus, Prisma } from '@prisma/client';
 import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
 import { FindAllOrdersDTO } from './dto/find-all-orders.dto';
@@ -39,7 +29,7 @@ export class OrdersService {
   async create(
     actorId: string,
     dto: CreateOrderDTO,
-    tx?: Prisma.TransactionClient,
+    tx: Prisma.TransactionClient,
   ) {
     this.logger.debug(`Creating order initiated by actorId=${actorId}`);
 
@@ -100,23 +90,23 @@ export class OrdersService {
     };
   }
 
-  /** Confirmed, unpaid orders for today's Asia/Manila business date. */
   async findUnpaidToday({ page, limit, search }: FindUnpaidTodayOrdersDTO) {
     const skip = (page - 1) * limit;
     assertValidPagination(skip, this.logger);
     const today = new Date().toLocaleDateString('en-CA', {
       timeZone: 'Asia/Manila',
     });
-    // Order dates are stored as Manila calendar dates (midnight UTC).
     const { orders, total } = await this.repository.findUnpaid(
       new Date(`${today}T00:00:00.000Z`),
       search,
       skip,
       limit,
     );
+
     this.logger.log(
       `Listed unpaid orders: date=${today}, returned=${orders.length}, total=${total}`,
     );
+
     return {
       data: orders,
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
@@ -126,99 +116,51 @@ export class OrdersService {
   async findOne(orderId: string, tx?: Prisma.TransactionClient) {
     this.logger.debug(`Finding order ${orderId}`);
 
-    const order = await this.repository.findById(orderId, tx);
+    const order = await this.repository.findOneDetailedById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
 
     this.logger.log(
       `Found order ${orderId}, createdAt: ${order.created_at.toDateString()}`,
     );
 
-    return this.response(order);
+    return order;
   }
 
-  async verify(orderId: string) {
-    return this.repository.transaction(async (tx) => {
-      const order = await this.load(tx, orderId);
-      this.assertConfirmable(order);
-      if (order.status !== 'DRAFT')
-        throw new ConflictException('Only draft orders can be verified.');
-      const { lines } = await this.snapshots(
-        tx,
-        order.order_channel,
-        this.draftLines(order),
-      );
-      return {
-        order_id: orderId,
-        valid: true,
-        lines: lines.map((line) => omit(line, 'recipe_snapshot')),
-      };
-    });
-  }
+  /**
+   * standalone confirmation lang.
+   * so once na naconfirm na di to, dapat after, masasave yung snapshots sa order item
+   * next is icocompute yung subototal tas another service method macacall sa order flow with transac
+   * tas gawa ka ng kitchen ticket, generate mo muna yung ticket number
+   * then check mo if platform order sya, if oo, gawa ka payment then mark as paid mo na.
+   */
+  async confirm(
+    orderId: string,
+    actorId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    this.logger.debug(`Confirming order ${orderId}`);
 
-  async confirm(orderId: string, actorId: string) {
-    return this.repository.transaction(async (tx) => {
-      const order = await this.load(tx, orderId);
-      this.assertConfirmable(order);
-      if (order.kitchen_tickets_order) return this.response(order);
-      if (order.status !== 'DRAFT')
-        throw new ConflictException('Only draft orders can be confirmed.');
-      const { lines } = await this.snapshots(
-        tx,
-        order.order_channel,
-        this.draftLines(order),
-      );
-      await this.items.saveSnapshots(
-        order.order_items_order.map((item) => item.order_item_id),
-        lines,
-        tx,
-      );
+    const order = await this.repository.findOneDetailedById(orderId, tx);
+    assertExists(order, 'Order', orderId, this.logger);
 
-      // Prices are fixed at confirmation, so the subtotal is computed from the
-      // same snapshots that were just saved.
-      const subtotal = this.items.subtotal(lines);
+    this.assertConfirmable(order);
 
-      const sequence = await this.repository.nextTicketNumber(tx);
-      if (
-        !sequence ||
-        typeof sequence.number !== 'bigint' ||
-        sequence.number < 1n
-      )
-        throw new ServiceUnavailableException(
-          'Ticket sequence returned an invalid number.',
-        );
-      const ticketNumber = `T-${sequence.number.toString().padStart(3, '0')}`;
-      if (ticketNumber.length > 64)
-        throw new ServiceUnavailableException(
-          'Ticket number exceeds storage capacity.',
-        );
+    const confirmedOrder = await this.repository.updateStatus(
+      orderId,
+      OrderStatus.CONFIRMED,
+      OrderStatus.DRAFT,
+      { confirmed_at: new Date() },
+      tx,
+    );
 
-      await this.repository.createTicket(
-        orderId,
-        order.order_code,
-        ticketNumber,
-        actorId,
-        tx,
-      );
+    this.logger.log(`Actor ${actorId} confirmed order ${orderId}.`);
 
-      if (isPlatformChannel(order.order_channel)) {
-        await this.recordPlatformPayment(order, subtotal, actorId, tx);
-      }
-
-      const confirmed = await this.repository.updateStatus(
-        orderId,
-        OrderStatus.CONFIRMED,
-        OrderStatus.DRAFT,
-        // Nothing is discounted yet, so the amount due is the subtotal.
-        { confirmed_at: new Date(), subtotal, total: subtotal },
-        tx,
-      );
-      return this.response(confirmed);
-    });
+    return confirmedOrder;
   }
 
   async prepare(orderId: string, tx?: Prisma.TransactionClient) {
     this.logger.debug(`Preparing order ${orderId}`);
-    const order = await this.repository.findById(orderId, tx);
+    const order = await this.repository.findOneById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
 
     if (order.status !== OrderStatus.CONFIRMED) {
@@ -241,12 +183,12 @@ export class OrdersService {
     );
 
     this.logger.log(`Order ${updated.order_id} set to ${updated.status}`);
-    return this.response(updated);
+    return updated;
   }
 
   async complete(orderId: string, tx?: Prisma.TransactionClient) {
     this.logger.debug(`Completing order ${orderId}`);
-    const order = await this.repository.findById(orderId, tx);
+    const order = await this.repository.findOneById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
 
     if (order.status !== OrderStatus.PREPARING) {
@@ -271,7 +213,7 @@ export class OrdersService {
     this.logger.log(
       `Completed order ${updated.order_id}, time=${updated.completed_at?.toISOString()}`,
     );
-    return this.response(updated);
+    return updated;
   }
 
   async cancel(
@@ -280,58 +222,70 @@ export class OrdersService {
     dto: CancelOrderDTO,
     tx?: Prisma.TransactionClient,
   ) {
-    const reason = dto?.cancellation_reason;
-    if (typeof reason !== 'string' || !reason.trim() || reason.length > 1000) {
-      throw new BadRequestException(
-        'Cancellation reason must be nonblank and at most 1000 characters.',
-      );
+    this.logger.debug(`Cancelling order ${orderId}, actor=${actorId}`);
+
+    const order = await this.repository.findOneById(orderId, tx);
+    assertExists(order, 'Order', orderId, this.logger);
+
+    if (order.status === OrderStatus.CANCELLED) {
+      this.logger.warn(`Order ${orderId} is already cancelled.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_CANCELLED',
+        message: 'Order is already cancelled.',
+      });
     }
-    const cancelOrder = async (client: Prisma.TransactionClient) => {
-      const order = await this.load(client, orderId);
-      if (order.status === 'CANCELLED') {
-        return this.response(order);
-      }
-      if (order.status === 'COMPLETED') {
-        throw new ConflictException('Completed orders cannot be cancelled.');
-      }
 
-      const cancelledAt = new Date();
-      const cancelled = await this.repository.update(
-        orderId,
-        {
-          status: 'CANCELLED',
-          cancelled_by_id: actorId,
-          cancellation_reason: reason.trim(),
-          cancelled_at: cancelledAt,
-          modified_at: cancelledAt,
-        },
-        client,
-      );
-      return this.response(cancelled);
-    };
+    if (order.status === OrderStatus.COMPLETED) {
+      this.logger.warn(`Order ${orderId} is already completed.`);
 
-    return tx ? cancelOrder(tx) : this.repository.transaction(cancelOrder);
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_COMPLETED',
+        message: 'Cannot cancel order. Order is already completed.',
+      });
+    }
+
+    // only updates if nobody completed or cancelled it since the check above
+    const cancelledOrder = await this.repository.updateStatus(
+      orderId,
+      OrderStatus.CANCELLED,
+      [OrderStatus.DRAFT, OrderStatus.CONFIRMED, OrderStatus.PREPARING],
+      {
+        cancelled_at: new Date(),
+        cancellation_reason: dto.cancellation_reason.trim(),
+        cancelled_by: { connect: { user_id: actorId } },
+      },
+      tx,
+    );
+
+    this.logger.log(`Actor ${actorId} cancelled order ${orderId}.`);
+
+    return cancelledOrder;
   }
 
-  async cancelDraft(orderId: string, actorId: string, dto: CancelOrderDTO) {
-    return this.repository.transaction(async (tx) => {
-      const order = await this.load(tx, orderId);
-      const isCancelledDraft =
-        order.status === OrderStatus.CANCELLED && order.confirmed_at == null;
+  async cancelDraft(orderId: string, actorId: string) {
+    this.logger.debug(`Cancelling draft order ${orderId}, actor=${actorId}`);
 
-      if (
-        order.kitchen_tickets_order ||
-        (order.status !== OrderStatus.DRAFT && !isCancelledDraft)
-      ) {
-        throw new ConflictException({
-          code: 'ORDER_NOT_DRAFT',
-          message:
-            'Only draft orders can be cancelled here. Cancel orders with a kitchen ticket through kitchen fulfillment.',
-        });
-      }
+    const order = await this.repository.findOneById(orderId);
+    assertExists(order, 'Order', orderId, this.logger);
 
-      return this.cancel(orderId, actorId, dto, tx);
-    });
+    if (order.status !== OrderStatus.DRAFT) {
+      this.logger.warn(
+        `Order ${orderId} cannot be cancelled as a draft. Status is ${order.status}.`,
+      );
+
+      throw new ConflictException({
+        code: 'ORDER_NOT_DRAFT',
+        message:
+          'Only draft orders can be cancelled here. Cancel orders with a kitchen ticket through kitchen fulfillment.',
+      });
+    }
+
+    const cancelledOrder = await this.repository.cancelDraft(orderId, actorId);
+
+    this.logger.log(`Actor ${actorId} cancelled draft order ${orderId}.`);
+
+    return cancelledOrder;
   }
 
   private assertChannelReferences(dto: CreateOrderDTO) {
@@ -359,120 +313,26 @@ export class OrdersService {
     }
   }
 
-  private async assertValidDeliveryOrder(
-    dto: CreateOrderDTO,
-    tx: Prisma.TransactionClient,
-  ) {
-    const { merchant_store_reference, external_order_reference } = dto;
+  private assertConfirmable(order: SavedOrder) {
+    if (order.status !== OrderStatus.DRAFT) {
+      this.logger.warn(
+        `Order ${order.order_id} cannot be confirmed. Status is ${order.status}.`,
+      );
 
-    if (
-      !merchant_store_reference?.trim() ||
-      !external_order_reference?.trim()
-    ) {
-      throw new BadRequestException({
-        code: 'EMPTY_DELIVERY_REFERENCES',
-        message: 'Platform store and order references are required.',
+      throw new ConflictException({
+        code: 'ORDER_NOT_CONFIRMABLE',
+        message: 'Order status must be draft to confirm the order.',
       });
     }
 
-    const duplicate = await this.repository.findPlatformOrder(
-      dto.order_channel,
-      merchant_store_reference,
-      external_order_reference,
-      tx,
-    );
+    // tickets are only created on confirm, so a draft with one is corrupted
+    if (order.kitchen_tickets_order) {
+      this.logger.error(`Draft order ${order.order_id} already has a ticket.`);
 
-    this.assertNoDuplicateOrder(duplicate);
-  }
-
-  private assertNoDuplicateOrder(duplicate: SavedOrder | null) {
-    if (duplicate)
       throw new ConflictException({
-        statusCode: 409,
-        error: 'Conflict',
-        code: 'DUPLICATE_PLATFORM_ORDER',
-        message: 'Platform order already exists.',
-        existing_order: this.response(duplicate),
+        code: 'DRAFT_ORDER_HAS_TICKET',
+        message: 'Draft order unexpectedly has a ticket; repair is required.',
       });
+    }
   }
-
-  assertConfirmable(order: SavedOrder) {
-    if (order.status === 'DRAFT' && order.kitchen_tickets_order)
-      throw new ConflictException(
-        'Draft order unexpectedly has a ticket; repair is required.',
-      );
-    if (order.status === 'CANCELLED')
-      throw new ConflictException('Cancelled orders cannot be confirmed.');
-    if (order.status !== 'DRAFT' && !order.kitchen_tickets_order)
-      throw new ConflictException(
-        'Order is missing its confirmed ticket; repair is required.',
-      );
-  }
-
-  private response(order: SavedOrder) {
-    return {
-      ...omit(order, 'create_request_hash'),
-      order_items_order: order.order_items_order.map((line) =>
-        omit(line, 'recipe_snapshot'),
-      ),
-    };
-  }
-
-  private async snapshots(
-    tx: Prisma.TransactionClient,
-    channel: OrderChannel,
-    lines: OrderLineDTO[],
-  ) {
-    this.items.validateLines(lines);
-    const snapshots = await this.items.snapshots(tx, channel, lines);
-    return { lines: snapshots };
-  }
-
-  private async load(tx: Prisma.TransactionClient, orderId: string) {
-    const order = await this.repository.findById(orderId, tx);
-    if (!order) throw new NotFoundException('Order not found.');
-    return order;
-  }
-
-  /**
-   * GrabFood and Foodpanda collect the money themselves, so their orders are
-   * paid in full the moment they are confirmed. The platform's order reference
-   * is the payment reference, and whoever confirms the order receives it.
-   */
-  private async recordPlatformPayment(
-    order: SavedOrder,
-    subtotal: Prisma.Decimal,
-    actorId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    await this.payments.create(
-      {
-        payment_method: PaymentMethod.PLATFORM_SETTLED,
-        amount: subtotal.toNumber(),
-        amount_tendered: subtotal.toNumber(),
-        payment_reference: order.external_order_reference ?? undefined,
-      },
-      order.order_id,
-      actorId,
-      tx,
-    );
-    await this.repository.markPaid(order.order_id, tx);
-  }
-
-  private draftLines(order: SavedOrder): OrderLineDTO[] {
-    return order.order_items_order.map((line) => ({
-      menu_item_id: line.menu_item_id,
-      quantity: line.quantity,
-      notes: line.notes ?? undefined,
-      modifier_ids: line.order_item_modifiers_order_item.map(
-        (m) => m.modifier_id,
-      ),
-    }));
-  }
-}
-
-function omit<T, K extends keyof T>(value: T, ...keys: K[]): Omit<T, K> {
-  const copy = { ...value };
-  for (const key of keys) delete copy[key];
-  return copy;
 }

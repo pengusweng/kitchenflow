@@ -3,22 +3,21 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import {
-  OrderChannel,
-  OrderStatus,
-  PaymentStatus,
-  Prisma,
-} from '@prisma/client';
+import { OrderStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { setTimeout as delay } from 'node:timers/promises';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import type { OrderItemsService } from '../order-items/order-items.service';
 import type { CreateOrderDTO } from './dto/create-order.dto';
 
 const includeOrder = {
-  order_items_order: { include: { order_item_modifiers_order_item: true } },
+  order_items_order: {
+    include: {
+      order_item_modifiers_order_item: true,
+    },
+  },
   kitchen_tickets_order: true,
   discount_order: true,
 } satisfies Prisma.OrderInclude;
+
 export type SavedOrder = Prisma.OrderGetPayload<{
   include: typeof includeOrder;
 }>;
@@ -40,13 +39,11 @@ export type OrderOverviewFilters = {
 
 const ORDER_STATUSES = Object.values(OrderStatus);
 
-const summaryQuery = {
-  omit: { create_request_hash: true },
-} satisfies Pick<Prisma.OrderFindManyArgs, 'omit'>;
-
 @Injectable()
 export class OrdersRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  // ---------- Create ----------
 
   create(
     dto: CreateOrderDTO,
@@ -81,28 +78,55 @@ export class OrdersRepository {
     });
   }
 
-  findById(
+  async nextOrderNumber(
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const [{ order_date }] = await tx.$queryRaw<{ order_date: Date }[]>`
+      SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
+
+    const counter = await tx.orderDailyCounter.upsert({
+      where: { order_date },
+      create: { order_date, last_number: 1 },
+      update: { last_number: { increment: 1 } },
+    });
+
+    return { orderDate: order_date, orderNumber: counter.last_number };
+  }
+
+  async nextTicketNumber(tx: Prisma.TransactionClient) {
+    const [sequence] = await tx.$queryRaw<
+      { number: bigint }[]
+    >`SELECT nextval('kitchen_ticket_number_seq') AS number`.catch(
+      (error: unknown) => {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2010' &&
+          error.meta?.code === '2200H'
+        )
+          throw new ConflictException('Ticket number capacity exhausted.');
+        throw error;
+      },
+    );
+    return sequence;
+  }
+
+  // ---------- Read ----------
+
+  async findOneById(
     orderId: string,
     tx: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
     return tx.order.findUnique({
       where: { order_id: orderId },
-      include: includeOrder,
     });
   }
 
-  findPlatformOrder(
-    channel: OrderChannel,
-    merchant: string,
-    external: string,
-    tx: Prisma.TransactionClient,
+  async findOneDetailedById(
+    orderId: string,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
-    return tx.order.findFirst({
-      where: {
-        order_channel: channel,
-        merchant_store_reference: merchant,
-        external_order_reference: external,
-      },
+    return tx.order.findUnique({
+      where: { order_id: orderId },
       include: includeOrder,
     });
   }
@@ -122,7 +146,6 @@ export class OrdersRepository {
           skip,
           take,
           orderBy: [{ created_at: 'desc' }, { order_id: 'asc' }],
-          ...summaryQuery,
         }),
         ...ORDER_STATUSES.map((value) =>
           this.prisma.order.count({ where: { ...where, status: value } }),
@@ -163,7 +186,6 @@ export class OrdersRepository {
           skip,
           take,
           orderBy: [{ created_at: 'asc' }, { order_id: 'asc' }],
-          ...summaryQuery,
         }),
         this.prisma.order.count({ where }),
       ],
@@ -171,6 +193,8 @@ export class OrdersRepository {
     );
     return { orders, total };
   }
+
+  // ---------- Update ----------
 
   update(
     orderId: string,
@@ -187,19 +211,44 @@ export class OrdersRepository {
   async updateStatus(
     orderId: string,
     newStatus: OrderStatus,
-    expectedStatus: OrderStatus,
+    expectedStatus: OrderStatus | OrderStatus[],
     extraData: Prisma.OrderUpdateInput,
     tx: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
+    const expected = Array.isArray(expectedStatus)
+      ? expectedStatus
+      : [expectedStatus];
+
     return tx.order.update({
       where: {
         order_id: orderId,
-        status: expectedStatus,
+        // only updates if the order is in one of the expected statuses
+        status: { in: expected },
       },
       data: {
         ...extraData,
         status: newStatus,
         modified_at: new Date(),
+      },
+      include: includeOrder,
+    });
+  }
+
+  /** Throws P2025 when the order is no longer a draft. */
+  cancelDraft(
+    orderId: string,
+    actorId: string,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    const now = new Date();
+
+    return tx.order.update({
+      where: { order_id: orderId, status: OrderStatus.DRAFT },
+      data: {
+        status: OrderStatus.CANCELLED,
+        cancelled_at: now,
+        cancelled_by_id: actorId,
+        modified_at: now,
       },
       include: includeOrder,
     });
@@ -222,6 +271,8 @@ export class OrdersRepository {
       data: { total, modified_at: new Date() },
     });
   }
+
+  // ---------- Transactions ----------
 
   // Serialization retries rerun the entire transaction, never a partial confirmation.
   async transaction<T>(
@@ -246,38 +297,6 @@ export class OrdersRepository {
       }
     }
     throw new ServiceUnavailableException();
-  }
-
-  async nextOrderNumber(
-    tx: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    const [{ order_date }] = await tx.$queryRaw<{ order_date: Date }[]>`
-      SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
-
-    const counter = await tx.orderDailyCounter.upsert({
-      where: { order_date },
-      create: { order_date, last_number: 1 },
-      update: { last_number: { increment: 1 } },
-    });
-
-    return { orderDate: order_date, orderNumber: counter.last_number };
-  }
-
-  async nextTicketNumber(tx: Prisma.TransactionClient) {
-    const [sequence] = await tx.$queryRaw<
-      { number: bigint }[]
-    >`SELECT nextval('kitchen_ticket_number_seq') AS number`.catch(
-      (error: unknown) => {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2010' &&
-          error.meta?.code === '2200H'
-        )
-          throw new ConflictException('Ticket number capacity exhausted.');
-        throw error;
-      },
-    );
-    return sequence;
   }
 }
 

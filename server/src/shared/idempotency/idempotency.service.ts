@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { IdempotencyRepository } from './idempotency.repository';
 
 /** The saved reply of a request that already finished. */
-export type Replay = {
+type Replay = {
   status: number;
   response: Prisma.JsonValue;
 };
@@ -16,9 +16,9 @@ export class IdempotencyService {
   constructor(private readonly repository: IdempotencyRepository) {}
 
   /**
-   * Claims the key before the handler runs. Returns the key's row id, plus the
-   * saved reply when the same request already finished; with no reply, run the
-   * handler and then complete or fail the key.
+   * Claims the key before the handler runs. Returns the saved reply when the
+   * same request already finished; with null, run the handler and then
+   * complete or fail the key.
    */
   async claim(
     userId: string,
@@ -26,7 +26,7 @@ export class IdempotencyService {
     endpoint: string,
     body: unknown,
     tx?: Prisma.TransactionClient,
-  ): Promise<{ id: string; replay: Replay | null }> {
+  ): Promise<Replay | null> {
     // Never log the body: it can hold personal data such as ID numbers.
     this.logger.debug(
       `Claiming idempotency key ${key} for ${endpoint} by user ${userId}`,
@@ -36,9 +36,9 @@ export class IdempotencyService {
     const row = await this.repository.findOne(userId, key, tx);
 
     if (!row) {
-      const created = await this.create(userId, key, endpoint, hash, tx);
+      await this.create(userId, key, endpoint, hash, tx);
       this.logger.log(`Claimed new idempotency key ${key} for ${endpoint}`);
-      return { id: created.idempotency_key_id, replay: null };
+      return null;
     }
 
     const expired = row.expires_at < new Date();
@@ -63,11 +63,8 @@ export class IdempotencyService {
         `Replaying the saved ${row.response_status} reply for idempotency key ${key}`,
       );
       return {
-        id: row.idempotency_key_id,
-        replay: {
-          status: row.response_status ?? 200,
-          response: row.response,
-        },
+        status: row.response_status ?? 200,
+        response: row.response,
       };
     }
 
@@ -76,7 +73,7 @@ export class IdempotencyService {
     this.logger.log(
       `Restarted ${expired ? 'expired' : row.status} idempotency key ${key} for ${endpoint}`,
     );
-    return { id: row.idempotency_key_id, replay: null };
+    return null;
   }
 
   async markCompleted(
@@ -112,6 +109,7 @@ export class IdempotencyService {
       row.idempotency_key_id,
       status,
       response,
+      tx,
     );
 
     this.logger.log(`Saved the ${status} reply for idempotency key ${key}`);

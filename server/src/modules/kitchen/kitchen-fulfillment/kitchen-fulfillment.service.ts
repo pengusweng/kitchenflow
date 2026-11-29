@@ -199,7 +199,11 @@ export class KitchenFulfillmentService {
 
   async cancel(orderId: string, actorId: string, dto: CancelOrderDTO) {
     const result = await this.ordersRepository.transaction(async (tx) => {
-      const existing = await this.ordersRepository.findById(orderId, tx);
+      const existing = await this.ordersRepository.findOneDetailedById(
+        orderId,
+        tx,
+      );
+
       assertExists(existing, 'Order', orderId);
 
       if (!existing.kitchen_tickets_order) {

@@ -129,7 +129,7 @@ export function CancelOrderDocs() {
     ApiOperation({
       summary: 'Cancel a draft order',
       description:
-        'Cancels only a draft order without a kitchen ticket. Requires a nonblank reason. Repeated cancellation of the same draft returns the original saved result. Orders with kitchen tickets must be cancelled through kitchen fulfillment. No refund is performed.',
+        'Cancels only a draft order. No body or reason is needed. A second cancel of the same order returns 409 ORDER_NOT_DRAFT. Orders with kitchen tickets must be cancelled through kitchen fulfillment. No refund is performed.',
     }),
     ApiParam({
       name: 'orderId',
@@ -140,7 +140,7 @@ export function CancelOrderDocs() {
       status: 200,
       type: OrderResponseDTO,
       description:
-        'Cancelled draft order with cancellation actor, reason and timestamp. Its kitchen ticket remains null.',
+        'Cancelled draft order with cancellation actor and timestamp. Its reason and kitchen ticket are null.',
     }),
   );
 }

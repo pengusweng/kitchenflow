@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdempotencyStatus, Prisma } from '@prisma/client';
 
-export const KEY_TTL_MS = 24 * 60 * 60 * 1000; // 24h
-export const STALE_AFTER_MS = 60 * 1000; // 1 min
+const KEY_TTL_MS = 24 * 60 * 60 * 1000; // 24h
+const STALE_AFTER_MS = 60 * 1000; // 1 min
 
 @Injectable()
 export class IdempotencyRepository {
@@ -113,15 +113,5 @@ export class IdempotencyRepository {
         modified_at: new Date(),
       },
     });
-  }
-
-  async deleteExpired() {
-    const now = new Date();
-
-    const { count } = await this.prisma.idempotencyKey.deleteMany({
-      where: { expires_at: { lt: now } },
-    });
-
-    return count;
   }
 }

@@ -47,7 +47,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     // has the same pattern and an empty body, but a different path.
     const endpoint = `${request.method} ${request.path}`;
 
-    const { replay } = await this.idempotency.claim(
+    const replay = await this.idempotency.claim(
       userId,
       key,
       endpoint,
