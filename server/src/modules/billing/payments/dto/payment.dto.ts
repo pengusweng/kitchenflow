@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -54,4 +55,19 @@ export class CreatePaymentDTO {
     description: 'E-wallet or card reference number. Trimmed.',
   })
   payment_reference?: string;
+}
+
+export class RefundPaymentDTO {
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @IsNotEmpty({ message: 'Refund reason must not be blank.' })
+  @MaxLength(1000)
+  @ApiProperty({
+    maxLength: 1000,
+    description: 'Reason for the refund. Trimmed.',
+    example: 'Wrong order served.',
+  })
+  refund_reason: string;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end order flow against a running API: ordering, discount, payment,
-# kitchen QC and handover, cancellation and GrabFood orders, each with its
-# happy path and error paths. Needs curl and node.
+# kitchen QC and handover, cancellation, refund and GrabFood orders, each with
+# its happy path and error paths. Needs curl and node.
 #
 # Against your dev server and database (the default): signs in as the users
 # from prisma/seed-test.ts and picks an active, available menu item through
@@ -481,6 +481,44 @@ call POST "/orders/$ORDER_ID/payment" cashier '{"payment_method":"CASH","amount_
 expect "a cancelled order cannot be paid" 409 ORDER_CANCELLED
 call POST "/orders/$ORDER_ID/discount" cashier '{"discount_type":"PWD","id_number":"PWD-9","holder_name":"Juan Cruz"}'
 expect "a cancelled order cannot be discounted" 409 ORDER_CANCELLED
+
+# ---------------------------------------------------------------- refund
+
+section "Refund"
+call POST "/orders/00000000-0000-4000-8000-0000000000ff/refund" supervisor '{"refund_reason":"Wrong order served"}'
+expect "an unknown order cannot be refunded" 404 ORDER_NOT_FOUND
+
+confirmed_order cashier "$TAKEAWAY"
+REFUND_TOTAL=$(field total)
+REFUND_CASH=$(money "Math.ceil($REFUND_TOTAL) + 100")
+
+call POST "/orders/$ORDER_ID/refund" cashier '{"refund_reason":"Wrong order served"}'
+expect "a cashier cannot refund" 403
+call POST "/orders/$ORDER_ID/refund" supervisor '{"refund_reason":"   "}'
+expect "a blank refund reason is rejected" 400
+call POST "/orders/$ORDER_ID/refund" supervisor '{"refund_reason":"Wrong order served"}'
+expect "an unpaid order cannot be refunded" 404 PAYMENT_NOT_FOUND
+
+call POST "/orders/$ORDER_ID/payment" cashier "{\"payment_method\":\"CASH\",\"amount_tendered\":$REFUND_CASH}"
+expect "the cashier pays the order before refund" 201
+call POST "/orders/$ORDER_ID/refund" supervisor '{"refund_reason":"Wrong order served"}'
+expect "the supervisor refunds the paid order" 200
+expect_field "  the refund reason is kept" refund_reason "Wrong order served"
+expect_field "  the refunder is recorded" refunded_by_id "$ID_supervisor"
+expect_match "  refunded_at is set" refunded_at '^20[0-9]{2}-'
+call GET "/orders/$ORDER_ID" cashier
+expect_field "  the order payment status is refunded" payment_status REFUNDED
+
+call POST "/orders/$ORDER_ID/refund" supervisor '{"refund_reason":"Duplicate refund"}'
+expect "a second refund is rejected" 409 ORDER_ALREADY_REFUNDED
+call POST "/orders/$ORDER_ID/payment" cashier "{\"payment_method\":\"CASH\",\"amount_tendered\":$REFUND_CASH}"
+expect "a refunded order cannot be paid again" 409 ORDER_ALREADY_REFUNDED
+call POST "/orders/$ORDER_ID/discount" cashier '{"discount_type":"PWD","id_number":"PWD-9","holder_name":"Juan Cruz"}'
+expect "a refunded order cannot be discounted" 409 ORDER_ALREADY_REFUNDED
+
+# Clear the queued ticket off the kitchen board.
+call POST "/orders/$ORDER_ID/cancel" supervisor '{"cancellation_reason":"E2E script cleanup"}'
+expect "the supervisor cancels the leftover refunded order" 200
 
 # ---------------------------------------------------------------- platform
 

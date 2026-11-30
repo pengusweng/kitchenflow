@@ -221,6 +221,17 @@ export class OrdersRepository {
     });
   }
 
+  /** Throws P2025 when the order is no longer paid. */
+  markRefunded(orderId: string, tx: Prisma.TransactionClient) {
+    return tx.order.update({
+      where: {
+        order_id: orderId,
+        payment_status: PaymentStatus.PAID,
+      },
+      data: { payment_status: PaymentStatus.REFUNDED, modified_at: new Date() },
+    });
+  }
+
   /** Throws P2025 once the order is paid, since the amount due is settled. */
   setTotals(
     orderId: string,

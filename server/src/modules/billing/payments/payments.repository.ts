@@ -186,6 +186,28 @@ export class PaymentsRepository {
     };
   }
 
+  async refund(
+    orderId: string,
+    paymentId: string,
+    actorId: string,
+    reason: string,
+    tx: Prisma.TransactionClient | PrismaService = this.prisma,
+  ) {
+    return tx.payment.update({
+      where: {
+        payment_id: paymentId,
+        order_id: orderId,
+        refunded_at: null,
+        refunded_by_id: null,
+      },
+      data: {
+        refunded_by_id: actorId,
+        refund_reason: reason,
+        refunded_at: new Date(),
+      },
+    });
+  }
+
   private paidAtRange(
     from?: string,
     to?: string,

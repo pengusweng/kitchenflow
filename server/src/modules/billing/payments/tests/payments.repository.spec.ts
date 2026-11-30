@@ -26,8 +26,9 @@ describe('PaymentsRepository reads', () => {
     const findUnique = jest.fn();
     const findMany = jest.fn();
     const count = jest.fn();
+    const update = jest.fn();
     const prisma = {
-      payment: { findUnique, findMany, count },
+      payment: { findUnique, findMany, count, update },
       $transaction: jest.fn((queries: Promise<unknown>[]) =>
         Promise.all(queries),
       ),
@@ -36,6 +37,7 @@ describe('PaymentsRepository reads', () => {
       findUnique,
       findMany,
       count,
+      update,
       repository: new PaymentsRepository(prisma as unknown as PrismaService),
     };
   }
@@ -98,5 +100,39 @@ describe('PaymentsRepository reads', () => {
       expect(payment).not.toHaveProperty('order');
       expect(payment).not.toHaveProperty('received_by');
     }
+  });
+
+  it('UT-PAY-026: records a refund only while refunded_at and refunded_by_id are null', async () => {
+    const { update, repository } = setup();
+    const refunded = {
+      payment_id: 'payment',
+      order_id: 'order',
+      refunded_by_id: 'supervisor',
+      refund_reason: 'Wrong order served.',
+      refunded_at: new Date('2026-11-30T15:00:00.000Z'),
+    };
+    update.mockResolvedValue(refunded);
+
+    await expect(
+      repository.refund(
+        'order',
+        'payment',
+        'supervisor',
+        'Wrong order served.',
+      ),
+    ).resolves.toEqual(refunded);
+    expect(update).toHaveBeenCalledWith({
+      where: {
+        payment_id: 'payment',
+        order_id: 'order',
+        refunded_at: null,
+        refunded_by_id: null,
+      },
+      data: {
+        refunded_by_id: 'supervisor',
+        refund_reason: 'Wrong order served.',
+        refunded_at: expect.any(Date) as unknown,
+      },
+    });
   });
 });
