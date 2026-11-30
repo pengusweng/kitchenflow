@@ -20,7 +20,6 @@ export const kitchenTicketRecordSchema = z.object({
   order_code: z.string(),
   ticket_number: z.string(),
   status: z.enum(STATUSES),
-  brand_id: z.string(),
   order_channel: z.enum(CHANNELS),
   order_confirmed_at: z.string().nullable(),
   qc_failure_count: z.number().int().nonnegative(),

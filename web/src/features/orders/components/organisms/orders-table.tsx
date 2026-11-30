@@ -38,7 +38,6 @@ export default function OrdersTable({
         <>
           <DataTableHead className={COL.code}>Order code</DataTableHead>
           <DataTableHead className={`hidden md:table-cell ${COL.date}`}>Order date</DataTableHead>
-          <DataTableHead className={`hidden md:table-cell ${COL.brand}`}>Brand</DataTableHead>
           <DataTableHead className={`${CLUSTER} hidden md:table-cell ${COL.channel}`}>Channel</DataTableHead>
           <DataTableHead className={`w-px ${COL.status}`}>Status</DataTableHead>
           <DataTableHead className={`hidden w-px md:table-cell ${COL.payment}`}>Payment</DataTableHead>

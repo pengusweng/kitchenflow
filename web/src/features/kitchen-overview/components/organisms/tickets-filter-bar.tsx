@@ -1,7 +1,6 @@
 "use client";
 
 import SearchField from "@/src/components/ui/molecules/search-field";
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import FilterSelect from "@/src/features/orders/components/molecules/filter-select";
 import DayField from "../molecules/day-field";
 import { STAGE_LABEL, TICKET_STAGES, type TicketStage } from "../../utils/tickets";
@@ -16,10 +15,6 @@ type TicketsFilterBarProps = {
   onDayChange: (day: string | undefined) => void;
   query: string;
   onQueryChange: (query: string) => void;
-  brands: MenuBrand[];
-  /** Brand code; undefined means every brand. */
-  brand: string | undefined;
-  onBrandChange: (brand: string | undefined) => void;
   stage: TicketStage | undefined;
   onStageChange: (stage: TicketStage | undefined) => void;
   resultCount: number;
@@ -29,7 +24,7 @@ type TicketsFilterBarProps = {
   onClear?: () => void;
 };
 
-// Same card as the other filter bars: search, the day and the two pickers on
+// Same card as the other filter bars: search, the day and the stage picker on
 // one line, then the count, with how many need attention called out in red.
 export default function TicketsFilterBar({
   day,
@@ -37,9 +32,6 @@ export default function TicketsFilterBar({
   onDayChange,
   query,
   onQueryChange,
-  brands,
-  brand,
-  onBrandChange,
   stage,
   onStageChange,
   resultCount,
@@ -57,14 +49,6 @@ export default function TicketsFilterBar({
       <SearchField label="Search ticket or order code" value={query} onChange={onQueryChange} />
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
         <DayField value={day} max={today} onChange={onDayChange} />
-        <FilterSelect
-          label="Filter by brand"
-          allLabel="All brands"
-          options={brands.map((b) => ({ value: b.code, label: b.name }))}
-          value={brand}
-          onChange={onBrandChange}
-          className="sm:w-48"
-        />
         <FilterSelect
           label="Filter by stage"
           allLabel={pastDay ? "All tickets" : "All open tickets"}

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import {
   ageTone,
   elapsedMs,
@@ -20,8 +19,6 @@ import {
 
 const NOW = Date.parse("2026-11-23T08:00:00.000Z");
 const MIN = 60_000;
-const GC: MenuBrand = { id: "b-gc", code: "GC", name: "Gamcheon", accent: "#3D5A80" };
-const AI: MenuBrand = { id: "b-ai", code: "AI", name: "Aurelia's Inasal", accent: "#9A4A1F" };
 
 function attempt(number: number, status: QcStatus): QcAttempt {
   const at = new Date(NOW - (10 - number) * MIN).toISOString();
@@ -46,8 +43,7 @@ function ticket(
   return {
     id: number,
     number,
-    orderCode: `GC-${number}`,
-    brand: GC,
+    orderCode: `ORD-${number}`,
     stage,
     orderSentAt: sent,
     createdAt: sent,
@@ -100,9 +96,9 @@ describe("filterTickets", () => {
     ticket("T-011", 9 * MIN),
     ticket("T-012", 3 * MIN, "REWORKING"),
     ticket("T-013", 16 * MIN),
-    ticket("T-014", 4 * MIN, "QUEUED", { brand: AI, orderCode: "AI-0042" }),
+    ticket("T-014", 4 * MIN, "QUEUED", { orderCode: "ORD-00042" }),
   ];
-  const none = { search: "", brand: undefined, stage: undefined };
+  const none = { search: "", stage: undefined };
 
   test("flagged first, then whoever has waited longest", () => {
     expect(filterTickets(tickets, none, NOW).map((t) => t.number)).toEqual([
@@ -115,12 +111,11 @@ describe("filterTickets", () => {
   });
 
   test("searches the ticket number and the order code", () => {
-    expect(filterTickets(tickets, { ...none, search: "ai-0042" }, NOW).map((t) => t.number)).toEqual(["T-014"]);
+    expect(filterTickets(tickets, { ...none, search: "ord-00042" }, NOW).map((t) => t.number)).toEqual(["T-014"]);
     expect(filterTickets(tickets, { ...none, search: "t-012" }, NOW).map((t) => t.number)).toEqual(["T-012"]);
   });
 
-  test("narrows by brand and stage", () => {
-    expect(filterTickets(tickets, { ...none, brand: "AI" }, NOW)).toHaveLength(1);
+  test("narrows by stage", () => {
     expect(filterTickets(tickets, { ...none, stage: "REWORKING" }, NOW)).toHaveLength(1);
   });
 
@@ -163,7 +158,7 @@ describe("handed over", () => {
 
   test("only shows when its stage is asked for, latest handover first", () => {
     const tickets = [ticket("T-1", MIN), handed(50 * MIN, 10 * MIN), handed(40 * MIN, 12 * MIN)];
-    const none = { search: "", brand: undefined, stage: undefined };
+    const none = { search: "", stage: undefined };
     expect(filterTickets(tickets, none, NOW).map((t) => t.number)).toEqual(["T-1"]);
     const done = filterTickets(tickets, { ...none, stage: "HANDED_OVER" }, NOW);
     expect(done.map((t) => t.handedOverAt)).toEqual([
@@ -174,7 +169,7 @@ describe("handed over", () => {
 
   test("a past day lists every ticket, open ones before handed-over ones", () => {
     const tickets = [handed(50 * MIN, 10 * MIN), ticket("T-1", MIN), handed(40 * MIN, 12 * MIN)];
-    const all = filterTickets(tickets, { search: "", brand: undefined, stage: undefined, withHandedOver: true }, NOW);
+    const all = filterTickets(tickets, { search: "", stage: undefined, withHandedOver: true }, NOW);
     expect(all.map((t) => t.handedOverAt)).toEqual([
       null,
       new Date(NOW - 28 * MIN).toISOString(),

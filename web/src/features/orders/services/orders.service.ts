@@ -1,9 +1,7 @@
 import {
-  brandsPageSchema,
   orderDetailSchema,
   orderPaymentSchema,
   ordersPageSchema,
-  type BrandsPage,
   type OrderDetailRecord,
   type OrderPaymentRecord,
   type OrdersPage,
@@ -16,7 +14,6 @@ export type OrderListFilters = {
   status?: OrderStatus;
   /** Partial order code. */
   search?: string;
-  brandId?: string;
   payment?: PaymentStatus;
   /** Manila business dates (YYYY-MM-DD), inclusive. */
   from?: string;
@@ -46,7 +43,6 @@ export async function getOrders({
   limit,
   status,
   search,
-  brandId,
   payment,
   from,
   to,
@@ -54,7 +50,6 @@ export async function getOrders({
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (status) params.set("status", status);
   if (search) params.set("search", search);
-  if (brandId) params.set("brand_id", brandId);
   if (payment) params.set("payment_status", payment);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
@@ -68,10 +63,8 @@ export async function getOrders({
   return result.data;
 }
 
-export async function getOrder(brandId: string, orderId: string): Promise<OrderDetailRecord> {
-  const { status: code, body } = await getJson(
-    `/api/brands/${encodeURIComponent(brandId)}/orders/${encodeURIComponent(orderId)}`,
-  );
+export async function getOrder(orderId: string): Promise<OrderDetailRecord> {
+  const { status: code, body } = await getJson(`/api/orders/${encodeURIComponent(orderId)}`);
   if (code === 403) throw new Error("You don't have permission to view this order.");
   if (code === 404) throw new Error("This order no longer exists.");
   if (code < 200 || code >= 300) throw new Error("Unable to load this order. Please try again.");
@@ -92,15 +85,5 @@ export async function getOrderPayment(orderId: string): Promise<OrderPaymentReco
 
   const result = orderPaymentSchema.safeParse(body);
   if (!result.success) throw new Error("The server returned an invalid payment.");
-  return result.data;
-}
-
-/** Every brand, inactive ones included, since past orders can belong to them. */
-export async function getBrands(): Promise<BrandsPage> {
-  const { status: code, body } = await getJson("/api/brands?activeOnly=false&limit=100");
-  if (code < 200 || code >= 300) throw new Error("Unable to load brands.");
-
-  const result = brandsPageSchema.safeParse(body);
-  if (!result.success) throw new Error("The server returned an invalid brand list.");
   return result.data;
 }

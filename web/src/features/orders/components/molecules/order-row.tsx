@@ -23,19 +23,16 @@ export default function OrderRow({ order, onView }: OrderRowProps) {
       <TableCell className="px-3 py-3 whitespace-normal md:px-4 md:whitespace-nowrap xl:whitespace-normal">
         <div className="flex flex-col gap-0.5">
           <span className="font-semibold text-ink tabular-nums slashed-zero">{order.code}</span>
-          {/* Narrow screens drop the Date, Brand and Channel columns; they ride along here instead. */}
+          {/* Narrow screens drop the Date and Channel columns; they ride along here instead. */}
           <time dateTime={order.placedAt} className="text-ink-muted md:hidden">
             {placedLabel}
           </time>
-          <span className="text-ink-muted md:hidden">
-            {order.brand} · <span className="whitespace-nowrap">{channel}</span>
-          </span>
+          <span className="whitespace-nowrap text-ink-muted md:hidden">{channel}</span>
         </div>
       </TableCell>
       <TableCell className="hidden px-4 py-3 text-ink md:table-cell xl:whitespace-normal">
         <time dateTime={order.placedAt}>{placedLabel}</time>
       </TableCell>
-      <TableCell className="hidden px-4 py-3 text-ink md:table-cell xl:whitespace-normal">{order.brand}</TableCell>
       <TableCell className={`hidden px-4 py-3 text-ink-muted md:table-cell xl:whitespace-normal ${CLUSTER}`}>
         {channel}
       </TableCell>
