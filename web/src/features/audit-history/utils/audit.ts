@@ -125,6 +125,28 @@ export const ACTION_OPTIONS: { label: string; actions: { code: string; label: st
   }),
 );
 
+const ACTION_ORDER = new Map(
+  ACTION_OPTIONS.flatMap((group) => group.actions).map((action, index) => [action.code, index]),
+);
+
+/** Catalog order, so the same selection always makes the same request. */
+export function orderActions(codes: string[]): string[] {
+  return [...new Set(codes)].sort(
+    (a, b) => (ACTION_ORDER.get(a) ?? Infinity) - (ACTION_ORDER.get(b) ?? Infinity) || a.localeCompare(b),
+  );
+}
+
+/** What the action filter shows when closed: "All actions", one action, a whole category, or a count. */
+export function actionsSummary(codes: string[]): string {
+  if (codes.length === 0) return "All actions";
+  if (codes.length === 1) return ACTION_LABEL[codes[0]] ?? humanize(codes[0]);
+  const picked = new Set(codes);
+  const whole = ACTION_OPTIONS.find(
+    (group) => group.actions.length === picked.size && group.actions.every((action) => picked.has(action.code)),
+  );
+  return whole ? `All ${whole.label.toLowerCase()}` : `${codes.length} actions`;
+}
+
 const ENTITY_LABEL: Record<string, string> = {
   users: "Staff account",
   user_sessions: "Session",

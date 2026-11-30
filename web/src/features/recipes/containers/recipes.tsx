@@ -1,9 +1,14 @@
 "use client";
 
+import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import ActionNotice from "@/src/components/ui/molecules/action-notice";
+import { useSetRecipeActive } from "../hooks/useRecipeMutations";
+import { recipeStatusError } from "../utils/recipe-errors";
+import type { Recipe } from "../utils/recipes";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
@@ -22,6 +27,10 @@ import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 // the table and the URL keeps it (?brand=GC), as on the menu page. Search,
 // filters, sorting and paging all happen on the API (GET /recipes).
 export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
+  const router = useRouter();
+  const [deactivating, setDeactivating] = useState<Recipe | null>(null);
+  const [rowNotice, setRowNotice] = useState<string | null>(null);
+  const setActive = useSetRecipeActive(deactivating?.id ?? "");
   const searchParams = useSearchParams();
   const brands = useRecipeBrands();
   const brandParam = searchParams.get("brand")?.toUpperCase();
@@ -120,11 +129,36 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
         }
       />
 
+      <ActionNotice message={rowNotice} onDismiss={() => setRowNotice(null)} />
+      <DeactivateDialog
+        name={deactivating?.name ?? ""}
+        description="No menu item can be linked to it while it's inactive, and it can't be edited. You can reactivate it later."
+        open={deactivating !== null}
+        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+        pending={setActive.isPending}
+        error={setActive.error ? recipeStatusError(setActive.error, "deactivate") : null}
+        onConfirm={() => {
+          if (!deactivating) return;
+          setActive.mutate(false, {
+            onSuccess: () => {
+              setRowNotice(`${deactivating.name} was deactivated.`);
+              setDeactivating(null);
+            },
+          });
+        }}
+      />
+
       <RecipesTable
         recipes={rows}
         showBrand={!brand}
         sort={sort}
         onSort={(by) => setSort((current) => nextSort(current, by))}
+        onEdit={canCreate ? (recipe) => router.push(`/dashboard/recipes/${recipe.id}/edit`) : undefined}
+        onDeactivate={canCreate ? (recipe) => {
+          setActive.reset();
+          setRowNotice(null);
+          setDeactivating(recipe);
+        } : undefined}
         recipeHref={(recipe) => `/dashboard/recipes/${recipe.id}`}
         loading={recipes.isPending || brands.isPending}
         refreshing={recipes.isPlaceholderData}

@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { AuditLog } from "../schemas/auditLogSchema";
-import { toAuditEntry } from "./audit";
+import { ACTION_OPTIONS, actionsSummary, orderActions, toAuditEntry } from "./audit";
 
 function log(before: AuditLog["before_data"], after: AuditLog["after_data"], entity_type = "users"): AuditLog {
   return {
@@ -30,4 +30,27 @@ test.each([
 
 test("names a deactivated record from what it was before", () => {
   expect(toAuditEntry(log({ name: "Gamcheon", is_active: true }, { is_active: false }, "brands")).target).toBe("Gamcheon");
+});
+
+describe("action filter helpers", () => {
+  test("every recorded action fits in one request (the API takes up to 50)", () => {
+    expect(ACTION_OPTIONS.flatMap((group) => group.actions).length).toBeLessThanOrEqual(50);
+  });
+
+  test("orders a selection by the catalog and drops repeats, so the same pick makes the same request", () => {
+    expect(orderActions(["ORDER_CANCELLED", "BRAND_CREATED", "ORDER_CANCELLED", "AUTH_LOGIN"])).toEqual([
+      "AUTH_LOGIN",
+      "BRAND_CREATED",
+      "ORDER_CANCELLED",
+    ]);
+  });
+
+  test.each([
+    [[], "All actions"],
+    [["USER_UPDATED"], "Updated staff account"],
+    [["BRAND_CREATED", "BRAND_UPDATED", "BRAND_DEACTIVATED"], "All brands"],
+    [["BRAND_CREATED", "ORDER_CANCELLED"], "2 actions"],
+  ])("summarises %j as %s", (codes, summary) => {
+    expect(actionsSummary(codes)).toBe(summary);
+  });
 });

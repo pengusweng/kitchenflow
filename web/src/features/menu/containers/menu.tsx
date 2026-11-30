@@ -1,5 +1,7 @@
 "use client";
 
+import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -98,6 +100,9 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const [viewing, setViewing] = useState<MenuItem | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [editFromRow, setEditFromRow] = useState(false);
+  const [deactivating, setDeactivating] = useState<MenuItem | null>(null);
+  const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
   const createItem = useCreateMenuItem();
@@ -121,6 +126,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   }
 
   function view(item: MenuItem) {
+    setRowNotice(null);
     setItemActive.reset();
     setAvailabilityError(null);
     setViewing(item);
@@ -225,11 +231,25 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         </div>
       ) : null}
 
+      <ActionNotice message={rowNotice} onDismiss={() => setRowNotice(null)} />
+
       <MenuTable
         items={rows}
         showBrand={!brand}
         onAvailabilityChange={setItemAvailability}
         onView={view}
+        onEdit={canManage ? (item) => {
+          setItemActive.reset();
+          setRowNotice(null);
+          setViewing(item);
+          setEditFromRow(true);
+          setEditOpen(true);
+        } : undefined}
+        onDeactivate={canManage ? (item) => {
+          setItemActive.reset();
+          setRowNotice(null);
+          setDeactivating(item);
+        } : undefined}
         loading={menu.isPending}
         refreshing={menu.isPlaceholderData}
         emptyMessage={emptyMessage}
@@ -246,6 +266,24 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         }
       />
 
+      <DeactivateDialog
+        name={deactivating?.name ?? ""}
+        description="It will stop selling and become unavailable. You can reactivate it later."
+        open={deactivating !== null}
+        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+        pending={setItemActive.isPending}
+        error={setItemActive.error ? menuActionError(setItemActive.error, "deactivate") : null}
+        onConfirm={() => {
+          if (!deactivating) return;
+          setItemActive.mutate({ id: deactivating.id, active: false }, {
+            onSuccess: () => {
+              setRowNotice(`${deactivating.name} was deactivated.`);
+              setDeactivating(null);
+            },
+          });
+        }}
+      />
+
       <MenuItemDetailModal
         item={viewing}
         open={modalOpen}
@@ -256,6 +294,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         error={detailError}
         onEdit={() => {
           setModalOpen(false);
+          setEditFromRow(false);
           setEditOpen(true);
         }}
         onDeactivate={(target) => changeStatus(target, false)}
@@ -269,7 +308,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
             open={editOpen}
             onOpenChange={(open) => {
               setEditOpen(open);
-              if (!open) setModalOpen(true); // cancel goes back to the item's details
+              if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the item's details
             }}
             onSubmit={async (values, photo) => {
               if (!viewing) return;
@@ -280,7 +319,8 @@ export default function MenuPage({ canManage }: MenuPageProps) {
               });
               setViewing(toMenuItem(saved, brandFor));
               setEditOpen(false);
-              setModalOpen(true); // the details show what was saved
+              if (editFromRow) setRowNotice(`${viewing.name} was updated.`);
+              else setModalOpen(true); // the details show what was saved
             }}
           />
 

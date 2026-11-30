@@ -10,7 +10,7 @@ export default function Staff() {
       heading="Only superadmins can manage staff accounts"
       body="Ask a superadmin if an account needs to be created, edited, or deactivated."
     >
-      <StaffAccounts />
+      {(user) => <StaffAccounts currentUserId={user.user_id} />}
     </RequireRole>
   );
 }

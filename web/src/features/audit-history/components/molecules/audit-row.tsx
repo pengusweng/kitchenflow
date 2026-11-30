@@ -1,5 +1,6 @@
+import { Eye } from "lucide-react";
 import { TableCell, TableRow } from "@/components/ui/table";
-import ViewButton from "@/src/components/ui/atoms/view-button";
+import IconAction from "@/src/components/ui/atoms/icon-action";
 import { formatAuditTime, type AuditEntry } from "../../utils/audit";
 import { CLUSTER } from "../../utils/table-columns";
 import OutcomeBadge from "../atoms/outcome-badge";
@@ -42,7 +43,7 @@ export default function AuditRow({ entry, onView }: AuditRowProps) {
         <OutcomeBadge outcome={entry.outcome} />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 text-right md:pr-2 md:pl-4">
-        <ViewButton label={`View ${entry.action}${entry.target ? ` of ${entry.target}` : ""} by ${actor}`} onClick={() => onView?.(entry)} />
+        <IconAction icon={Eye} tooltip="View" label={`View ${entry.action}${entry.target ? ` of ${entry.target}` : ""} by ${actor}`} onClick={() => onView?.(entry)} />
       </TableCell>
     </TableRow>
   );

@@ -101,15 +101,20 @@ export default function StaffDetailModal({
             so inactive accounts are view-only. */}
         {member?.status === "active" ? (
           <DialogFooter className="mx-0 mb-0 border-hairline bg-transparent px-6 py-4 sm:justify-between">
-            <Button
-              variant="destructive"
-              size="lg"
-              className="h-10 px-4 font-semibold cursor-pointer"
-              onClick={() => onDeactivate?.(member)}
-            >
-              <Ban aria-hidden="true" />
-              Deactivate
-            </Button>
+            {/* No onDeactivate means it's your own account; the footer keeps its layout without it. */}
+            {onDeactivate ? (
+              <Button
+                variant="destructive"
+                size="lg"
+                className="h-10 px-4 font-semibold cursor-pointer"
+                onClick={() => onDeactivate(member)}
+              >
+                <Ban aria-hidden="true" />
+                Deactivate
+              </Button>
+            ) : (
+              <span />
+            )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               {PIN_ROLES.has(member.roleCode) ? (
                 <Button

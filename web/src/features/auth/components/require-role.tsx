@@ -14,10 +14,13 @@ type Restriction = {
   body: string;
 };
 
+export type SessionUser = NonNullable<Awaited<ReturnType<typeof validateCookie>>>;
+
 type RequireRoleProps = Restriction & {
   /** Same roles as the page's API endpoints, so nobody lands on a page that can only say "forbidden". */
   roles: ReadonlySet<string>;
-  children: ReactNode;
+  /** The page, or a function that gets the signed-in user for pages that need it. */
+  children: ReactNode | ((user: SessionUser) => ReactNode);
 };
 
 // Shown in place of a page to signed-in roles that may not use it.
@@ -44,7 +47,7 @@ async function RoleCheck({ roles, children, ...restriction }: RequireRoleProps) 
   if (!user) redirect("/login");
   if (!roles.has(user.role)) return <AccessRestricted {...restriction} />;
 
-  return children;
+  return typeof children === "function" ? children(user) : children;
 }
 
 // The role check reads the session cookie, which Cache Components only allows

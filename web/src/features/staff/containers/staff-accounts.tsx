@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
+import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Button } from "@/components/ui/button";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import CreateStaffModal from "../components/organisms/create-staff-modal";
@@ -19,8 +20,8 @@ import { nextSort, toStaffMember, type StaffMember, type StaffSort, type StaffSt
 import LoadError from "@/src/components/ui/molecules/load-error";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
-
-export default function StaffAccounts() {
+/** `currentUserId` hides Deactivate on your own row, so you can't lock yourself out by accident. */
+export default function StaffAccounts({ currentUserId }: { currentUserId?: string }) {
   const [query, setQuery] = useUrlSearch();
   const [status, setStatus] = useState<StaffStatusFilter>("all");
   const [role, setRole] = useState<UserRole | undefined>();
@@ -32,13 +33,24 @@ export default function StaffAccounts() {
   const [modalOpen, setModalOpen] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
+  // Edit opened from a table row closes back to the table, not into the profile.
+  const [editFromRow, setEditFromRow] = useState(false);
+  // Outcome of a row action, shown above the table while no profile is open to show it.
+  const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [resetPinOpen, setResetPinOpen] = useState(false);
   // Confirms the last PIN reset on the profile it was made from.
   const [notice, setNotice] = useState<string | null>(null);
 
   const { deactivate, error: deactivateError, resetError } = useDeactivateStaff((member) => {
     setViewing(member); // the modal now shows "Inactive" and hides the Deactivate button
+    if (!modalOpen) setRowNotice(`${member.name} was deactivated and can no longer sign in.`);
   });
+
+  function clearMessages() {
+    resetError();
+    setNotice(null);
+    setRowNotice(null);
+  }
 
   const filterKey = `${status}|${role ?? ""}|${search}|${sort ? `${sort.by}:${sort.order}` : ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
@@ -76,14 +88,29 @@ export default function StaffAccounts() {
         resultCount={error ? undefined : total}
       />
 
+      {/* Row actions report here; the profile dialog reports its own. */}
+      {modalOpen ? null : <ActionNotice error={deactivateError} message={rowNotice} onDismiss={clearMessages} />}
+
       <StaffTable
         staff={staff}
+        currentUserId={currentUserId}
         sort={sort}
         onSort={(by) => setSort((current) => nextSort(current, by))}
         onView={(member) => {
+          clearMessages();
           setViewing(member);
-          setNotice(null);
           setModalOpen(true);
+        }}
+        onEdit={(member) => {
+          clearMessages();
+          setViewing(member);
+          setEditFromRow(true);
+          setEditOpen(true);
+        }}
+        onDeactivate={(member) => {
+          clearMessages();
+          setViewing(member);
+          deactivate(member);
         }}
         loading={isPending}
         refreshing={isPlaceholderData}
@@ -112,14 +139,19 @@ export default function StaffAccounts() {
             setNotice(null);
           }
         }}
-        onDeactivate={(member) => {
-          setNotice(null);
-          deactivate(member);
-        }}
+        onDeactivate={
+          viewing && viewing.id === currentUserId
+            ? undefined
+            : (member) => {
+                setNotice(null);
+                deactivate(member);
+              }
+        }
         onEdit={() => {
           resetError();
           setNotice(null);
           setModalOpen(false);
+          setEditFromRow(false);
           setEditOpen(true);
         }}
         onResetPin={() => {
@@ -151,12 +183,14 @@ export default function StaffAccounts() {
         open={editOpen}
         onOpenChange={(open) => {
           setEditOpen(open);
-          if (!open) setModalOpen(true); // cancel goes back to the profile
+          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the profile it came from
         }}
         onSaved={(user) => {
-          setViewing(toStaffMember(user));
+          const saved = toStaffMember(user);
+          setViewing(saved);
           setEditOpen(false);
-          setModalOpen(true);
+          if (editFromRow) setRowNotice(`${saved.name}'s account was updated.`);
+          else setModalOpen(true);
         }}
       />
 

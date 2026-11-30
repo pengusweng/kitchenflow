@@ -13,11 +13,10 @@ import { AUDIT_PAGE_SIZE, todayInManila, toAuditEntry, type AuditEntry } from ".
 import LoadError from "@/src/components/ui/molecules/load-error";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
-
 export default function AuditHistoryPage() {
   const [query, setQuery] = useUrlSearch();
   const [outcome, setOutcome] = useState<AuditOutcomeFilter>("all");
-  const [action, setAction] = useState<string | undefined>();
+  const [actions, setActions] = useState<string[]>([]);
   const [dates, setDates] = useState<{ from?: string; to?: string }>({});
   const search = useDebouncedValue(query.trim());
 
@@ -26,7 +25,7 @@ export default function AuditHistoryPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   // Any filter change returns to page 1.
-  const filterKey = `${outcome}|${action ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
+  const filterKey = `${outcome}|${actions.join(",")}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -34,7 +33,7 @@ export default function AuditHistoryPage() {
   const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useAuditLogs({
     page,
     outcome,
-    action,
+    actions,
     search,
     from: dates.from,
     to: dates.to,
@@ -43,7 +42,7 @@ export default function AuditHistoryPage() {
   const entries = data?.data.map(toAuditEntry) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const filtered = Boolean(query.trim() || action || dates.from || dates.to || outcome !== "all");
+  const filtered = Boolean(query.trim() || actions.length || dates.from || dates.to || outcome !== "all");
 
   let emptyMessage: React.ReactNode = filtered ? "No entries match these filters." : "No audit entries yet.";
   if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
@@ -55,8 +54,8 @@ export default function AuditHistoryPage() {
       <AuditFilterBar
         query={query}
         onQueryChange={setQuery}
-        action={action}
-        onActionChange={setAction}
+        actions={actions}
+        onActionsChange={setActions}
         dates={dates}
         onDatesChange={setDates}
         maxDate={todayInManila()}
@@ -68,7 +67,7 @@ export default function AuditHistoryPage() {
           filtered
             ? () => {
                 setQuery("");
-                setAction(undefined);
+                setActions([]);
                 setDates({});
                 setOutcome("all");
               }
