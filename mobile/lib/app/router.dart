@@ -20,6 +20,8 @@ import '../features/order_entry/presentation/pages/order_entry_screen.dart';
 import '../features/order_entry/presentation/pages/platform_reference_screen.dart';
 
 import '../features/orders/cancel/presentation/pages/cancel_order_screen.dart';
+import '../features/orders/checkout/presentation/pages/checkout_screen.dart';
+import '../features/orders/data/models/recent_order.dart';
 import '../features/kitchen/kitchen_board/presentation/pages/kitchen_board_screen.dart';
 import 'routes.dart';
 import 'theme/tokens.dart';
@@ -224,6 +226,14 @@ final routerProvider = Provider<GoRouter>((ref) {
             orderCode: query['orderCode'],
             ticketNumber: query['ticketNumber'],
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.checkout,
+        builder: (context, state) {
+          final extra = state.extra;
+          final order = extra is RecentOrder ? extra : null;
+          return CheckoutScreen(order: order);
         },
       ),
       GoRoute(

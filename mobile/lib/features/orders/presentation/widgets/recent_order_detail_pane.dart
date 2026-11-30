@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
@@ -142,6 +144,43 @@ class RecentOrderDetailPane extends StatelessWidget {
 
                   // Financial Total Breakdown
                   _buildFinancialSummary(ord),
+
+                  // Collect Payment CTA if order is unpaid and active
+                  if (ord.isUnpaid && !ord.isCancelled) ...[
+                    const SizedBox(height: KkfcSpace.s24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        key: const ValueKey('order-detail-checkout-button'),
+                        onPressed: () {
+                          context.push(AppRoutes.checkout, extra: ord);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: KkfcColors.action,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: KkfcSpace.s16,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(KkfcRadius.md),
+                          ),
+                          elevation: 2.0,
+                        ),
+                        icon: const Icon(
+                          Icons.point_of_sale_outlined,
+                          size: 20.0,
+                        ),
+                        label: Text(
+                          'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+                          style: const TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textBase,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
