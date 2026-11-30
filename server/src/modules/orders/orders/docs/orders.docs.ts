@@ -123,6 +123,41 @@ export function CancelOrderDocs() {
   );
 }
 
+export function VoidOrderDocs() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Void an order (cashier, supervisor, superadmin)',
+      description:
+        'Voids an unpaid non-platform draft on its own, or a confirmed order together with its QUEUED or ACKNOWLEDGED kitchen ticket in one transaction. Platform orders (400 VOID_NOT_ALLOWED_FOR_PLATFORM), paid/refunded orders (409 ORDER_ALREADY_PAID / ORDER_ALREADY_REFUNDED), and orders/tickets already in preparation or finished (409) cannot be voided. Send no body.',
+    }),
+    ApiParam({
+      name: 'orderId',
+      format: 'uuid',
+      description: 'Order UUID.',
+    }),
+    ApiResponse({
+      status: 200,
+      type: OrderResponseDTO,
+      description:
+        'The voided order with its actor and timestamp, and its voided kitchen ticket if it had one.',
+    }),
+    ApiResponse({
+      status: 400,
+      description:
+        'VOID_NOT_ALLOWED_FOR_PLATFORM for GrabFood/Foodpanda orders.',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'ORDER_NOT_FOUND when the order does not exist.',
+    }),
+    ApiResponse({
+      status: 409,
+      description:
+        'ORDER_ALREADY_VOIDED, ORDER_INVALID_STATUS, ORDER_ALREADY_PAID, ORDER_ALREADY_REFUNDED, or KITCHEN_TICKET_INVALID_STATUS.',
+    }),
+  );
+}
+
 export function FindAllOrdersDocs() {
   return applyDecorators(
     ApiTags('Orders'),
