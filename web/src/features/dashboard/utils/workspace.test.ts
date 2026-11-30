@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { BrandResponse } from "@/src/features/brands/schemas/brandSchema";
 import type { KitchenTicket } from "@/src/features/kitchen-overview/utils/tickets";
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import { todayInManila } from "@/src/features/audit-history/utils/audit";
 import {
   formatBusinessDate,
@@ -23,9 +22,6 @@ import {
 const NOW = Date.parse("2026-11-27T06:30:00.000Z"); // 2:30 PM Manila
 const MIN = 60_000;
 
-const GC: MenuBrand = { id: "b-gc", code: "GC", name: "Gamcheon", accent: "#B91C1C" };
-const AI: MenuBrand = { id: "b-ai", code: "AI", name: "Aurelia's Inasal", accent: "#B86B43" };
-
 function makeTicket(
   id: string,
   number: string,
@@ -38,7 +34,6 @@ function makeTicket(
     id,
     number,
     orderCode: `ORD-${number}`,
-    brand: GC,
     channel: "DINE_IN",
     stage,
     orderSentAt: created,
@@ -197,7 +192,7 @@ describe("summarizeKitchenActivity dynamic distribution", () => {
       makeTicket("t1", "001", "QUEUED", 2),
       makeTicket("t2", "002", "PREPARING", 18),
       makeTicket("t3", "003", "REWORKING", 5),
-      makeTicket("t4", "004", "FOR_CHECKING", 7, { qcFailureCount: 1, brand: AI }),
+      makeTicket("t4", "004", "FOR_CHECKING", 7, { qcFailureCount: 1 }),
       makeTicket("t5", "005", "HANDED_OVER", 30),
     ];
 
@@ -215,11 +210,10 @@ describe("summarizeKitchenActivity dynamic distribution", () => {
     ];
     const ops = summarizeBrandOperations({
       brands,
-      tickets,
       menuBrandCounts: { "b-gc": { total: 10, unavailable: 2 } },
     });
-    expect(ops[0]).toMatchObject({ activeTickets: 3, unavailableItems: 2 });
-    expect(ops[1]).toMatchObject({ activeTickets: 1, unavailableItems: 0 });
+    expect(ops[0]).toMatchObject({ unavailableItems: 2 });
+    expect(ops[1]).toMatchObject({ unavailableItems: 0 });
   });
 });
 
@@ -228,8 +222,8 @@ describe("URL destination builders", () => {
     expect(ordersHref({ from: "2026-11-27", to: "2026-11-27", payment: "PAID" })).toBe(
       "/dashboard/orders?from=2026-11-27&to=2026-11-27&payment=PAID",
     );
-    expect(kitchenHref({ brandCode: "GC", stage: "REWORKING" })).toBe(
-      "/dashboard/kitchen-overview?brand=GC&stage=REWORKING",
+    expect(kitchenHref({ stage: "REWORKING" })).toBe(
+      "/dashboard/kitchen-overview?stage=REWORKING",
     );
     expect(kitchenHref({ ticketId: "t-99" })).toBe("/dashboard/kitchen-overview?ticket=t-99");
     expect(menuHref({ brandCode: "AI", availability: "unavailable" })).toBe(

@@ -5,7 +5,6 @@ import {
   FLAG_LABEL,
   flagReason,
   formatElapsed,
-  isHandedOver,
   STAGE_LABEL,
   type FlagReason,
   type KitchenTicket,
@@ -232,31 +231,18 @@ export function summarizeKitchenActivity(tickets: KitchenTicket[], now: number):
 
 export type BrandOperationRow = {
   brand: WorkspaceBrand;
-  activeTickets: number | null;
   unavailableItems: number | null;
 };
 
 export function summarizeBrandOperations({
   brands,
-  tickets,
   menuBrandCounts,
 }: {
   brands: WorkspaceBrand[];
-  tickets: KitchenTicket[] | undefined;
   menuBrandCounts: Record<string, { total: number; unavailable: number }> | undefined;
 }): BrandOperationRow[] {
-  let ticketsByBrand: Record<string, number> | undefined;
-  if (tickets) {
-    ticketsByBrand = {};
-    for (const ticket of tickets) {
-      if (isHandedOver(ticket)) continue;
-      ticketsByBrand[ticket.brand.id] = (ticketsByBrand[ticket.brand.id] ?? 0) + 1;
-    }
-  }
-
   return brands.map((brand) => ({
     brand,
-    activeTickets: ticketsByBrand ? (ticketsByBrand[brand.id] ?? 0) : null,
     unavailableItems: menuBrandCounts ? (menuBrandCounts[brand.id]?.unavailable ?? 0) : null,
   }));
 }
@@ -280,18 +266,15 @@ export function ordersHref({
 
 export function kitchenHref({
   day,
-  brandCode,
   stage,
   ticketId,
 }: {
   day?: string;
-  brandCode?: string;
   stage?: TicketStage;
   ticketId?: string;
 } = {}): string {
   const params = new URLSearchParams();
   if (day) params.set("day", day);
-  if (brandCode) params.set("brand", brandCode);
   if (stage) params.set("stage", stage);
   if (ticketId) params.set("ticket", ticketId);
   const qs = params.toString();

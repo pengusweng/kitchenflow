@@ -36,13 +36,10 @@ export default function KitchenOverviewPage() {
   const tickets = toKitchenTickets(dayTickets.data ?? []);
 
   const [query, setQuery] = useState("");
-  const brandParam = searchParams.get("brand")?.toUpperCase();
-  const brand = brandParam && brands.brands.some((b) => b.code === brandParam) ? brandParam : brandParam || undefined;
   const stageParam = searchParams.get("stage")?.toUpperCase();
   const stage: TicketStage | undefined =
     stageParam && VALID_STAGES.has(stageParam as TicketStage) ? (stageParam as TicketStage) : undefined;
   const ticketParam = searchParams.get("ticket");
-  const [stage, setStage] = useState<TicketStage | undefined>();
   const search = useDebouncedValue(query.trim());
 
   const [manualViewingId, setManualViewingId] = useState<string | null>(null);
@@ -66,13 +63,6 @@ export default function KitchenOverviewPage() {
     });
   }
 
-  function setBrand(next: string | undefined) {
-    replaceSearchParams(searchParams, (params) => {
-      if (next) params.set("brand", next);
-      else params.delete("brand");
-    });
-  }
-
   function setStage(next: TicketStage | undefined) {
     replaceSearchParams(searchParams, (params) => {
       if (next) params.set("stage", next);
@@ -91,7 +81,7 @@ export default function KitchenOverviewPage() {
   }
 
   // Any filter change returns to page 1.
-  const filterKey = `${day ?? todayDate ?? ""}|${brand ?? ""}|${stage ?? ""}|${search}`;
+  const filterKey = `${day ?? todayDate ?? ""}|${stage ?? ""}|${search}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -131,10 +121,8 @@ export default function KitchenOverviewPage() {
                 setQuery("");
                 replaceSearchParams(searchParams, (params) => {
                   params.delete("day");
-                  params.delete("brand");
                   params.delete("stage");
                 });
-                setStage(undefined);
               }
             : undefined
         }

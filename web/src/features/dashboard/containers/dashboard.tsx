@@ -213,12 +213,9 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
           {kitchenSection}
           <BrandOperationsSection
             mode="operations"
-            day={data.today}
             rows={data.brandOperations}
             brandsLoading={data.brandsLoading}
             brandsError={data.brandsError}
-            kitchenLoading={data.kitchen.isLoading}
-            kitchenError={Boolean(data.kitchen.error) && !data.kitchen.summary}
             menuLoading={data.unavailableItems.isLoading}
             menuError={data.unavailableItems.isError}
             onRetry={data.refreshAll}
@@ -228,12 +225,9 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
         <>
           <BrandOperationsSection
             mode="operations"
-            day={data.today}
             rows={data.brandOperations}
             brandsLoading={data.brandsLoading}
             brandsError={data.brandsError}
-            kitchenLoading={data.kitchen.isLoading}
-            kitchenError={Boolean(data.kitchen.error) && !data.kitchen.summary}
             menuLoading={data.unavailableItems.isLoading}
             menuError={data.unavailableItems.isError}
             onRetry={data.refreshAll}

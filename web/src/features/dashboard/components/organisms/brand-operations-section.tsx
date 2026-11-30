@@ -5,7 +5,7 @@ import { cn } from "cn";
 import BrandMark from "@/src/components/ui/atoms/brand-mark";
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import type { BrandRecipeRow } from "../../hooks/useWorkspaceData";
-import { kitchenHref, menuHref, recipesHref, type BrandOperationRow, type WorkspaceBrand } from "../../utils/workspace";
+import { menuHref, recipesHref, type BrandOperationRow, type WorkspaceBrand } from "../../utils/workspace";
 
 type MetricLinkProps = {
   label: string;
@@ -79,12 +79,9 @@ function BrandCard({ brand, children }: { brand: WorkspaceBrand; children: React
 type BrandOperationsSectionProps =
   | {
       mode: "operations";
-      day?: string;
       rows: BrandOperationRow[];
       brandsLoading: boolean;
       brandsError: string | null;
-      kitchenLoading: boolean;
-      kitchenError: boolean;
       menuLoading: boolean;
       menuError: boolean;
       onRetry: () => void;
@@ -140,14 +137,6 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
           {props.mode === "operations"
             ? props.rows.map((row) => (
                 <BrandCard key={row.brand.id} brand={row.brand}>
-                  <MetricLink
-                    label="Active tickets"
-                    brandName={row.brand.name}
-                    value={row.activeTickets}
-                    href={kitchenHref({ day: props.day, brandCode: row.brand.code })}
-                    isLoading={props.kitchenLoading}
-                    isError={props.kitchenError}
-                  />
                   <MetricLink
                     label="Unavailable items"
                     brandName={row.brand.name}

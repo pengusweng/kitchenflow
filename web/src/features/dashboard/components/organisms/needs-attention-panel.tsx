@@ -82,7 +82,7 @@ export default function NeedsAttentionPanel({
                   <div className="min-w-0 space-y-0.5">
                     <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
                       <span className="font-semibold tabular-nums">#{ticket.number}</span>
-                      <span className="font-medium [overflow-wrap:anywhere]">{ticket.brand.name}</span>
+                      <span className="font-medium [overflow-wrap:anywhere]">{ticket.orderCode}</span>
                     </p>
                     <p className="text-xs text-ink-muted">
                       {itemCount} {itemCount === 1 ? "item" : "items"} · {CHANNEL_LABEL[ticket.channel]}

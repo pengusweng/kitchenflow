@@ -144,8 +144,8 @@ export function useWorkspaceData(role: WebRole): WorkspaceData {
 
   const kitchenTickets: KitchenTicket[] | undefined = useMemo(() => {
     if (!dayTickets.data) return undefined;
-    return toKitchenTickets(dayTickets.data, brandFor);
-  }, [dayTickets.data, brandFor]);
+    return toKitchenTickets(dayTickets.data);
+  }, [dayTickets.data]);
 
   const kitchenSummary = useMemo(() => {
     if (!kitchenTickets) return null;
@@ -156,10 +156,9 @@ export function useWorkspaceData(role: WebRole): WorkspaceData {
     () =>
       summarizeBrandOperations({
         brands,
-        tickets: kitchenTickets,
         menuBrandCounts: menuCountsQuery.data?.meta.counts.brands,
       }),
-    [brands, kitchenTickets, menuCountsQuery.data],
+    [brands, menuCountsQuery.data],
   );
 
   // Recipe overview (RECIPE_MANAGER only)

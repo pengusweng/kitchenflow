@@ -37,9 +37,6 @@ export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<OrderStatusFilter>("all");
-  const [payment, setPayment] = useState<PaymentStatus | undefined>();
-  const [dates, setDates] = useState<{ from?: string; to?: string }>({});
   const search = useDebouncedValue(query.trim());
   const today = useTodayInManila();
 
@@ -47,7 +44,6 @@ export default function OrdersPage() {
   const status: OrderStatusFilter = rawStatus && VALID_STATUS.has(rawStatus as OrderStatusFilter) ? (rawStatus as OrderStatusFilter) : "all";
   const rawPayment = searchParams.get("payment")?.toUpperCase();
   const payment: PaymentStatus | undefined = rawPayment && VALID_PAYMENT.has(rawPayment as PaymentStatus) ? (rawPayment as PaymentStatus) : undefined;
-  const brand = searchParams.get("brand") || undefined;
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
   const dates: { from?: string; to?: string } = {
@@ -59,13 +55,6 @@ export default function OrdersPage() {
     replaceSearchParams(searchParams, (params) => {
       if (next === "all") params.delete("status");
       else params.set("status", next);
-    });
-  }
-
-  function setBrand(next: string | undefined) {
-    replaceSearchParams(searchParams, (params) => {
-      if (next) params.set("brand", next);
-      else params.delete("brand");
     });
   }
 
@@ -136,7 +125,6 @@ export default function OrdersPage() {
             ? () => {
                 setQuery("");
                 replaceSearchParams(searchParams, (params) => {
-                  params.delete("brand");
                   params.delete("payment");
                   params.delete("from");
                   params.delete("to");
