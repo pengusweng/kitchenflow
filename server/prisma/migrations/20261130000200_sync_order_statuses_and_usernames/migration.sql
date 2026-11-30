@@ -1,11 +1,12 @@
 -- Brings two older schema changes into the migrations.
 
 -- Kitchen progress (checking, rework, ready) is tracked on the kitchen ticket;
--- the order itself only records that it is being prepared.
+-- the order itself only records that it is being prepared. Compared as text
+-- so a database whose enum already lacks these values still migrates.
 BEGIN;
 UPDATE "orders"
 SET "status" = 'PREPARING'
-WHERE "status" IN ('REWORKING', 'CHECKING', 'READY');
+WHERE "status"::text IN ('REWORKING', 'CHECKING', 'READY');
 
 -- AlterEnum
 CREATE TYPE "order_statuses_new" AS ENUM ('DRAFT', 'CONFIRMED', 'PREPARING', 'COMPLETED', 'CANCELLED');
