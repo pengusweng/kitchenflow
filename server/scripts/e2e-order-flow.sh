@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end order flow against a running API: ordering, discount, payment,
-# kitchen QC and handover, cancellation, refund and GrabFood orders, each with
-# its happy path and error paths. Needs curl and node.
+# kitchen QC and handover, cancellation, refund, void and GrabFood orders, each
+# with its happy path and error paths. Needs curl and node.
 #
 # Against your dev server and database (the default): signs in as the users
 # from prisma/seed-test.ts and picks an active, available menu item through
@@ -520,6 +520,58 @@ expect "a refunded order cannot be discounted" 409 ORDER_ALREADY_REFUNDED
 call POST "/orders/$ORDER_ID/cancel" supervisor '{"cancellation_reason":"E2E script cleanup"}'
 expect "the supervisor cancels the leftover refunded order" 200
 
+# ---------------------------------------------------------------- void
+
+section "Void"
+call POST "/orders/00000000-0000-4000-8000-0000000000ff/void" cashier
+expect "an unknown order cannot be voided" 404 ORDER_NOT_FOUND
+
+call POST /orders cashier "$TAKEAWAY"
+VOID_DRAFT=$(field order_id)
+call POST "/orders/$VOID_DRAFT/void" staff
+expect "kitchen staff cannot void" 403
+call POST "/orders/$VOID_DRAFT/void" cashier
+expect "a cashier voids a draft" 200
+expect_field "  it is voided" status VOIDED
+expect_field "  the voider is recorded" voided_by_id "$ID_cashier"
+expect_match "  voided_at is set" voided_at '^20[0-9]{2}-'
+call POST "/orders/$VOID_DRAFT/void" supervisor
+expect "a second void is rejected" 409 ORDER_ALREADY_VOIDED
+call POST "/orders/$VOID_DRAFT/confirm" cashier
+expect "a voided order cannot be confirmed" 409 ORDER_NOT_CONFIRMABLE
+call POST "/orders/$VOID_DRAFT/cancel" supervisor '{}'
+expect "a voided order cannot be cancelled" 409 ORDER_ALREADY_VOIDED
+call POST "/orders/$VOID_DRAFT/payment" cashier '{"payment_method":"CASH","amount_tendered":1000}'
+expect "a voided order cannot be paid" 409 ORDER_VOIDED
+call POST "/orders/$VOID_DRAFT/discount" cashier '{"discount_type":"PWD","id_number":"PWD-9","holder_name":"Juan Cruz"}'
+expect "a voided order cannot be discounted" 409 ORDER_VOIDED
+
+confirmed_order cashier "$TAKEAWAY"
+call POST "/kitchen-fulfillment/$TICKET_ID/acknowledge" staff
+expect "kitchen staff acknowledge the ticket before void" 200
+call POST "/orders/$ORDER_ID/void" supervisor
+expect "a supervisor voids a confirmed order with an acknowledged ticket" 200
+expect_field "  the order is voided" status VOIDED
+expect_field "  its ticket is voided too" kitchen_tickets_order.status VOIDED
+expect_match "  ticket voided_at is set" kitchen_tickets_order.voided_at '^20[0-9]{2}-'
+call POST "/kitchen-fulfillment/$TICKET_ID/acknowledge" staff
+expect "the kitchen cannot pick up a voided ticket" 409 KITCHEN_TICKET_INVALID_STATUS
+
+confirmed_order cashier "$TAKEAWAY"
+VOID_PAID_TOTAL=$(field total)
+VOID_PAID_CASH=$(money "Math.ceil($VOID_PAID_TOTAL) + 100")
+call POST "/orders/$ORDER_ID/payment" cashier "{\"payment_method\":\"CASH\",\"amount_tendered\":$VOID_PAID_CASH}"
+expect "the cashier pays an order to test void rejection" 201
+call POST "/orders/$ORDER_ID/void" admin
+expect "a paid order cannot be voided" 409 ORDER_ALREADY_PAID
+call POST "/kitchen-fulfillment/$TICKET_ID/acknowledge" staff
+call PATCH "/kitchen-ticket/$TICKET_ID/preparer" staff "{\"preparer_id\":\"$ID_staff\"}"
+call POST "/kitchen-fulfillment/$TICKET_ID/prepare" staff
+call POST "/orders/$ORDER_ID/void" admin
+expect "a preparing order cannot be voided" 409 ORDER_INVALID_STATUS
+call POST "/orders/$ORDER_ID/cancel" supervisor '{"cancellation_reason":"E2E script cleanup"}'
+expect "the supervisor cancels the leftover preparing order" 200
+
 # ---------------------------------------------------------------- platform
 
 section "GrabFood (platform-settled)"
@@ -543,6 +595,8 @@ else
   expect "a platform order cannot be paid again" 409 ORDER_ALREADY_PAID
   call POST "/orders/$GRAB_ORDER/discount" cashier '{"discount_type":"SENIOR_CITIZEN","id_number":"SC-1","holder_name":"Lola Nena"}'
   expect "a platform order cannot be discounted" 400 DISCOUNT_NOT_ALLOWED_FOR_PLATFORM
+  call POST "/orders/$GRAB_ORDER/void" supervisor
+  expect "a platform order cannot be voided" 400 VOID_NOT_ALLOWED_FOR_PLATFORM
 
   ticket_to_ready "$TICKET_ID"
   call POST "/kitchen-fulfillment/$TICKET_ID/hand-over" staff

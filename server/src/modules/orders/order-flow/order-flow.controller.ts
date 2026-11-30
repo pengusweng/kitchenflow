@@ -25,6 +25,7 @@ import {
   ConfirmOrderDocs,
   CreateOrderDocs,
   OrdersDocs,
+  VoidOrderDocs,
 } from '../orders/docs/orders.docs';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
 import {
@@ -91,6 +92,22 @@ export class OrderFlowController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.orderFlow.cancel(orderId, req.session.user.user_id, dto);
+  }
+
+  @VoidOrderDocs()
+  @Post(':orderId/void')
+  @Audit({
+    action: 'ORDER_VOIDED',
+    snapshot: 'update',
+    entity: 'orders',
+    id: fromParam('orderId'),
+  })
+  @HttpCode(200)
+  void(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.void(orderId, req.session.user.user_id);
   }
 
   @CreatePaymentDocs()

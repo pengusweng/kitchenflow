@@ -30,6 +30,7 @@ const ticketExample: OrderTicketResponseDTO = {
   ready_at: null,
   handed_over_at: null,
   cancelled_at: null,
+  voided_at: null,
   notes: 'Pack sauces separately.',
   created_at: '2026-10-30T02:00:00.000Z',
   modified_at: '2026-10-30T02:00:00.000Z',

@@ -496,25 +496,64 @@ export class KitchenTicketService {
     return updated;
   }
 
+  async void(kitchenTicketId: string, tx?: Prisma.TransactionClient) {
+    this.logger.debug(`Voiding kitchen ticket ${kitchenTicketId}`);
+    const kitchenTicket = await this.findOne(kitchenTicketId, tx);
+
+    if (
+      kitchenTicket.status !== KitchenTicketStatus.QUEUED &&
+      kitchenTicket.status !== KitchenTicketStatus.ACKNOWLEDGED
+    ) {
+      this.logger.warn(
+        `Cannot void ticket ${kitchenTicketId}, status=${kitchenTicket.status}`,
+      );
+
+      throw new ConflictException({
+        code: 'KITCHEN_TICKET_INVALID_STATUS',
+        message: `Kitchen ticket cannot be voided since it is already ${kitchenTicket.status}.`,
+      });
+    }
+
+    const updated = await this.kitchenTicketRepository.updateStatus(
+      kitchenTicketId,
+      KitchenTicketStatus.VOIDED,
+      kitchenTicket.status,
+      { voided_at: new Date() },
+      tx,
+    );
+
+    this.logger.log(
+      `Voided ticket ${updated.kitchen_ticket_id}, time=${updated.voided_at?.toISOString() ?? ''}`,
+    );
+
+    return updated;
+  }
+
   async cancel(kitchenTicketId: string, tx?: Prisma.TransactionClient) {
     this.logger.debug(`Cancelling kitchen ticket ${kitchenTicketId}`);
     const kitchenTicket = await this.findOne(kitchenTicketId, tx);
 
     if (kitchenTicket.status === KitchenTicketStatus.CANCELLED) {
-      this.logger.debug(
+      this.logger.warn(
         `Kitchen ticket ${kitchenTicketId} is already cancelled`,
       );
       return kitchenTicket;
     }
 
-    if (kitchenTicket.status === KitchenTicketStatus.HANDED_OVER) {
+    if (
+      kitchenTicket.status === KitchenTicketStatus.HANDED_OVER ||
+      kitchenTicket.status === KitchenTicketStatus.VOIDED
+    ) {
       this.logger.warn(
         `Cannot cancel ticket ${kitchenTicket.kitchen_ticket_id}, status=${kitchenTicket.status}`,
       );
 
       throw new ConflictException({
         code: 'KITCHEN_TICKET_INVALID_STATUS',
-        message: 'Cannot cancel ticket. Ticket has already been handed over.',
+        message:
+          kitchenTicket.status === KitchenTicketStatus.VOIDED
+            ? 'Cannot cancel ticket. Ticket has already been voided.'
+            : 'Cannot cancel ticket. Ticket has already been handed over.',
       });
     }
 

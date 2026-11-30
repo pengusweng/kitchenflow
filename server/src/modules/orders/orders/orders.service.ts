@@ -4,7 +4,12 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { OrderChannel, OrderStatus, Prisma } from '@prisma/client';
+import {
+  OrderChannel,
+  OrderStatus,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
 import { FindAllOrdersDTO } from './dto/find-all-orders.dto';
@@ -211,8 +216,99 @@ export class OrdersService {
   }
 
   /**
-   * Rejects an order that is already cancelled or completed. Order-flow calls
+   * Rejects platform, paid/refunded, or non-voidable orders. Order-flow calls
    * this before touching the ticket, so the error names the order's state.
+   */
+  assertVoidable(order: {
+    order_id: string;
+    status: OrderStatus;
+    order_channel: OrderChannel;
+    payment_status: PaymentStatus;
+  }) {
+    if (isPlatformChannel(order.order_channel)) {
+      this.logger.warn(
+        `Order ${order.order_id} is a ${order.order_channel} order and cannot be voided.`,
+      );
+
+      throw new BadRequestException({
+        code: 'VOID_NOT_ALLOWED_FOR_PLATFORM',
+        message: `${order.order_channel} orders cannot be voided.`,
+      });
+    }
+
+    if (order.status === OrderStatus.VOIDED) {
+      this.logger.warn(`Order ${order.order_id} is already voided.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_VOIDED',
+        message: 'Order is already voided.',
+      });
+    }
+
+    if (
+      order.status !== OrderStatus.DRAFT &&
+      order.status !== OrderStatus.CONFIRMED
+    ) {
+      this.logger.warn(
+        `Cannot void order ${order.order_id}, status=${order.status}`,
+      );
+
+      throw new ConflictException({
+        code: 'ORDER_INVALID_STATUS',
+        message: `Order cannot be voided since it is already ${order.status}.`,
+      });
+    }
+
+    if (order.payment_status === PaymentStatus.PAID) {
+      this.logger.warn(`Order ${order.order_id} is already paid.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_PAID',
+        message: 'Paid orders cannot be voided; refund or cancel instead.',
+      });
+    }
+
+    if (order.payment_status === PaymentStatus.REFUNDED) {
+      this.logger.warn(`Order ${order.order_id} is already refunded.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_REFUNDED',
+        message: 'Refunded orders cannot be voided.',
+      });
+    }
+  }
+
+  async voidOrder(
+    orderId: string,
+    actorId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    // draft, confirmed only
+    this.logger.debug(`Voiding order ${orderId}`);
+    const order = await this.findOne(orderId, tx);
+    this.assertVoidable(order);
+
+    const updated = await this.repository.updateStatus(
+      orderId,
+      OrderStatus.VOIDED,
+      order.status,
+      {
+        voided_at: new Date(),
+        voided_by: { connect: { user_id: actorId } },
+      },
+      tx,
+    );
+
+    this.logger.log(
+      `Actor ${actorId} voided order ${updated.order_id}, time=${updated.voided_at?.toISOString() ?? ''}`,
+    );
+
+    return updated;
+  }
+
+  /**
+   * Rejects an order that is already cancelled, completed, or voided. Order-flow
+   * calls this before touching the ticket, so the error names the order's state.
    */
   assertCancellable(order: { order_id: string; status: OrderStatus }) {
     if (order.status === OrderStatus.CANCELLED) {
@@ -230,6 +326,15 @@ export class OrdersService {
       throw new ConflictException({
         code: 'ORDER_ALREADY_COMPLETED',
         message: 'Cannot cancel order. Order is already completed.',
+      });
+    }
+
+    if (order.status === OrderStatus.VOIDED) {
+      this.logger.warn(`Order ${order.order_id} is already voided.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_VOIDED',
+        message: 'Cannot cancel order. Order is already voided.',
       });
     }
   }

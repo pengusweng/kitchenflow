@@ -101,6 +101,9 @@ export class OrderTicketResponseDTO {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   cancelled_at: string | null;
 
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  voided_at: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   notes: string | null;
 
@@ -199,6 +202,12 @@ export class OrderResponseDTO {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   cancelled_at: string | null;
 
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  voided_by_id: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  voided_at: string | null;
+
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   confirmed_at: string | null;
 
@@ -241,6 +250,8 @@ export class OrderStatusCountsDTO {
   COMPLETED: number;
   @ApiProperty({ example: 6 })
   CANCELLED: number;
+  @ApiProperty({ example: 0 })
+  VOIDED: number;
 }
 
 export class OrdersPageMetaDTO {
