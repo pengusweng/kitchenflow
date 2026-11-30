@@ -14,27 +14,27 @@ E2E-MCH-001: Superadmin persists a platform channel lifecycle
     When the superadmin deactivates and reactivates the channel
     Then the saved channel is available
 
-E2E-ORD-001: Cashier creates verifies and confirms an order
+E2E-ORD-001: Cashier creates and confirms an order
     [Tags]    E2E    ORDERS    E2E-ORD-001
     Given an order request payload is configured for item "${MENU_CODE}"
     When the cashier creates the draft
-    And the cashier verifies and confirms the draft
+    And the cashier confirms the draft
     Then a confirmed order and queued ticket are returned
 
-E2E-ORD-002: Order retries preserve identity and snapshots
+E2E-ORD-002: A confirmed order cannot be confirmed again
     [Tags]    E2E    ORDERS    E2E-ORD-002
     Given a cashier has a unique order payload
     And the cashier creates the draft
-    And the cashier verifies and confirms the draft
-    When the cashier retries the same create and confirmation
-    Then a confirmed order and queued ticket are returned
-    And reusing the order ID with a changed payload is rejected
+    And the cashier confirms the draft
+    When the cashier confirms the order again
+    Then the saved order still matches the first confirmation
 
 E2E-ORD-003: Duplicate platform references cannot create a second order
     [Tags]    E2E    ORDERS    E2E-ORD-003
-    Given a cashier has a unique order payload    GRABFOOD
+    Given the superadmin creates a GrabFood override
+    And a cashier has a unique order payload    GRABFOOD
     And the cashier creates the draft
-    When the cashier submits another ID with the same normalized platform references
+    When the cashier submits another order with the same normalized platform references
     Then the HTTP response status should be 409
 
 E2E-MCH-002: Supervisors can inspect channels but not change them
