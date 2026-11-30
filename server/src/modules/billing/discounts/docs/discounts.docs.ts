@@ -19,7 +19,7 @@ export function ApplyDiscountDocs() {
     ApiOperation({
       summary: 'Apply a senior citizen or PWD discount to an order',
       description:
-        'For confirmed, unpaid dine-in and takeaway orders, one discount per order. VAT (12%) comes off the subtotal first, then 20% of the VAT-exclusive amount. The order total becomes the new amount due, which the payment must match.',
+        'For confirmed, unpaid dine-in and takeaway orders, one discount per order. VAT (12%) comes off the subtotal first, then 20% of the VAT-exclusive amount. The order total becomes the new amount due, which the payment then records.',
     }),
     ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
     ApiResponse({

@@ -10,7 +10,6 @@ import {
   OrderResponseDTO,
   OrdersPageResponseDTO,
   UnpaidOrdersPageResponseDTO,
-  CreateOrderConflictResponseDTO,
 } from '../dto/order-response.dto';
 
 export function OrdersDocs() {
@@ -20,7 +19,7 @@ export function OrdersDocs() {
     ApiResponse({
       status: 400,
       description:
-        'Invalid UUID/body, unavailable catalog data, or invalid channel/payment requirements.',
+        'Invalid UUID or body, unavailable menu data, or missing channel references.',
     }),
     ApiResponse({
       status: 401,
@@ -34,7 +33,7 @@ export function OrdersDocs() {
     ApiResponse({
       status: 409,
       description:
-        'Duplicate identity, conflicting replay, invalid lifecycle state or concurrent request; retry concurrency conflicts with the same order ID.',
+        'The order is in the wrong state for this action, or the record already exists.',
     }),
   );
 }
@@ -60,19 +59,19 @@ export function CreateOrderDocs() {
     ApiOperation({
       summary: 'Create an order draft',
       description:
-        "Requires a client UUID, channel and 1-100 lines. Lines may contain menu items from multiple active brands in one order and kitchen ticket. The order code is ORD- plus the day's Asia/Manila order number, shared across every brand. DINE_IN requires a table reference; GRABFOOD/FOODPANDA require store and external order references. Replays with identical payload return the existing order, which may already be confirmed.",
+        "Requires a channel and 1-100 lines. Lines may contain menu items from multiple active brands in one order and kitchen ticket. Each line is priced from the current menu (the channel price for GRABFOOD/FOODPANDA), and those prices, the subtotal and the total are frozen here; confirm never reprices. The order code is ORD- plus the day's Asia/Manila order number, shared across every brand. DINE_IN requires a table reference (400 DINE_IN_NO_TABLE_REFERENCE); GRABFOOD/FOODPANDA require store and external order references (400 EMPTY_DELIVERY_REFERENCES). An unavailable menu item or modifier is 400 (UNAVAILABLE_MENU_ITEM, MENU_ITEM_NO_ACTIVE_RECIPE, MENU_ITEM_NOT_ON_CHANNEL, MENU_ITEM_UNAVAILABLE_ON_CHANNEL, MODIFIER_NOT_ACTIVE, MODIFIER_NOT_ON_MENU_ITEM).",
     }),
     ApiResponse({
       status: 201,
       type: OrderResponseDTO,
       description:
-        'Created draft or existing order on an identical replay. Platform drafts are created as PAID. No ticket until confirmation.',
+        'The created draft with its lines, subtotal and total. It is UNPAID and has no kitchen ticket until it is confirmed.',
     }),
+    ApiResponse({ status: 404, description: 'Menu item not found.' }),
     ApiResponse({
       status: 409,
-      type: CreateOrderConflictResponseDTO,
       description:
-        'DUPLICATE_PLATFORM_ORDER blocks a second draft and includes the existing_order. ORDER_ID_CONFLICT rejects a changed payload. ORDER_RETRY_REQUIRED means retry the same UUID and payload.',
+        'DUPLICATE_RESOURCE when a GrabFood or Foodpanda order with the same store and order references already exists.',
     }),
   );
 }
@@ -93,11 +92,12 @@ export function ConfirmOrderDocs() {
       status: 200,
       type: OrderResponseDTO,
       description:
-        'The confirmed order with its subtotal, payment status and kitchen ticket.',
+        'The confirmed order with its kitchen ticket and payment status.',
     }),
     ApiResponse({
-      status: 503,
-      description: 'Kitchen ticket sequence unavailable or invalid.',
+      status: 409,
+      description:
+        'ORDER_NOT_CONFIRMABLE when the order is no longer a draft, or TICKET_NUMBERS_EXHAUSTED when the ticket sequence has run out.',
     }),
   );
 }

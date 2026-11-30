@@ -174,7 +174,8 @@ export class OrderResponseDTO {
   @ApiProperty({
     type: String,
     example: '560',
-    description: 'Sum of the lines before any discount. Set on confirmation.',
+    description:
+      'Sum of the lines before any discount. Set when the draft is created.',
   })
   subtotal: string;
 
@@ -182,7 +183,7 @@ export class OrderResponseDTO {
     type: String,
     example: '400',
     description:
-      'Amount due: the subtotal less any senior citizen or PWD discount. The payment must match it.',
+      'Amount due: the subtotal less any senior citizen or PWD discount. The payment is recorded for this amount.',
   })
   total: string;
 
@@ -278,33 +279,4 @@ export class UnpaidOrdersPageResponseDTO {
   data: OrderSummaryResponseDTO[];
   @ApiProperty({ type: UnpaidOrdersPageMetaDTO })
   meta: UnpaidOrdersPageMetaDTO;
-}
-
-export class CreateOrderConflictResponseDTO {
-  @ApiProperty({ example: 409, enum: [409] })
-  statusCode: number;
-
-  @ApiProperty({ example: 'Conflict' })
-  error: string;
-
-  @ApiProperty({
-    enum: [
-      'DUPLICATE_PLATFORM_ORDER',
-      'ORDER_ID_CONFLICT',
-      'ORDER_RETRY_REQUIRED',
-    ],
-  })
-  code: string;
-
-  @ApiProperty({ example: 'Platform order already exists.' })
-  message: string;
-
-  @ApiProperty({
-    type: OrderResponseDTO,
-    nullable: true,
-    required: false,
-    description:
-      'Only present for DUPLICATE_PLATFORM_ORDER: the saved order. Restricted recipe snapshots and request hashes are omitted.',
-  })
-  existing_order?: OrderResponseDTO | null;
 }

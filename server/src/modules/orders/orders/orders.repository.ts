@@ -24,7 +24,7 @@ export type CreateOrderContext = {
   orderCode: string;
 };
 
-/** Subtotal is set on confirm; a discount changes only the total. */
+/** Create sets the subtotal and total; a discount changes only the total. */
 export type OrderTotals = {
   subtotal?: Prisma.Decimal;
   total: Prisma.Decimal;

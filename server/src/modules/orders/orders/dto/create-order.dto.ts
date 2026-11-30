@@ -21,8 +21,7 @@ export class CreateOrderDTO {
   @MaxLength(255)
   @ApiPropertyOptional({
     maxLength: 255,
-    description:
-      'Required for GRABFOOD/FOODPANDA; not allowed for other channels. Trimmed.',
+    description: 'Required for GRABFOOD/FOODPANDA. Trimmed.',
   })
   merchant_store_reference?: string;
 
@@ -32,8 +31,7 @@ export class CreateOrderDTO {
   @MaxLength(255)
   @ApiPropertyOptional({
     maxLength: 255,
-    description:
-      'Required for GRABFOOD/FOODPANDA; not allowed for other channels. Trimmed.',
+    description: 'Required for GRABFOOD/FOODPANDA. Trimmed.',
   })
   external_order_reference?: string;
 

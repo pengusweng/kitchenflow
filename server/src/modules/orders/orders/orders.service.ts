@@ -124,11 +124,8 @@ export class OrdersService {
   }
 
   /**
-   * standalone confirmation lang.
-   * so once na naconfirm na di to, dapat after, masasave yung snapshots sa order item
-   * next is icocompute yung subototal tas another service method macacall sa order flow with transac
-   * tas gawa ka ng kitchen ticket, generate mo muna yung ticket number
-   * then check mo if platform order sya, if oo, gawa ka payment then mark as paid mo na.
+   * Moves a draft to CONFIRMED. Order-flow creates the kitchen ticket and any
+   * platform payment in the same transaction.
    */
   async confirm(
     orderId: string,
@@ -285,7 +282,7 @@ export class OrdersService {
   }
 
   /**
-   * Confirm sets the subtotal and total; a discount sets only the total.
+   * Create sets the subtotal and total; a discount sets only the total.
    * The guarded update refuses once the order is paid.
    */
   async setTotals(
