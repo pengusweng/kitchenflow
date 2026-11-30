@@ -1,7 +1,6 @@
 import {
   OrdersDocs,
   ConfirmOrderDocs,
-  CancelOrderDocs,
   FindOneOrderDocs,
 } from './docs/orders.docs';
 import {
@@ -65,21 +64,5 @@ export class OrdersController {
     // Confirming creates the kitchen ticket; the transaction has committed here.
     this.kitchenTicketChanges.notify();
     return order;
-  }
-
-  @CancelOrderDocs()
-  @Post(':orderId/cancel')
-  @Audit({
-    action: 'ORDER_CANCELLED',
-    snapshot: 'update',
-    entity: 'orders',
-    id: fromParam('orderId'),
-  })
-  @HttpCode(200)
-  cancel(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.orders.cancelDraft(orderId, req.session.user.user_id);
   }
 }

@@ -26,13 +26,11 @@ import {
   PassQcDocs,
   RejectQcDocs,
   HandOverDocs,
-  CancelDocs,
 } from './docs/kitchen-fulfillment.docs';
 import {
   Authenticated,
   type AuthenticatedRequest,
 } from '../../auth/auth.guard';
-import { CancelOrderDTO } from '../../orders/orders/dto/order.dto';
 import { KitchenFulfillmentService } from './kitchen-fulfillment.service';
 import { HandOverDTO } from './dto/hand-over.dto';
 import { RejectQcAttemptDTO } from './dto/reject-qc-attempt.dto';
@@ -209,29 +207,6 @@ export class KitchenFulfillmentController {
       kitchenTicketId,
       req.session.user.user_id,
       keys.length === 0 ? undefined : { img_keys: keys },
-    );
-  }
-
-  @Post('orders/:orderId/cancel')
-  // Same action as the draft cancel so one filter finds every cancellation.
-  @Audit({
-    action: 'ORDER_CANCELLED',
-    snapshot: 'update',
-    entity: 'orders',
-    id: fromParam('orderId'),
-  })
-  @HttpCode(200)
-  @CancelDocs()
-  @Roles(UserRole.SUPERADMIN, UserRole.KITCHEN_HEAD, UserRole.SUPERVISOR)
-  async cancel(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Body() dto: CancelOrderDTO,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    return this.kitchenFulfillmentService.cancel(
-      orderId,
-      req.session.user.user_id,
-      dto,
     );
   }
 }

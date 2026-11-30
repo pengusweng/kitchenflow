@@ -14,7 +14,6 @@ import {
   type OrderTotals,
   type SavedOrder,
 } from './orders.repository';
-import { CancelOrderDTO } from './dto/order.dto';
 import { isPlatformChannel } from '../../billing/payments/payment-rules';
 import { CreateOrderDTO } from './dto/create-order.dto';
 
@@ -214,10 +213,11 @@ export class OrdersService {
     return updated;
   }
 
+  /** Cancels a confirmed or preparing order. Drafts go through cancelDraft. */
   async cancel(
     orderId: string,
     actorId: string,
-    dto: CancelOrderDTO,
+    reason: string,
     tx?: Prisma.TransactionClient,
   ) {
     this.logger.debug(`Cancelling order ${orderId}, actor=${actorId}`);
@@ -248,7 +248,7 @@ export class OrdersService {
 
       throw new ConflictException({
         code: 'ORDER_IS_DRAFT',
-        message: 'Draft orders are cancelled through POST /orders/:id/cancel.',
+        message: 'Draft orders are cancelled without a ticket.',
       });
     }
 
@@ -259,7 +259,7 @@ export class OrdersService {
       [OrderStatus.CONFIRMED, OrderStatus.PREPARING],
       {
         cancelled_at: new Date(),
-        cancellation_reason: dto.cancellation_reason.trim(),
+        cancellation_reason: reason.trim(),
         cancelled_by: { connect: { user_id: actorId } },
       },
       tx,
@@ -304,10 +304,14 @@ export class OrdersService {
     return updatedOrder;
   }
 
-  async cancelDraft(orderId: string, actorId: string) {
+  async cancelDraft(
+    orderId: string,
+    actorId: string,
+    tx?: Prisma.TransactionClient,
+  ) {
     this.logger.debug(`Cancelling draft order ${orderId}, actor=${actorId}`);
 
-    const order = await this.repository.findOneById(orderId);
+    const order = await this.repository.findOneById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
 
     if (order.status !== OrderStatus.DRAFT) {
@@ -317,12 +321,15 @@ export class OrdersService {
 
       throw new ConflictException({
         code: 'ORDER_NOT_DRAFT',
-        message:
-          'Only draft orders can be cancelled here. Cancel orders with a kitchen ticket through kitchen fulfillment.',
+        message: 'Only draft orders can be cancelled without a ticket.',
       });
     }
 
-    const cancelledOrder = await this.repository.cancelDraft(orderId, actorId);
+    const cancelledOrder = await this.repository.cancelDraft(
+      orderId,
+      actorId,
+      tx,
+    );
 
     this.logger.log(`Actor ${actorId} cancelled draft order ${orderId}.`);
 

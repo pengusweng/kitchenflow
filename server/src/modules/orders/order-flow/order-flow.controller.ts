@@ -1,4 +1,13 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { UserRole } from '@prisma/client';
 import {
   Authenticated,
@@ -6,8 +15,17 @@ import {
 } from '../../auth/auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { Audit, fromResult } from '../../../shared/audit/audit.decorator';
-import { CreateOrderDocs, OrdersDocs } from '../orders/docs/orders.docs';
+import {
+  Audit,
+  fromParam,
+  fromResult,
+} from '../../../shared/audit/audit.decorator';
+import {
+  CancelOrderDocs,
+  CreateOrderDocs,
+  OrdersDocs,
+} from '../orders/docs/orders.docs';
+import { CancelOrderDTO } from '../orders/dto/order.dto';
 import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
 import { OrderFlowService } from './order-flow.service';
 
@@ -28,5 +46,23 @@ export class OrderFlowController {
   })
   create(@Body() dto: CreateOrderRequestDTO, @Req() req: AuthenticatedRequest) {
     return this.orderFlow.create(req.session.user.user_id, dto);
+  }
+
+  @CancelOrderDocs()
+  @Post(':orderId/cancel')
+  @Roles(UserRole.SUPERVISOR, UserRole.SUPERADMIN)
+  @Audit({
+    action: 'ORDER_CANCELLED',
+    snapshot: 'update',
+    entity: 'orders',
+    id: fromParam('orderId'),
+  })
+  @HttpCode(200)
+  cancel(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CancelOrderDTO,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.cancel(orderId, req.session.user.user_id, dto);
   }
 }

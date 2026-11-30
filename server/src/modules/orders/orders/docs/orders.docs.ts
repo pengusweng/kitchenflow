@@ -127,9 +127,9 @@ export function ConfirmOrderDocs() {
 export function CancelOrderDocs() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Cancel a draft order',
+      summary: 'Cancel an order (supervisor, superadmin)',
       description:
-        'Cancels only a draft order. No body or reason is needed. A second cancel of the same order returns 409 ORDER_NOT_DRAFT. Orders with kitchen tickets must be cancelled through kitchen fulfillment. No refund is performed.',
+        'A draft is cancelled on its own; the body is optional and any reason is ignored. An order with a kitchen ticket is cancelled together with its ticket in one transaction and requires cancellation_reason (400 CANCELLATION_REASON_REQUIRED). Completed orders and handed-over tickets cannot be cancelled. No refund is performed.',
     }),
     ApiParam({
       name: 'orderId',
@@ -140,7 +140,7 @@ export function CancelOrderDocs() {
       status: 200,
       type: OrderResponseDTO,
       description:
-        'Cancelled draft order with cancellation actor and timestamp. Its reason and kitchen ticket are null.',
+        'The cancelled order with its actor and timestamp, and its cancelled kitchen ticket if it had one.',
     }),
   );
 }

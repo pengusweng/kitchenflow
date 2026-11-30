@@ -265,48 +265,6 @@ export function RejectQcDocs() {
     }),
   );
 }
-export function CancelDocs() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Cancel an order and its kitchen ticket',
-      description: `Allowed roles: ${checkerRoles} Requires a nonblank cancellation reason. Cancels the order and its ticket in one transaction. Completed orders and handed-over tickets cannot be cancelled.`,
-    }),
-    ApiBody({
-      schema: {
-        type: 'object',
-        required: ['cancellation_reason'],
-        properties: {
-          cancellation_reason: { type: 'string', maxLength: 1000 },
-        },
-        example: { cancellation_reason: 'Customer requested cancellation.' },
-      },
-    }),
-    ApiResponse({
-      status: 200,
-      schema: {
-        example: {
-          order: {
-            ...orderExample,
-            status: 'CANCELLED',
-            cancelled_by_id: ticketExample.created_by_id,
-            cancellation_reason: 'Customer requested cancellation.',
-            cancelled_at: '2026-11-04T02:05:00.000Z',
-            kitchen_tickets_order: {
-              ...ticketExample,
-              status: 'CANCELLED',
-              cancelled_at: '2026-11-04T02:05:00.000Z',
-            },
-          },
-          ticket: {
-            ...ticketExample,
-            status: 'CANCELLED',
-            cancelled_at: '2026-11-04T02:05:00.000Z',
-          },
-        },
-      },
-    }),
-  );
-}
 export function HandOverDocs() {
   return applyDecorators(
     ApiOperation({
