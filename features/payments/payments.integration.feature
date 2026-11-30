@@ -3,14 +3,14 @@ Feature: Payment HTTP contracts
 
   @IT-PAY-001
   Scenario: Records a payment for an order
-    Given a valid payment body with a padded payment reference
-    When a payment is posted for an order
-    Then pass the trimmed body, order ID and session user to the service and return 201
+    Given a valid payment body with an amount tendered and a padded payment reference
+    When a payment is posted to /orders/{id}/payment
+    Then pass the order ID, session user and trimmed body to order-flow and return 201
 
   @IT-PAY-002
   Scenario: Rejects an invalid payment body
-    Given an invalid payment body
-    When a payment is posted for an order
+    Given an invalid payment body, including one that sends an amount
+    When a payment is posted to /orders/{id}/payment
     Then reject it with 400 before the service
 
   @IT-PAY-003
@@ -22,7 +22,7 @@ Feature: Payment HTTP contracts
   @IT-PAY-004
   Scenario Outline: Returns service errors unchanged on create
     Given the service rejects with <status> and <code>
-    When a payment is posted for an order
+    When a payment is posted to /orders/{id}/payment
     Then return <status> with <code>
     Examples:
       | status | code                         |
@@ -33,13 +33,13 @@ Feature: Payment HTTP contracts
   @IT-PAY-005
   Scenario: Allows cashiers, supervisors and superadmins to record payments
     Given a cashier, supervisor or superadmin session
-    When a payment is posted for an order
+    When a payment is posted to /orders/{id}/payment
     Then return 201
 
   @IT-PAY-006
   Scenario: Denies other roles from recording payments
     Given a session whose role is not cashier, supervisor or superadmin
-    When a payment is posted for an order
+    When a payment is posted to /orders/{id}/payment
     Then return 403 without calling the service
 
   @IT-PAY-007

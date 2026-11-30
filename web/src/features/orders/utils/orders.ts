@@ -13,14 +13,12 @@ export type { OrderChannel, OrderStatus, PaymentMethod, PaymentStatus };
 /** A row of the orders table. It carries every order column, so the modal can show its summary before the lines load. */
 export type OrderSummary = {
   id: string;
-  /** Brand prefix and daily number, e.g. "GC-00001". */
+  /** ORD- plus the daily number shared by every brand, e.g. "ORD-00001". */
   code: string;
   /** Manila business date as YYYY-MM-DD; what the date filter matches. */
   date: string;
   /** ISO timestamp the order was created. */
   placedAt: string;
-  brandId: string;
-  brand: string;
   channel: OrderChannel;
   status: OrderStatus;
   payment: PaymentStatus;
@@ -120,8 +118,6 @@ export function toOrderSummary(row: OrderSummaryRecord): OrderSummary {
     code: row.order_code,
     date: row.order_date.slice(0, 10),
     placedAt: row.created_at,
-    brandId: row.brand.brand_id,
-    brand: row.brand.name,
     channel: row.order_channel,
     status: row.status,
     payment: row.payment_status,

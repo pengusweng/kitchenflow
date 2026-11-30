@@ -4,7 +4,6 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
-import { useRecipeBrands } from "@/src/features/recipes/hooks/useRecipeBrands";
 import { useTodayInManila } from "@/src/features/orders/hooks/useTodayInManila";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { replaceSearchParams } from "@/src/lib/search-params";
@@ -34,8 +33,7 @@ export default function KitchenOverviewPage() {
   const day = dayParam && todayDate && DATE_RE.test(dayParam) && dayParam < todayDate ? dayParam : undefined;
   const pastDay = day !== undefined;
   const dayTickets = useDayTickets(day);
-  const brands = useRecipeBrands();
-  const tickets = toKitchenTickets(dayTickets.data ?? [], brands.brandFor);
+  const tickets = toKitchenTickets(dayTickets.data ?? []);
 
   const [query, setQuery] = useState("");
   const brandParam = searchParams.get("brand")?.toUpperCase();
@@ -44,6 +42,7 @@ export default function KitchenOverviewPage() {
   const stage: TicketStage | undefined =
     stageParam && VALID_STAGES.has(stageParam as TicketStage) ? (stageParam as TicketStage) : undefined;
   const ticketParam = searchParams.get("ticket");
+  const [stage, setStage] = useState<TicketStage | undefined>();
   const search = useDebouncedValue(query.trim());
 
   const [manualViewingId, setManualViewingId] = useState<string | null>(null);
@@ -97,15 +96,15 @@ export default function KitchenOverviewPage() {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const rows = now === undefined ? [] : filterTickets(tickets, { search, brand, stage, withHandedOver: pastDay }, now);
+  const rows = now === undefined ? [] : filterTickets(tickets, { search, stage, withHandedOver: pastDay }, now);
   const flagged = now === undefined ? 0 : countFlagged(rows, now);
   const total = rows.length;
   const totalPages = Math.max(1, Math.ceil(total / TICKETS_PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pageRows = rows.slice((currentPage - 1) * TICKETS_PAGE_SIZE, currentPage * TICKETS_PAGE_SIZE);
 
-  const narrowed = Boolean(query.trim() || brand || stage);
-  const onlyHandedOver = stage === "HANDED_OVER" && !query.trim() && !brand;
+  const narrowed = Boolean(query.trim() || stage);
+  const onlyHandedOver = stage === "HANDED_OVER" && !query.trim();
   let emptyMessage = pastDay ? "No kitchen tickets that day." : "No open tickets. The line is clear.";
   if (narrowed) emptyMessage = "No tickets match these filters.";
   if (onlyHandedOver) emptyMessage = pastDay ? "Nothing was handed over that day." : "Nothing handed over yet today.";
@@ -122,9 +121,6 @@ export default function KitchenOverviewPage() {
         onDayChange={(next) => setDay(next && todayDate && next < todayDate ? next : undefined)}
         query={query}
         onQueryChange={setQuery}
-        brands={brands.brands}
-        brand={brand}
-        onBrandChange={setBrand}
         stage={stage}
         onStageChange={setStage}
         resultCount={total}
@@ -138,6 +134,7 @@ export default function KitchenOverviewPage() {
                   params.delete("brand");
                   params.delete("stage");
                 });
+                setStage(undefined);
               }
             : undefined
         }
@@ -146,8 +143,7 @@ export default function KitchenOverviewPage() {
       <TicketsTable
         tickets={pageRows}
         now={now}
-        // Brands too, so no row flashes "Unknown brand" before they arrive.
-        loading={now === undefined || dayTickets.isPending || brands.isPending}
+        loading={now === undefined || dayTickets.isPending}
         onView={(ticket) => {
           setManualViewingId(ticket.id);
           setManualOpen(true);

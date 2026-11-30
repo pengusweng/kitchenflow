@@ -9,7 +9,7 @@ import { replaceSearchParams } from "@/src/lib/search-params";
 import OrderDetailModal from "../components/organisms/order-detail-modal";
 import OrdersFilterBar from "../components/organisms/orders-filter-bar";
 import OrdersTable from "../components/organisms/orders-table";
-import { useBrandOptions, useOrder, useOrderPayment, useOrders } from "../hooks/useOrders";
+import { useOrder, useOrderPayment, useOrders } from "../hooks/useOrders";
 import { useTodayInManila } from "../hooks/useTodayInManila";
 import {
   ORDERS_PAGE_SIZE,
@@ -37,6 +37,9 @@ export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<OrderStatusFilter>("all");
+  const [payment, setPayment] = useState<PaymentStatus | undefined>();
+  const [dates, setDates] = useState<{ from?: string; to?: string }>({});
   const search = useDebouncedValue(query.trim());
   const today = useTodayInManila();
 
@@ -87,7 +90,7 @@ export default function OrdersPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   // Any filter change returns to page 1.
-  const filterKey = `${status}|${brand ?? ""}|${payment ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
+  const filterKey = `${status}|${payment ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -96,19 +99,17 @@ export default function OrdersPage() {
     page,
     status: status === "all" ? undefined : status,
     search,
-    brandId: brand,
     payment,
     from: dates.from,
     to: dates.to,
   });
-  const brands = useBrandOptions();
   const detail = useOrder(viewing, modalOpen);
   const viewingPayment = useOrderPayment(viewing, modalOpen);
 
   const orders = data?.data.map(toOrderSummary) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const filtered = Boolean(query.trim() || brand || payment || dates.from || dates.to || status !== "all");
+  const filtered = Boolean(query.trim() || payment || dates.from || dates.to || status !== "all");
 
   let emptyMessage = "No orders match these filters.";
   if (error) emptyMessage = error.message;
@@ -121,9 +122,6 @@ export default function OrdersPage() {
       <OrdersFilterBar
         query={query}
         onQueryChange={setQuery}
-        brandOptions={brands.data ?? []}
-        brand={brand}
-        onBrandChange={setBrand}
         payment={payment}
         onPaymentChange={setPayment}
         dates={dates}
@@ -144,6 +142,9 @@ export default function OrdersPage() {
                   params.delete("to");
                   params.delete("status");
                 });
+                setPayment(undefined);
+                setDates({});
+                setStatus("all");
               }
             : undefined
         }

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getBrands, getOrder, getOrderPayment, getOrders, type OrderListFilters } from "../services/orders.service";
+import { getOrder, getOrderPayment, getOrders, type OrderListFilters } from "../services/orders.service";
 import { ORDERS_PAGE_SIZE, toOrderPayment, type OrderSummary } from "../utils/orders";
 
 // One request per page. The previous page stays in `data` (isPlaceholderData)
@@ -14,10 +14,10 @@ export function useOrders({ page, ...filters }: OrderListFilters & { page: numbe
 }
 
 /** Lines and kitchen ticket for the detail modal; fetched only while it is open. */
-export function useOrder(order: { brandId: string; id: string } | null, enabled: boolean) {
+export function useOrder(order: { id: string } | null, enabled: boolean) {
   return useQuery({
-    queryKey: ["order", order?.brandId, order?.id],
-    queryFn: () => getOrder(order!.brandId, order!.id),
+    queryKey: ["order", order?.id],
+    queryFn: () => getOrder(order!.id),
     enabled: enabled && order !== null,
     retry: false,
   });
@@ -30,20 +30,6 @@ export function useOrderPayment(order: OrderSummary | null, enabled: boolean) {
     queryFn: () => getOrderPayment(order!.id),
     select: (record) => (record ? toOrderPayment(record) : null),
     enabled: enabled && order !== null && order.payment !== "UNPAID",
-    retry: false,
-  });
-}
-
-/** Options for the brand filter. Brands rarely change, so one fetch per visit is plenty. */
-export function useBrandOptions() {
-  return useQuery({
-    queryKey: ["brands", "all"],
-    queryFn: getBrands,
-    select: (page) =>
-      page.data
-        .map((brand) => ({ value: brand.brand_id, label: brand.is_active ? brand.name : `${brand.name} (inactive)` }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    staleTime: 5 * 60_000,
     retry: false,
   });
 }

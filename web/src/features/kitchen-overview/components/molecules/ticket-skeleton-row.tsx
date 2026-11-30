@@ -1,10 +1,7 @@
 import { TableCell, TableRow } from "@/components/ui/table";
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 
-// Varied widths so a stack of rows reads as a list, not a grid.
-const BRAND_WIDTHS = ["w-24", "w-32", "w-28"];
-
-export default function TicketSkeletonRow({ index }: { index: number }) {
+export default function TicketSkeletonRow() {
   return (
     <TableRow aria-hidden="true" className="border-hairline hover:bg-transparent motion-safe:animate-pulse">
       <TableCell className="px-3 py-2.5 md:px-4">
@@ -12,9 +9,6 @@ export default function TicketSkeletonRow({ index }: { index: number }) {
           <SkeletonBar className="w-14" />
           <SkeletonBar className="w-20" />
         </span>
-      </TableCell>
-      <TableCell className="hidden px-4 py-2.5 md:table-cell">
-        <SkeletonBar className={BRAND_WIDTHS[index % BRAND_WIDTHS.length]} />
       </TableCell>
       <TableCell className="hidden px-4 py-2.5 sm:table-cell">
         <span className="block h-6 w-24 rounded-full bg-ink/8" />

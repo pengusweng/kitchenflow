@@ -8,7 +8,7 @@ Feature: Senior citizen and PWD discounts against PostgreSQL
     When a cashier applies a senior citizen discount with a padded ID number and name
     Then the response is 201 with the trimmed holder details, a VAT exemption of 26.79, a discount of 44.64 and a total of 178.57
     And reading the order shows the subtotal, the new total and the discount
-    And a payment of 250 is rejected as AMOUNT_DOES_NOT_MATCH_TOTAL while a payment of 178.57 marks the order PAID
+    And tendering 150 is rejected as INSUFFICIENT_AMOUNT_TENDERED while tendering 200 records a payment of 178.57 and marks the order PAID
     And a second discount after payment is rejected as ORDER_ALREADY_PAID, leaving one discount saved
 
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts

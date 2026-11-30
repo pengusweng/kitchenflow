@@ -2,6 +2,7 @@ import { Logger, MessageEvent, NotFoundException } from '@nestjs/common';
 import { KitchenTicketStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { OrdersRepository } from '../../../orders/orders/orders.repository';
+import { OrdersService } from '../../../orders/orders/orders.service';
 import { KitchenTicketRepository } from '../kitchen-ticket.repository';
 import { KitchenTicketChanges } from '../kitchen-ticket-changes.service';
 import { KitchenTicketService } from '../kitchen-ticket.service';
@@ -56,8 +57,9 @@ function setup(status: KitchenTicketStatus = KitchenTicketStatus.QUEUED) {
   };
   const client = {
     order: {
-      findUnique: jest.fn((): Promise<{ order_id: string } | null> =>
-        Promise.resolve({ order_id: 'order' }),
+      findUnique: jest.fn(
+        (): Promise<{ order_id: string; created_at: Date } | null> =>
+          Promise.resolve({ order_id: 'order', created_at: earlier }),
       ),
     },
     kitchenTicket: {
@@ -86,7 +88,9 @@ function setup(status: KitchenTicketStatus = KitchenTicketStatus.QUEUED) {
     client,
     service: new KitchenTicketService(
       repository,
-      new OrdersRepository(client as unknown as PrismaService),
+      new OrdersService(
+        new OrdersRepository(client as unknown as PrismaService),
+      ),
       new KitchenTicketChanges(),
     ),
   };
@@ -349,7 +353,7 @@ describe('KitchenTicketService stream', () => {
     changes = new KitchenTicketChanges();
     service = new KitchenTicketService(
       { findMany } as unknown as KitchenTicketRepository,
-      {} as OrdersRepository,
+      {} as OrdersService,
       changes,
     );
   });

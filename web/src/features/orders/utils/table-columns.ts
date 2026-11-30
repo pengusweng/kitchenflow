@@ -2,12 +2,11 @@
 export const CLUSTER = "md:w-px md:pr-10 xl:pr-4";
 
 export const COL = {
-  code: "xl:w-[13%]",
-  date: "xl:w-[20%]",
-  brand: "xl:w-[18%]",
-  channel: "xl:w-[12%]",
-  status: "xl:w-[14%]",
-  payment: "xl:w-[13%]",
+  code: "xl:w-[16%]",
+  date: "xl:w-[28%]",
+  channel: "xl:w-[16%]",
+  status: "xl:w-[16%]",
+  payment: "xl:w-[14%]",
   view: "xl:w-[10%]",
 };
 

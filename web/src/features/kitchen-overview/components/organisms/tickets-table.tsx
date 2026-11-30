@@ -29,13 +29,12 @@ export default function TicketsTable({
       columnCount={COLUMN_COUNT}
       loading={loading || now === undefined}
       loadingLabel="Loading tickets…"
-      skeletonRow={(i) => <TicketSkeletonRow index={i} />}
+      skeletonRow={() => <TicketSkeletonRow />}
       emptyMessage={emptyMessage}
       footer={footer}
       head={
         <>
           <DataTableHead className={COL.ticket}>Ticket</DataTableHead>
-          <DataTableHead className={`hidden md:table-cell ${COL.brand}`}>Brand</DataTableHead>
           <DataTableHead className={`hidden sm:table-cell ${COL.stage}`}>Stage</DataTableHead>
           <DataTableHead className={COL.sinceSent}>Since order sent</DataTableHead>
           <DataTableHead className={`hidden lg:table-cell ${COL.created}`}>Created</DataTableHead>
