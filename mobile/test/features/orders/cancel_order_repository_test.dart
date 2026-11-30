@@ -255,4 +255,79 @@ void main() {
       );
     },
   );
+
+  test(
+    'UT-MOB-CANCEL-008 409 ORDER_ALREADY_CANCELLED is mapped to actionable error message',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => _json({
+          'statusCode': 409,
+          'code': 'ORDER_ALREADY_CANCELLED',
+          'message': 'Order is already cancelled.',
+          'error': 'Conflict',
+        }, status: 409),
+      );
+
+      final result = await _repo(adapter).cancel(
+        orderId: _uuid,
+        reason: 'Mistake',
+      );
+
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, 409);
+      expect(denied.message, 'Order is already cancelled.');
+    },
+  );
+
+  test(
+    'UT-MOB-CANCEL-009 409 ORDER_ALREADY_COMPLETED is mapped to actionable error message',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => _json({
+          'statusCode': 409,
+          'code': 'ORDER_ALREADY_COMPLETED',
+          'message': 'Cannot cancel order. Order is already completed.',
+          'error': 'Conflict',
+        }, status: 409),
+      );
+
+      final result = await _repo(adapter).cancel(
+        orderId: _uuid,
+        reason: 'Mistake',
+      );
+
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, 409);
+      expect(denied.message, 'Cannot cancel order. Order is already completed.');
+    },
+  );
+
+  test(
+    'UT-MOB-CANCEL-010 409 KITCHEN_TICKET_INVALID_STATUS is mapped to ticket handed over message',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => _json({
+          'statusCode': 409,
+          'code': 'KITCHEN_TICKET_INVALID_STATUS',
+          'message': 'Cannot cancel ticket. Ticket has already been handed over.',
+          'error': 'Conflict',
+        }, status: 409),
+      );
+
+      final result = await _repo(adapter).cancel(
+        orderId: _uuid,
+        reason: 'Mistake',
+      );
+
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, 409);
+      expect(
+        denied.message,
+        'Cannot cancel ticket. Ticket has already been handed over.',
+      );
+    },
+  );
 }

@@ -192,10 +192,29 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
       switch (result) {
         case CancelOrderAccepted():
           _isCancelled = true;
-        case CancelOrderDenied(:final message):
-          _errorMessage = message;
+        case CancelOrderDenied(:final message, :final statusCode):
+          _errorMessage = _resolveErrorMessage(message, statusCode: statusCode);
       }
     });
+  }
+
+  String _resolveErrorMessage(String rawMessage, {int? statusCode}) {
+    if (statusCode == 403 || rawMessage == '403') {
+      return 'Only supervisors and superadmins may cancel orders.';
+    }
+    if (rawMessage.contains('ORDER_ALREADY_CANCELLED')) {
+      return 'Order is already cancelled.';
+    }
+    if (rawMessage.contains('ORDER_ALREADY_COMPLETED')) {
+      return 'Cannot cancel order. Order is already completed.';
+    }
+    if (rawMessage.contains('KITCHEN_TICKET_INVALID_STATUS')) {
+      return 'Cannot cancel ticket. Ticket has already been handed over.';
+    }
+    if (statusCode == 409 && rawMessage.isEmpty) {
+      return 'Completed orders or handed-over tickets cannot be cancelled.';
+    }
+    return rawMessage;
   }
 
   void _handleKeepOrder() {
@@ -239,7 +258,12 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
   @override
   Widget build(BuildContext context) {
     final userRole = ref.watch(userRoleProvider);
-    final canCancel = userRole?.canCancelOrder ?? (userRole == null);
+    final isUnauthorizedRole = userRole != null && !userRole.canCancelOrder;
+    final canCancel = !isUnauthorizedRole;
+    final roleErrorMessage = isUnauthorizedRole
+        ? 'Only supervisors and superadmins may cancel orders.'
+        : null;
+    final displayedErrorMessage = _errorMessage ?? roleErrorMessage;
 
     return KkfcScaffold(
       body: Container(
@@ -283,9 +307,9 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                         focusNode: _focusNode,
                         hasError: _hasError,
                       ),
-                      if (_errorMessage != null) ...[
+                      if (displayedErrorMessage != null) ...[
                         const SizedBox(height: 16.0),
-                        CancelOrderErrorBanner(message: _errorMessage!),
+                        CancelOrderErrorBanner(message: displayedErrorMessage),
                       ],
                     ],
                   ),
