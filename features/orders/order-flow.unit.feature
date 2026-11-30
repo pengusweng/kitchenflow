@@ -62,3 +62,9 @@ Feature: Order flow transactions
     Given a confirmed order
     When a PWD discount is applied
     Then the discount is applied inside one transaction
+
+  @UT-OFL-011
+  Scenario: Reject a finished order by its own state
+    Given a completed order whose ticket was handed over
+    When it is cancelled with a reason
+    Then the service returns ORDER_ALREADY_COMPLETED without touching the ticket or notifying the kitchen

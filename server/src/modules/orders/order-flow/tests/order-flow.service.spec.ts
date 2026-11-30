@@ -23,7 +23,13 @@ describe('OrderFlowService', () => {
   let calls: string[];
   let prisma: { $transaction: jest.Mock };
   let orders: Record<
-    'create' | 'findOne' | 'setTotals' | 'confirm' | 'cancel' | 'cancelDraft',
+    | 'create'
+    | 'findOne'
+    | 'setTotals'
+    | 'confirm'
+    | 'cancel'
+    | 'cancelDraft'
+    | 'assertCancellable',
     jest.Mock
   >;
   let orderItems: { create: jest.Mock; subtotal: jest.Mock };
@@ -75,6 +81,7 @@ describe('OrderFlowService', () => {
       confirm: step('orders.confirm', order()),
       cancel: step('orders.cancel', order({ status: 'CANCELLED' })),
       cancelDraft: step('orders.cancelDraft', order({ status: 'CANCELLED' })),
+      assertCancellable: jest.fn(),
     };
     orderItems = {
       create: step('orderItems.create', [{ menu_item_id: 'burger' }]),
@@ -249,6 +256,30 @@ describe('OrderFlowService', () => {
       });
       expect(tickets.cancel).not.toHaveBeenCalled();
       expect(orders.cancel).not.toHaveBeenCalled();
+      expect(tickets.notifyChange).not.toHaveBeenCalled();
+    });
+
+    it('UT-OFL-011: rejects a finished order by its own state before touching its ticket', async () => {
+      const completed = order({
+        status: 'COMPLETED',
+        kitchen_tickets_order: ticket,
+      });
+      orders.findOne.mockResolvedValue(completed);
+      orders.assertCancellable.mockImplementation(() => {
+        throw new ConflictException({ code: 'ORDER_ALREADY_COMPLETED' });
+      });
+      const result = service.cancel(orderId, actorId, {
+        cancellation_reason: 'Customer left.',
+      });
+
+      await expect(result).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'ORDER_ALREADY_COMPLETED' },
+      });
+      expect(orders.assertCancellable).toHaveBeenCalledWith(completed);
+      expect(tickets.cancel).not.toHaveBeenCalled();
+      expect(orders.cancel).not.toHaveBeenCalled();
+      expect(orders.cancelDraft).not.toHaveBeenCalled();
       expect(tickets.notifyChange).not.toHaveBeenCalled();
     });
   });

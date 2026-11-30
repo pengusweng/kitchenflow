@@ -27,7 +27,7 @@ Feature: Draft and kitchen fulfillment cancellation endpoints
   Scenario: Reject cancelling a ticketed order without a reason or in a terminal state
     Given a ticketed order without a reason, a handed-over ticket, or a completed order
     When cancellation is requested
-    Then the response is 400 or 409 and both records remain unchanged
+    Then the response is 400 CANCELLATION_REASON_REQUIRED, 409 KITCHEN_TICKET_INVALID_STATUS or 409 ORDER_ALREADY_COMPLETED and both records remain unchanged
 
   @IT-KFUL-003
   Scenario: Roll back ticket cancellation if order cancellation fails
@@ -40,7 +40,7 @@ Feature: Draft and kitchen fulfillment cancellation endpoints
     Given a draft order without a kitchen ticket
     When a supervisor cancels it without a reason
     Then it is cancelled by that supervisor and its ticket stays null
-    And a second cancellation returns 409 and leaves it unchanged
+    And a second cancellation returns 409 ORDER_ALREADY_CANCELLED and leaves it unchanged
 
   @IT-KFUL-005
   Scenario: Accept permitted roles and use the session actor
