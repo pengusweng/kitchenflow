@@ -74,6 +74,27 @@ export class PaymentsService {
     return payment;
   }
 
+  /** GrabFood and Foodpanda are settled by the platform, so confirm records the payment. */
+  async recordPlatformPayment(
+    order: Order,
+    actorId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    const amount = order.total.toNumber();
+
+    return this.recordPayment(
+      {
+        payment_method: PaymentMethod.PLATFORM_SETTLED,
+        amount,
+        amount_tendered: amount,
+        payment_reference: order.external_order_reference ?? undefined,
+      },
+      order.order_id,
+      actorId,
+      tx,
+    );
+  }
+
   async findOne(key: PaymentUniqueKey) {
     const id = 'payment_id' in key ? key.payment_id : key.order_id;
     this.logger.debug(`Finding payment by ${JSON.stringify(key)}`);

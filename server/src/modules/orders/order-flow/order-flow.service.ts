@@ -7,6 +7,7 @@ import { DiscountsService } from '../../billing/discounts/discounts.service';
 import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
 import { KitchenTicketService } from '../../kitchen/kitchen-ticket/kitchen-ticket.service';
+import { isPlatformChannel } from '../../billing/payments/payment-rules';
 
 @Injectable()
 export class OrderFlowService {
@@ -85,21 +86,26 @@ export class OrderFlowService {
   }
 
   /**
-   * TODO confirm(orderId, actorId), lahat sa iisang this.prisma.$transaction:
-   *
-   * 1. ordersService.confirm(orderId, actorId, tx)
-   *    - state change muna: chine-check kung DRAFT, tapos nila-lock yung row
-   *      para maghintay yung pangalawang confirm.
-   * 2-3. wala na: sa create na naka-freeze yung prices, subtotal at total.
-   * 4. kitchen ticket: generate muna yung ticket number, tas gawa ng ticket.
-   * 5. kung platform order (GRABFOOD/FOODPANDA): gawa muna ng payment, TAPOS
-   *    i-mark as paid yung order (sabay sa recordPlatformPayment).
-   * 6. i-reload yung order with details (ticket, totals, payment) tas i-return.
-   *
-   * Pagkatapos ng commit, sa labas ng transaction:
-   * 7. kitchenTicketChanges.notify() para mag-refresh yung kitchen board.
-   *
-   * Kulang pa: ilipat yung ticket number/ticket sa kitchen at yung platform
-   * payment sa payments.
+   * Confirms a draft and sends it to the kitchen, all or nothing. Platform
+   * orders are already settled, so their payment is recorded here too.
    */
+  async confirm(orderId: string, actorId: string) {
+    const confirmedOrder = await this.prisma.$transaction(async (tx) => {
+      const order = await this.ordersService.confirm(orderId, actorId, tx);
+
+      await this.kitchenTickets.createForOrder(order, actorId, tx);
+
+      if (isPlatformChannel(order.order_channel)) {
+        await this.payment.recordPlatformPayment(order, actorId, tx);
+      }
+
+      // reload so the response carries the ticket and payment status
+      return this.ordersService.findOne(orderId, tx);
+    });
+
+    // after commit, so the kitchen board never shows a rolled-back ticket
+    this.kitchenTickets.notifyChange();
+
+    return confirmedOrder;
+  }
 }

@@ -1,38 +1,23 @@
-import {
-  OrdersDocs,
-  ConfirmOrderDocs,
-  FindOneOrderDocs,
-} from './docs/orders.docs';
+import { OrdersDocs, FindOneOrderDocs } from './docs/orders.docs';
 import {
   Controller,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
-  Post,
-  Req,
   UseGuards,
 } from '@nestjs/common';
 import { UserRole } from '@prisma/client';
-import {
-  Authenticated,
-  type AuthenticatedRequest,
-} from '../../auth/auth.guard';
+import { Authenticated } from '../../auth/auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { KitchenTicketChanges } from '../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
 import { OrdersService } from './orders.service';
-import { Audit, fromParam } from '../../../shared/audit/audit.decorator';
 
 @Controller('orders')
 @OrdersDocs()
 @UseGuards(Authenticated, RolesGuard)
 @Roles(UserRole.SUPERVISOR, UserRole.CASHIER_STAFF, UserRole.SUPERADMIN)
 export class OrdersController {
-  constructor(
-    private readonly orders: OrdersService,
-    private readonly kitchenTicketChanges: KitchenTicketChanges,
-  ) {}
+  constructor(private readonly orders: OrdersService) {}
 
   @FindOneOrderDocs()
   @Get(':orderId')
@@ -45,24 +30,5 @@ export class OrdersController {
   )
   findOne(@Param('orderId', ParseUUIDPipe) orderId: string) {
     return this.orders.findOne(orderId);
-  }
-
-  @ConfirmOrderDocs()
-  @Post(':orderId/confirm')
-  @Audit({
-    action: 'ORDER_CONFIRMED',
-    snapshot: 'update',
-    entity: 'orders',
-    id: fromParam('orderId'),
-  })
-  @HttpCode(200)
-  async confirm(
-    @Param('orderId', ParseUUIDPipe) orderId: string,
-    @Req() req: AuthenticatedRequest,
-  ) {
-    const order = await this.orders.confirm(orderId, req.session.user.user_id);
-    // Confirming creates the kitchen ticket; the transaction has committed here.
-    this.kitchenTicketChanges.notify();
-    return order;
   }
 }

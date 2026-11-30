@@ -67,23 +67,6 @@ export class OrdersRepository {
     });
   }
 
-  createTicket(
-    orderId: string,
-    orderCode: string,
-    ticketNumber: string,
-    actorId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    return tx.kitchenTicket.create({
-      data: {
-        order_id: orderId,
-        order_code: orderCode,
-        ticket_number: ticketNumber,
-        created_by_id: actorId,
-      },
-    });
-  }
-
   async nextOrderNumber(
     tx: Prisma.TransactionClient | PrismaService = this.prisma,
   ) {
@@ -97,23 +80,6 @@ export class OrdersRepository {
     });
 
     return { orderDate: order_date, orderNumber: counter.last_number };
-  }
-
-  async nextTicketNumber(tx: Prisma.TransactionClient) {
-    const [sequence] = await tx.$queryRaw<
-      { number: bigint }[]
-    >`SELECT nextval('kitchen_ticket_number_seq') AS number`.catch(
-      (error: unknown) => {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === 'P2010' &&
-          error.meta?.code === '2200H'
-        )
-          throw new ConflictException('Ticket number capacity exhausted.');
-        throw error;
-      },
-    );
-    return sequence;
   }
 
   // ---------- Read ----------

@@ -22,6 +22,7 @@ import {
 } from '../../../shared/audit/audit.decorator';
 import {
   CancelOrderDocs,
+  ConfirmOrderDocs,
   CreateOrderDocs,
   OrdersDocs,
 } from '../orders/docs/orders.docs';
@@ -46,6 +47,22 @@ export class OrderFlowController {
   })
   create(@Body() dto: CreateOrderRequestDTO, @Req() req: AuthenticatedRequest) {
     return this.orderFlow.create(req.session.user.user_id, dto);
+  }
+
+  @ConfirmOrderDocs()
+  @Post(':orderId/confirm')
+  @Audit({
+    action: 'ORDER_CONFIRMED',
+    snapshot: 'update',
+    entity: 'orders',
+    id: fromParam('orderId'),
+  })
+  @HttpCode(200)
+  confirm(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.confirm(orderId, req.session.user.user_id);
   }
 
   @CancelOrderDocs()

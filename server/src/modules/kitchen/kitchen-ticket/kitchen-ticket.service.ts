@@ -5,7 +5,7 @@ import {
   Logger,
   MessageEvent,
 } from '@nestjs/common';
-import { KitchenTicketStatus, Prisma } from '@prisma/client';
+import { KitchenTicketStatus, Order, Prisma } from '@prisma/client';
 import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
 import { OrdersService } from '../../orders/orders/orders.service';
@@ -45,6 +45,33 @@ export class KitchenTicketService {
 
     this.logger.log(`Created kitchen ticket ${ticket.kitchen_ticket_id}`);
     this.notifyChange();
+    return ticket;
+  }
+
+  /** The ticket for an order being confirmed. The caller notifies after commit. */
+  async createForOrder(
+    order: Order,
+    actorId: string,
+    tx: Prisma.TransactionClient,
+  ) {
+    this.logger.debug(`Creating kitchen ticket for order ${order.order_id}`);
+
+    const number = await this.kitchenTicketRepository.nextTicketNumber(tx);
+
+    const ticket = await this.kitchenTicketRepository.create(
+      {
+        order_id: order.order_id,
+        order_code: order.order_code,
+        ticket_number: `T-${number.toString().padStart(3, '0')}`,
+        created_by_id: actorId,
+      },
+      tx,
+    );
+
+    this.logger.log(
+      `Created kitchen ticket ${ticket.ticket_number} for order ${order.order_id}.`,
+    );
+
     return ticket;
   }
 

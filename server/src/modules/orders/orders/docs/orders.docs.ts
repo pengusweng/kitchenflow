@@ -104,7 +104,7 @@ export function ConfirmOrderDocs() {
     ApiOperation({
       summary: 'Confirm an order and create its kitchen ticket',
       description:
-        'Saves current catalog snapshots, the subtotal and a QUEUED ticket atomically. Dine-in and takeaway orders stay UNPAID until a payment is recorded through POST /payments/order/{orderId}. GrabFood and Foodpanda orders get a PLATFORM_SETTLED payment for the subtotal and are marked PAID. Repeated confirmation returns the saved order and ticket without creating another payment. Send no body.',
+        'Confirms a draft and creates its QUEUED kitchen ticket in one transaction. Prices and totals were already fixed when the draft was created. Dine-in and takeaway orders stay UNPAID until a payment is recorded. GrabFood and Foodpanda orders get a PLATFORM_SETTLED payment for the total and are marked PAID. Confirming an order that is no longer a draft returns 409 ORDER_NOT_CONFIRMABLE. Send no body.',
     }),
     ApiParam({
       name: 'orderId',

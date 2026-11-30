@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { CreateKitchenTicketDTO } from './dto/create-kitchen-ticket.dto';
 import {
@@ -71,6 +71,30 @@ export class KitchenTicketRepository {
     return tx.kitchenTicket.create({
       data: dto,
     });
+  }
+
+  /** The next number from the ticket sequence. 409 once the sequence runs out. */
+  async nextTicketNumber(tx: Prisma.TransactionClient) {
+    try {
+      const [sequence] = await tx.$queryRaw<{ number: bigint }[]>`
+        SELECT nextval('kitchen_ticket_number_seq') AS number`;
+
+      return sequence.number;
+    } catch (error) {
+      const isExhausted =
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2010' &&
+        error.meta?.code === '2200H';
+
+      if (isExhausted) {
+        throw new ConflictException({
+          code: 'TICKET_NUMBERS_EXHAUSTED',
+          message: 'Ticket number capacity exhausted.',
+        });
+      }
+
+      throw error;
+    }
   }
 
   async findOne(
