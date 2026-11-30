@@ -27,16 +27,19 @@ class RecentOrderItem {
         '';
 
     final menuItemMap = json['menu_item'];
-    final name =
-        json['name']?.toString() ??
+    final rawName =
         json['item_name']?.toString() ??
-        (menuItemMap is Map ? menuItemMap['name']?.toString() : null) ??
-        'Item';
+        json['name']?.toString() ??
+        (menuItemMap is Map ? menuItemMap['name']?.toString() : null);
+    final name = (rawName != null && rawName.trim().isNotEmpty)
+        ? rawName.trim()
+        : 'Item';
 
     final quantity = (json['quantity'] as num?)?.toInt() ?? 1;
 
     final unitPriceCentavos = parsePesoToCentavos(
       json['unit_price'] ??
+          json['unitPrice'] ??
           json['price'] ??
           (menuItemMap is Map ? menuItemMap['base_price'] : null),
     );
@@ -47,6 +50,7 @@ class RecentOrderItem {
     final rawModifiers =
         json['order_item_modifiers_order_item'] ??
         json['order_item_modifiers'] ??
+        json['orderItemModifiers'] ??
         json['modifiers'] ??
         json['selected_modifiers'];
 
@@ -56,12 +60,13 @@ class RecentOrderItem {
           final modMap = Map<String, dynamic>.from(rawMod);
           final modifierDetail = modMap['modifier'];
           final modName =
-              modMap['name']?.toString() ??
               modMap['modifier_name']?.toString() ??
+              modMap['name']?.toString() ??
               (modifierDetail is Map ? modifierDetail['name']?.toString() : null);
 
           final modPrice = parsePesoToCentavos(
             modMap['additional_price'] ??
+                modMap['additionalPrice'] ??
                 modMap['price'] ??
                 (modifierDetail is Map
                     ? modifierDetail['additional_price']

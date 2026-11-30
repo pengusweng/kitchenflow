@@ -20,6 +20,8 @@ class RecentOrder {
     this.orderStatus = 'CONFIRMED',
     required this.statusLabel,
     required this.totalCentavos,
+    this.subtotalCentavos,
+    this.discountAmountCentavos,
     this.paymentStatus = 'UNPAID',
     this.notes,
     this.cancellationReason,
@@ -95,6 +97,27 @@ class RecentOrder {
       0,
       (sum, item) => sum + item.totalCentavos,
     );
+    final parsedTotal = parsePesoToCentavos(
+      json['total'] ?? json['total_amount'] ?? json['totalAmount'],
+    );
+    final fallbackTotal = parsePesoToCentavos(
+      json['subtotal'] ?? json['subtotal_amount'],
+    );
+    final totalCentavos = parsedTotal > 0
+        ? parsedTotal
+        : (computedTotal > 0 ? computedTotal : fallbackTotal);
+
+    final discountMap = json['discount_order'] ?? json['discount'];
+    final discountAmountCentavos = discountMap is Map
+        ? parsePesoToCentavos(
+            discountMap['discount_amount'] ?? discountMap['discountAmount'],
+          )
+        : null;
+    final parsedSubtotal = parsePesoToCentavos(
+      json['subtotal'] ?? json['subtotal_amount'],
+    );
+    final subtotalCentavos =
+        parsedSubtotal > 0 ? parsedSubtotal : (computedTotal > 0 ? computedTotal : null);
 
     final createdAtRaw =
         json['created_at']?.toString() ?? json['order_date']?.toString();
@@ -123,7 +146,9 @@ class RecentOrder {
       tab: tab,
       orderStatus: orderStatus,
       statusLabel: statusLabel,
-      totalCentavos: computedTotal,
+      totalCentavos: totalCentavos,
+      subtotalCentavos: subtotalCentavos,
+      discountAmountCentavos: discountAmountCentavos,
       paymentStatus: paymentStatus,
       notes: (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null,
       cancellationReason:
@@ -148,6 +173,8 @@ class RecentOrder {
   final String orderStatus;
   final String statusLabel;
   final int totalCentavos;
+  final int? subtotalCentavos;
+  final int? discountAmountCentavos;
   final String paymentStatus;
   final String? notes;
   final String? cancellationReason;
@@ -178,6 +205,8 @@ class RecentOrder {
     String? orderStatus,
     String? statusLabel,
     int? totalCentavos,
+    int? subtotalCentavos,
+    int? discountAmountCentavos,
     String? paymentStatus,
     String? notes,
     String? cancellationReason,
@@ -198,6 +227,9 @@ class RecentOrder {
       orderStatus: orderStatus ?? this.orderStatus,
       statusLabel: statusLabel ?? this.statusLabel,
       totalCentavos: totalCentavos ?? this.totalCentavos,
+      subtotalCentavos: subtotalCentavos ?? this.subtotalCentavos,
+      discountAmountCentavos:
+          discountAmountCentavos ?? this.discountAmountCentavos,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,

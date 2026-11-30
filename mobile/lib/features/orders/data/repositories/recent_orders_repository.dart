@@ -151,32 +151,38 @@ class RecentOrdersRepository {
         .where(
           (o) =>
               !o.hasLoadedDetails &&
-              _uuidRegex.hasMatch(o.brandId) &&
               _uuidRegex.hasMatch(o.id),
         )
         .toList();
 
     if (needsHydration.isEmpty) return orders;
 
-    final brandIds = {for (final o in needsHydration) o.brandId};
+    final brandIds = {
+      for (final o in needsHydration)
+        if (_uuidRegex.hasMatch(o.brandId)) o.brandId,
+    };
     final detailedById = <String, RecentOrder>{};
 
-    await Future.wait(
-      brandIds.map((bId) async {
-        try {
-          final brandOrders = await fetchBrandOrders(
-            brandId: bId,
-            page: 1,
-            limit: limit,
-          );
-          for (final bo in brandOrders) {
-            detailedById[bo.id] = bo;
+    if (brandIds.isNotEmpty) {
+      await Future.wait(
+        brandIds.map((bId) async {
+          try {
+            final brandOrders = await fetchBrandOrders(
+              brandId: bId,
+              page: 1,
+              limit: limit,
+            );
+            for (final bo in brandOrders) {
+              if (bo.hasLoadedDetails) {
+                detailedById[bo.id] = bo;
+              }
+            }
+          } catch (_) {
+            // If batch brand endpoint fails, try individual order detail below
           }
-        } catch (_) {
-          // If batch brand endpoint fails, try individual order detail below
-        }
-      }),
-    );
+        }),
+      );
+    }
 
     return Future.wait(
       orders.map((order) async {
@@ -187,11 +193,10 @@ class RecentOrdersRepository {
             brandName: order.brandName ?? cached.brandName,
           );
         }
-        if (_uuidRegex.hasMatch(order.brandId) &&
-            _uuidRegex.hasMatch(order.id)) {
+        if (_uuidRegex.hasMatch(order.id)) {
           try {
             final detail = await fetchOrderDetail(
-              brandId: order.brandId,
+              brandId: order.brandId.isNotEmpty ? order.brandId : null,
               orderId: order.id,
             );
             return detail.copyWith(

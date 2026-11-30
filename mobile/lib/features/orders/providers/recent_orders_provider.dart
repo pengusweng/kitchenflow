@@ -203,13 +203,13 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
   }
 
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
-    if (!_uuidRegex.hasMatch(order.brandId) || !_uuidRegex.hasMatch(order.id)) {
+    if (!_uuidRegex.hasMatch(order.id)) {
       return;
     }
     try {
       final repo = ref.read(recentOrdersRepositoryProvider);
       final detailed = await repo.fetchOrderDetail(
-        brandId: order.brandId,
+        brandId: order.brandId.isNotEmpty ? order.brandId : null,
         orderId: order.id,
       );
       if (!ref.mounted) return;
