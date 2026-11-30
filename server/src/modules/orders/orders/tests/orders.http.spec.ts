@@ -1011,6 +1011,90 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     );
   });
 
+  it('IT-DSC-003: Given a discounted paid order and a plain paid order When a supervisor reads their payments Then each payment carries its discount or null', async () => {
+    const pay = async (orderId: string, amount_tendered: number) => {
+      const response = await request(
+        `/orders/${orderId}/payment`,
+        'POST',
+        { payment_method: 'CASH', amount_tendered },
+        1,
+      );
+      expect(response.status).toBe(201);
+      return json(response);
+    };
+
+    const discounted = await draft();
+    expect((await confirm(discounted.order_id)).status).toBe(200);
+    const applied = await request(
+      `/orders/${discounted.order_id}/discount`,
+      'POST',
+      {
+        discount_type: 'PWD',
+        id_number: 'PWD-2026-000002',
+        holder_name: 'Maria Clara',
+      },
+      1,
+    );
+    expect(applied.status).toBe(201);
+    const discountedPayment = await pay(discounted.order_id, 200);
+
+    const plain = await draft();
+    expect((await confirm(plain.order_id)).status).toBe(200);
+    const plainPayment = await pay(plain.order_id, 250);
+
+    const expectedDiscount = {
+      discount_type: 'PWD',
+      holder_name: 'Maria Clara',
+      vat_exempt_amount: '26.79',
+      discount_amount: '44.64',
+      applied_at: expect.any(String) as unknown,
+    };
+
+    const byOrder = await request(
+      `/payments/order/${discounted.order_id}`,
+      'GET',
+      undefined,
+      0,
+    );
+    expect(byOrder.status).toBe(200);
+    const byOrderBody = await json(byOrder);
+    expect(byOrderBody).toMatchObject({
+      payment_id: discountedPayment.payment_id,
+      amount: '178.57',
+      discount: expectedDiscount,
+    });
+    // the ID number stays on the order detail
+    expect(byOrderBody.discount).not.toHaveProperty('id_number');
+    expect(byOrderBody).not.toHaveProperty('order');
+
+    const byId = await request(
+      `/payments/${plainPayment.payment_id as string}`,
+      'GET',
+      undefined,
+      0,
+    );
+    expect(byId.status).toBe(200);
+    expect(await json(byId)).toMatchObject({ amount: '250', discount: null });
+
+    // newest first, so both new payments are on the first page
+    const list = await json(
+      await request('/payments?limit=100', 'GET', undefined, 0),
+    );
+    const listed = list.data as Record<string, unknown>[];
+    const found = (paymentId: unknown) => {
+      for (const payment of listed) {
+        if (payment.payment_id === paymentId) {
+          return payment;
+        }
+      }
+      return undefined;
+    };
+    expect(found(discountedPayment.payment_id)).toMatchObject({
+      discount: expectedDiscount,
+    });
+    expect(found(plainPayment.payment_id)).toMatchObject({ discount: null });
+  });
+
   it.each([
     [0, 201],
     [1, 201],
