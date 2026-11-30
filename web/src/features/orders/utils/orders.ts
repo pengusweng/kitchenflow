@@ -1,4 +1,5 @@
 import type {
+  DiscountType,
   OrderChannel,
   OrderDetailRecord,
   OrderPaymentRecord,
@@ -105,6 +106,18 @@ export type OrderPayment = {
   method: PaymentMethod;
   /** Card, e-wallet or platform reference; cash has none. */
   reference: string | null;
+  /** The amount paid, after any discount. */
+  amount: number;
+  discount: OrderDiscount | null;
+};
+
+/** A senior citizen or PWD discount on the order. */
+export type OrderDiscount = {
+  type: DiscountType;
+  holderName: string;
+  /** The VAT removed before the 20% discount. */
+  vatExempt: number;
+  amount: number;
 };
 
 export type OrderDetail = OrderSummary & {
@@ -168,8 +181,26 @@ export function toOrderDetail(summary: OrderSummary, record: OrderDetailRecord):
 }
 
 export function toOrderPayment(record: OrderPaymentRecord): OrderPayment {
-  return { method: record.payment_method, reference: record.payment_reference };
+  const discount = record.discount;
+  return {
+    method: record.payment_method,
+    reference: record.payment_reference,
+    amount: record.amount,
+    discount: discount
+      ? {
+          type: discount.discount_type,
+          holderName: discount.holder_name,
+          vatExempt: discount.vat_exempt_amount,
+          amount: discount.discount_amount,
+        }
+      : null,
+  };
 }
+
+export const DISCOUNT_TYPE_LABEL: Record<DiscountType, string> = {
+  SENIOR_CITIZEN: "Senior citizen",
+  PWD: "PWD",
+};
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH: "Cash",

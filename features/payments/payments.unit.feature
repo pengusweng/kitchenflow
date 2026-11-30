@@ -199,3 +199,19 @@ Feature: Payment creation rules
     Given an unpaid order with a subtotal of 350 pesos and a discounted total of 250 pesos
     When the customer tenders 250 pesos in cash
     Then a payment of 250 pesos is saved and the order is marked PAID
+
+  @UT-PAY-024
+  Scenario Outline: Find a payment with its order's discount
+    Given a saved payment whose order has <discount>
+    When the payment is looked up
+    Then the repository returns the payment with the receiver's name and <result>, selecting the discount without the ID number
+    Examples:
+      | discount    | result             |
+      | a discount  | that discount      |
+      | no discount | a null discount    |
+
+  @UT-PAY-025
+  Scenario: List payments with their orders' discounts
+    Given one listed payment whose order has a discount and one whose order has none
+    When payments are listed
+    Then each payment carries its discount or null, without the raw order or receiver

@@ -6,6 +6,8 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import {
   CHANNEL_LABEL,
+  DISCOUNT_TYPE_LABEL,
+  formatPeso,
   formatPlacedAt,
   PAYMENT_METHOD_LABEL,
   type KitchenTicket,
@@ -111,6 +113,20 @@ export default function OrderDetailModal({
                   {payment?.reference ? <Code>{payment.reference}</Code> : null}
                 </span>
               </DetailRow>
+              {payment?.discount ? (
+                <DetailRow label="Discount">
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      {DISCOUNT_TYPE_LABEL[payment.discount.type]}
+                      <span className="text-ink-muted"> · {payment.discount.holderName}</span>
+                    </span>
+                    <span className="text-ink-muted tabular-nums">
+                      VAT exempt {formatPeso(payment.discount.vatExempt)} · 20% off {formatPeso(payment.discount.amount)} ·
+                      Paid {formatPeso(payment.amount)}
+                    </span>
+                  </span>
+                </DetailRow>
+              ) : null}
               {shown.notes ? <DetailRow label="Order note">{shown.notes}</DetailRow> : null}
             </dl>
 

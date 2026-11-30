@@ -16,6 +16,29 @@ const RECEIVED_BY_NAME = {
   },
 } as const;
 
+// The ID number stays on the order detail; payment reads only show the discount.
+const ORDER_DISCOUNT = {
+  order: {
+    select: {
+      discount_order: {
+        select: {
+          discount_type: true,
+          holder_name: true,
+          vat_exempt_amount: true,
+          discount_amount: true,
+          applied_at: true,
+        },
+      },
+    },
+  },
+} as const;
+
+const PAYMENT_DETAILS = { ...RECEIVED_BY_NAME, ...ORDER_DISCOUNT } as const;
+
+type PaymentWithDetails = Prisma.PaymentGetPayload<{
+  include: typeof PAYMENT_DETAILS;
+}>;
+
 export type PaymentUniqueKey = { payment_id: string } | { order_id: string };
 
 function manilaMidnight(date: string): Date {
@@ -89,7 +112,7 @@ export class PaymentsRepository {
       skip,
       take,
       orderBy: this.orderBy(dto.sortBy, dto.sortOrder),
-      include: RECEIVED_BY_NAME,
+      include: PAYMENT_DETAILS,
     });
     const totalQuery = tx.payment.count({ where });
 
@@ -101,7 +124,7 @@ export class PaymentsRepository {
         : await Promise.all([paymentsQuery, totalQuery]);
 
     return {
-      payments: payments.map((payment) => this.withReceiverName(payment)),
+      payments: payments.map((payment) => this.withDetails(payment)),
       total,
     };
   }
@@ -112,14 +135,14 @@ export class PaymentsRepository {
   ) {
     const payment = await tx.payment.findUnique({
       where: key,
-      include: RECEIVED_BY_NAME,
+      include: PAYMENT_DETAILS,
     });
 
     if (!payment) {
       return null;
     }
 
-    return this.withReceiverName(payment);
+    return this.withDetails(payment);
   }
 
   private orderBy(
@@ -174,6 +197,14 @@ export class PaymentsRepository {
     return {
       gte: from ? manilaMidnight(from) : undefined,
       lt: to ? new Date(manilaMidnight(to).getTime() + DAY_MS) : undefined,
+    };
+  }
+
+  /** Adds the receiver's name and the order's discount, or null without one. */
+  private withDetails({ order, ...rest }: PaymentWithDetails) {
+    return {
+      ...this.withReceiverName(rest),
+      discount: order.discount_order,
     };
   }
 
