@@ -1,110 +1,184 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { OrderChannel, Prisma } from '@prisma/client';
-import { OrderLineDTO } from './dto/order-line.dto';
-import { OrderItemsRepository } from './order-items.repository';
-
-type ItemSnapshot = Awaited<ReturnType<OrderItemsService['snapshots']>>[number];
+import { CreateOrderItemDTO } from './dto/create-order-item.dto';
+import {
+  OrderItemSnapshot,
+  OrderItemsRepository,
+} from './order-items.repository';
+import { MenuItemsService } from '../../menu/menu-items/menu-items.service';
+import { DetailedMenuItem } from '../../menu/menu-items/menu-items.repository';
+import { isPlatformChannel } from '../../billing/payments/payment-rules';
 
 @Injectable()
 export class OrderItemsService {
-  constructor(private readonly repository: OrderItemsRepository) {}
+  private readonly logger = new Logger(OrderItemsService.name);
+  constructor(
+    private readonly repository: OrderItemsRepository,
+    private readonly menuItems: MenuItemsService,
+  ) {}
 
-  async snapshots(
-    tx: Prisma.TransactionClient,
+  /** Prices the lines from the current menu and saves them under the order. */
+  async create(
+    orderId: string,
     channel: OrderChannel,
-    lines: OrderLineDTO[],
+    dto: CreateOrderItemDTO[],
+    tx: Prisma.TransactionClient,
   ) {
-    this.validateLines(lines);
-    const snapshots = await Promise.all(
-      lines.map(async (line) => {
-        const menu = await this.repository.findMenuSnapshot(
-          line.menu_item_id,
-          channel,
-          tx,
-        );
-        if (
-          !menu ||
-          !menu.is_available ||
-          !menu.recipe ||
-          !menu.recipe.is_active
-        )
-          throw new BadRequestException('Menu item or recipe is unavailable.');
-        const override = menu.menu_item_channels_menu_item[0];
-        if (override && !override.is_available)
-          throw new BadRequestException(
-            'Menu item is unavailable on this channel.',
-          );
-        const price = override?.price ?? menu.base_price;
-        this.validatePrice(price);
-        const modifiers = (line.modifier_ids ?? []).map((id) => {
-          const link = menu.menu_item_modifiers_menu_item.find(
-            (m) => m.modifier_id === id && m.modifier.is_active,
-          );
-          if (!link)
-            throw new BadRequestException(
-              'Modifier is unavailable for this menu item.',
-            );
-          this.validatePrice(link.additional_price);
-          return {
-            modifier_id: id,
-            modifier_name: link.modifier.name,
-            additional_price: link.additional_price,
-          };
-        });
-        return {
-          menu_item_id: menu.menu_item_id,
-          item_name: menu.name,
-          quantity: line.quantity,
-          unit_price: price,
-          notes: line.notes ?? null,
-          applied_recipe_id: menu.recipe_id,
-          recipe_snapshot: JSON.parse(
-            JSON.stringify(menu.recipe),
-          ) as Prisma.InputJsonValue,
-          modifiers,
-        };
-      }),
+    this.logger.debug(
+      `Creating ${dto.length} order items for order ${orderId}`,
     );
+
+    const snapshots = await this.extractSnapshots(channel, dto, tx);
+    await this.repository.createMany(orderId, snapshots, tx);
+
+    this.logger.log(
+      `Created ${snapshots.length} order items for order ${orderId}.`,
+    );
+
     return snapshots;
   }
 
-  async saveSnapshots(
-    ids: string[],
-    snapshots: ItemSnapshot[],
+  async extractSnapshots(
+    channel: OrderChannel,
+    dto: CreateOrderItemDTO[],
     tx: Prisma.TransactionClient,
   ) {
-    for (const [index, snapshot] of snapshots.entries()) {
-      const { modifiers, ...data } = snapshot;
-      const id = ids[index];
-      await this.repository.updateItem(id, data, tx);
-      for (const modifier of modifiers) {
-        await this.repository.updateModifier(id, modifier, tx);
+    const snapshots: OrderItemSnapshot[] = [];
+
+    for (const item of dto) {
+      const menu = await this.menuItems.findOneDetailed(
+        item.menu_item_id,
+        channel,
+        tx,
+      );
+
+      this.assertMenuAvailability(menu, channel);
+
+      const modifiers: OrderItemSnapshot['modifiers'] = [];
+
+      for (const modifierId of item.modifier_ids ?? []) {
+        const menuModifier = this.assertModifierAvailability(menu, modifierId);
+
+        modifiers.push({
+          modifier_id: modifierId,
+          modifier_name: menuModifier.modifier.name,
+          additional_price: menuModifier.additional_price,
+        });
       }
+
+      const override = menu.menu_item_channels_menu_item[0];
+
+      snapshots.push({
+        menu_item_id: menu.menu_item_id,
+        item_name: menu.name,
+        quantity: item.quantity,
+        unit_price: override?.price ?? menu.base_price,
+        notes: item.notes ?? null,
+        applied_recipe_id: menu.recipe_id,
+        modifiers,
+      });
+    }
+
+    return snapshots;
+  }
+
+  private assertMenuAvailability(
+    menu: DetailedMenuItem,
+    channel: OrderChannel,
+  ) {
+    if (!menu.is_available || !menu.is_active) {
+      this.logger.warn(`Menu item is not available`);
+
+      throw new BadRequestException({
+        code: 'UNAVAILABLE_MENU_ITEM',
+        message: `Menu item ${menu.name} is not available`,
+      });
+    }
+
+    if (!menu.recipe || !menu.recipe.is_active) {
+      this.logger.warn(`Menu item has no active recipe.`);
+
+      throw new BadRequestException({
+        code: 'MENU_ITEM_NO_ACTIVE_RECIPE',
+        message: `Menu item ${menu.name} has no active recipe.`,
+      });
+    }
+
+    const override = menu.menu_item_channels_menu_item[0];
+
+    if (isPlatformChannel(channel) && !override) {
+      this.logger.warn(`Menu item has no platform channel price.`);
+
+      throw new BadRequestException({
+        code: 'MENU_ITEM_NOT_ON_CHANNEL',
+        message: `Menu item ${menu.name} has no ${channel} price.`,
+      });
+    }
+
+    if (override && !override.is_available) {
+      this.logger.warn(
+        `Menu item ${menu.menu_item_id} is unavailable on ${channel}.`,
+      );
+
+      throw new BadRequestException({
+        code: 'MENU_ITEM_UNAVAILABLE_ON_CHANNEL',
+        message: `${menu.name} is unavailable on ${channel}.`,
+      });
     }
   }
 
-  /** The order's subtotal: every line's total added together, before discounts. */
-  subtotal(lines: ItemSnapshot[]): Prisma.Decimal {
-    return lines.reduce(
-      (subtotal, line) => subtotal.plus(this.lineTotal(line)),
-      new Prisma.Decimal(0),
+  private assertModifierAvailability(
+    menu: DetailedMenuItem,
+    modifierId: string,
+  ) {
+    const menuModifiers = menu.menu_item_modifiers_menu_item;
+
+    for (const menuModifier of menuModifiers) {
+      if (menuModifier.modifier_id !== modifierId) {
+        continue;
+      }
+
+      if (!menuModifier.modifier.is_active) {
+        this.logger.warn(`Modifier ${menuModifier.modifier_id} is not active.`);
+
+        throw new BadRequestException({
+          code: 'MODIFIER_NOT_ACTIVE',
+          message: `Modifier ${menuModifier.modifier.name} is not active.`,
+        });
+      }
+
+      return menuModifier;
+    }
+
+    this.logger.warn(
+      `Modifier ${modifierId} is not on menu item ${menu.menu_item_id}`,
     );
+
+    throw new BadRequestException({
+      code: 'MODIFIER_NOT_ON_MENU_ITEM',
+      message: `Modifier is not available for ${menu.name}.`,
+    });
+  }
+
+  /** The order's subtotal: every line's total added together, before discounts. */
+  subtotal(lines: OrderItemSnapshot[]): Prisma.Decimal {
+    let subtotal = new Prisma.Decimal(0);
+
+    for (const line of lines) {
+      subtotal = subtotal.plus(this.lineTotal(line));
+    }
+
+    return subtotal;
   }
 
   /** quantity × (unit price + each modifier's additional price) */
-  private lineTotal(line: ItemSnapshot): Prisma.Decimal {
-    const unitPrice = line.modifiers.reduce(
-      (price, modifier) => price.plus(modifier.additional_price),
-      new Prisma.Decimal(line.unit_price),
-    );
+  private lineTotal(line: OrderItemSnapshot): Prisma.Decimal {
+    let unitPrice = new Prisma.Decimal(line.unit_price);
+
+    for (const modifier of line.modifiers) {
+      unitPrice = unitPrice.plus(modifier.additional_price);
+    }
 
     return unitPrice.times(line.quantity);
-  }
-
-  private validatePrice(price: Prisma.Decimal) {
-    if (!price.isFinite() || price.lt(0) || price.gt('9999999999.99'))
-      throw new BadRequestException(
-        'Catalog prices must be nonnegative and fit the order price field.',
-      );
   }
 }

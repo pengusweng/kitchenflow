@@ -1,12 +1,10 @@
 import {
   OrdersDocs,
-  CreateOrderDocs,
   ConfirmOrderDocs,
   CancelOrderDocs,
   FindOneOrderDocs,
 } from './docs/orders.docs';
 import {
-  Body,
   Controller,
   Get,
   HttpCode,
@@ -23,14 +21,9 @@ import {
 } from '../../auth/auth.guard';
 import { RolesGuard } from '../../../shared/guards/roles.guard';
 import { Roles } from '../../../shared/decorators/roles.decorator';
-import { CreateOrderDTO } from './dto/create-order.dto';
 import { KitchenTicketChanges } from '../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
 import { OrdersService } from './orders.service';
-import {
-  Audit,
-  fromParam,
-  fromResult,
-} from '../../../shared/audit/audit.decorator';
+import { Audit, fromParam } from '../../../shared/audit/audit.decorator';
 
 @Controller('orders')
 @OrdersDocs()
@@ -53,18 +46,6 @@ export class OrdersController {
   )
   findOne(@Param('orderId', ParseUUIDPipe) orderId: string) {
     return this.orders.findOne(orderId);
-  }
-
-  @CreateOrderDocs()
-  @Post()
-  @Audit({
-    action: 'ORDER_CREATED',
-    snapshot: 'create',
-    entity: 'orders',
-    id: fromResult('order_id'),
-  })
-  create(@Body() dto: CreateOrderDTO, @Req() req: AuthenticatedRequest) {
-    return this.orders.create(req.session.user.user_id, dto);
   }
 
   @ConfirmOrderDocs()

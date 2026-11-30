@@ -6,7 +6,7 @@ import {
   IsArray,
   ValidateNested,
 } from 'class-validator';
-import { OrderLineDTO } from '../../order-items/dto/order-line.dto';
+import { CreateOrderItemDTO } from '../../order-items/dto/create-order-item.dto';
 import { CreateOrderDTO } from '../../orders/dto/create-order.dto';
 
 /** The body of POST /orders: the order plus its lines. */
@@ -15,13 +15,13 @@ export class CreateOrderRequestDTO extends CreateOrderDTO {
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
-  @Type(() => OrderLineDTO)
+  @Type(() => CreateOrderItemDTO)
   @ApiProperty({
-    type: [OrderLineDTO],
+    type: [CreateOrderItemDTO],
     minItems: 1,
     maxItems: 100,
     description:
       'Items from multiple active brands may share one order and ticket.',
   })
-  lines: OrderLineDTO[];
+  lines: CreateOrderItemDTO[];
 }
