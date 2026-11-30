@@ -8,6 +8,8 @@ import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
 import { KitchenTicketService } from '../../kitchen/kitchen-ticket/kitchen-ticket.service';
 import { isPlatformChannel } from '../../billing/payments/payment-rules';
+import { CreatePaymentDTO } from '../../billing/payments/dto/payment.dto';
+import { ApplyDiscountDTO } from '../../billing/discounts/dto/apply-discount.dto';
 
 @Injectable()
 export class OrderFlowService {
@@ -107,5 +109,19 @@ export class OrderFlowService {
     this.kitchenTickets.notifyChange();
 
     return confirmedOrder;
+  }
+
+  /** Records a cashier payment and marks the order paid, all or nothing. */
+  async pay(orderId: string, actorId: string, dto: CreatePaymentDTO) {
+    return this.prisma.$transaction(async (tx) => {
+      return this.payment.recordPayment(dto, orderId, actorId, tx);
+    });
+  }
+
+  /** Applies a senior or PWD discount and lowers the amount due, all or nothing. */
+  async applyDiscount(orderId: string, actorId: string, dto: ApplyDiscountDTO) {
+    return this.prisma.$transaction(async (tx) => {
+      return this.discount.apply(dto, orderId, actorId, tx);
+    });
   }
 }

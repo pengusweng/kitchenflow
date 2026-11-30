@@ -6,9 +6,7 @@ import {
 } from '@nestjs/common';
 import { PaymentsRepository, PaymentUniqueKey } from './payments.repository';
 import { assertExists } from '../../../shared/assertions/assert-exists';
-import { OrdersRepository } from '../../orders/orders/orders.repository';
 import { CreatePaymentDTO } from './dto/payment.dto';
-import { UsersRepository } from '../../users/users.repository';
 import {
   Order,
   OrderChannel,

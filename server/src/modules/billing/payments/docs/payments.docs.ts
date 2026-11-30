@@ -44,16 +44,13 @@ export function CreatePaymentDocs() {
       description:
         'Cash must have amount_tendered at least amount; card, e-wallet and platform-settled payments must have them equal. The receiving user is the session user.',
     }),
-    idParam('Order UUID.'),
+    ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
     ApiResponse({
       status: 201,
       description: 'The created payment.',
       content: { 'application/json': { example: paymentExample } },
     }),
-    ApiResponse({
-      status: 404,
-      description: 'Order or receiving user not found.',
-    }),
+    ApiResponse({ status: 404, description: 'Order not found.' }),
   );
 }
 

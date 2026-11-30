@@ -1,10 +1,5 @@
-import {
-  ConflictException,
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { OrderStatus, PaymentStatus, Prisma } from '@prisma/client';
-import { setTimeout as delay } from 'node:timers/promises';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import type { CreateOrderDTO } from './dto/create-order.dto';
 
@@ -266,57 +261,6 @@ export class OrdersRepository {
       data: { ...totals, modified_at: new Date() },
     });
   }
-
-  // ---------- Transactions ----------
-
-  // Serialization retries rerun the entire transaction, never a partial confirmation.
-  async transaction<T>(
-    work: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T> {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      try {
-        return await this.prisma.$transaction(work, {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        });
-      } catch (error) {
-        if (!isRetryableConflict(error)) throw error;
-        if (attempt === 4)
-          throw new ConflictException({
-            statusCode: 409,
-            error: 'Conflict',
-            code: 'ORDER_RETRY_REQUIRED',
-            message: 'Concurrent order request; retry using the same order ID.',
-          });
-        // Avoid immediate retry storms when multiple terminals confirm at once.
-        await delay(10 * 2 ** attempt + Math.floor(Math.random() * 10));
-      }
-    }
-    throw new ServiceUnavailableException();
-  }
-}
-
-function isRetryableConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError)
-    return ['P2034', 'P2002'].includes(error.code);
-
-  // The pg adapter can surface a COMMIT failure before Prisma wraps it as
-  // P2034. Retry only explicit serialization/deadlock errors, never ambiguous
-  // connection failures whose commit outcome is unknown.
-  if (
-    !(error instanceof Error) ||
-    error.name !== 'DriverAdapterError' ||
-    !('cause' in error)
-  )
-    return false;
-  const cause: unknown = error.cause;
-  return (
-    typeof cause === 'object' &&
-    cause !== null &&
-    'kind' in cause &&
-    cause.kind === 'TransactionWriteConflict' &&
-    'originalCode' in cause &&
-    (cause.originalCode === '40001' || cause.originalCode === '40P01')
-  );
 }
 
 function overviewWhere({

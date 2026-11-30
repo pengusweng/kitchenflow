@@ -27,6 +27,10 @@ import {
   OrdersDocs,
 } from '../orders/docs/orders.docs';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
+import { CreatePaymentDocs } from '../../billing/payments/docs/payments.docs';
+import { CreatePaymentDTO } from '../../billing/payments/dto/payment.dto';
+import { ApplyDiscountDocs } from '../../billing/discounts/docs/discounts.docs';
+import { ApplyDiscountDTO } from '../../billing/discounts/dto/apply-discount.dto';
 import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
 import { OrderFlowService } from './order-flow.service';
 
@@ -81,5 +85,37 @@ export class OrderFlowController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.orderFlow.cancel(orderId, req.session.user.user_id, dto);
+  }
+
+  @CreatePaymentDocs()
+  @Post(':orderId/payment')
+  @Audit({
+    action: 'PAYMENT_CREATED',
+    snapshot: 'create',
+    entity: 'payments',
+    id: fromResult('payment_id'),
+  })
+  pay(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: CreatePaymentDTO,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.pay(orderId, req.session.user.user_id, dto);
+  }
+
+  @ApplyDiscountDocs()
+  @Post(':orderId/discount')
+  @Audit({
+    action: 'ORDER_DISCOUNT_APPLIED',
+    snapshot: 'create',
+    entity: 'order_discounts',
+    id: fromResult('order_discount_id'),
+  })
+  applyDiscount(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ApplyDiscountDTO,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.applyDiscount(orderId, req.session.user.user_id, dto);
   }
 }

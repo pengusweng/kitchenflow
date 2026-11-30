@@ -1,11 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import {
-  ApiBearerAuth,
-  ApiOperation,
-  ApiParam,
-  ApiResponse,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 
 const discountExample = {
   order_discount_id: '3b2a1c0d-9e8f-4a7b-8c6d-5e4f3a2b1c0d',
@@ -20,19 +14,6 @@ const discountExample = {
   total: '400',
 };
 
-export function DiscountsDocs() {
-  return applyDecorators(
-    ApiTags('Discounts'),
-    ApiBearerAuth(),
-    ApiResponse({ status: 400, description: 'Invalid UUID or body.' }),
-    ApiResponse({
-      status: 401,
-      description: 'Missing, invalid or expired bearer session.',
-    }),
-    ApiResponse({ status: 403, description: 'Role access denied.' }),
-  );
-}
-
 export function ApplyDiscountDocs() {
   return applyDecorators(
     ApiOperation({
@@ -40,7 +21,7 @@ export function ApplyDiscountDocs() {
       description:
         'For confirmed, unpaid dine-in and takeaway orders, one discount per order. VAT (12%) comes off the subtotal first, then 20% of the VAT-exclusive amount. The order total becomes the new amount due, which the payment must match.',
     }),
-    ApiParam({ name: 'id', format: 'uuid', description: 'Order UUID.' }),
+    ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
     ApiResponse({
       status: 201,
       description: 'The saved discount and the order’s new total.',
