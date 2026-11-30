@@ -14,11 +14,10 @@ const money = z.coerce.number().refine(Number.isFinite, "Invalid amount.");
 // The order row's own columns, shared by the list and detail responses.
 const orderFields = {
   order_id: id,
-  /** Brand prefix and daily number, e.g. "GC-00001". */
+  /** ORD- plus the daily number shared by every brand, e.g. "ORD-00001". */
   order_code: z.string(),
   /** Manila business date, serialized as midnight UTC. */
   order_date: timestamp,
-  brand_id: id,
   order_channel: orderChannelSchema,
   status: orderStatusSchema,
   payment_status: paymentStatusSchema,
@@ -32,11 +31,8 @@ const orderFields = {
   created_at: timestamp,
 };
 
-/** One row of GET /api/orders: the order and its brand, without lines or ticket. */
-export const orderSummarySchema = z.object({
-  ...orderFields,
-  brand: z.object({ brand_id: id, code: z.string(), name: z.string() }),
-});
+/** One row of GET /api/orders: the order without lines or ticket. Orders have no brand; their lines may mix brands. */
+export const orderSummarySchema = z.object(orderFields);
 
 export const ordersPageSchema = z.object({
   data: z.array(orderSummarySchema),
@@ -78,7 +74,7 @@ const kitchenTicketSchema = z.object({
   handed_over_at: timestamp.nullable(),
 });
 
-/** GET /api/brands/:brandId/orders/:orderId: the row plus its lines and kitchen ticket. */
+/** GET /api/orders/:orderId: the row plus its lines and kitchen ticket. */
 export const orderDetailSchema = z.object({
   ...orderFields,
   order_items_order: z.array(orderItemSchema),
@@ -91,11 +87,6 @@ export const orderPaymentSchema = z.object({
   payment_reference: z.string().nullable(),
 });
 
-/** GET /api/brands: only what the brand filter needs. */
-export const brandsPageSchema = z.object({
-  data: z.array(z.object({ brand_id: id, code: z.string(), name: z.string(), is_active: z.boolean() })),
-});
-
 export type OrderChannel = z.infer<typeof orderChannelSchema>;
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
@@ -104,4 +95,3 @@ export type OrderPaymentRecord = z.infer<typeof orderPaymentSchema>;
 export type OrderSummaryRecord = z.infer<typeof orderSummarySchema>;
 export type OrdersPage = z.infer<typeof ordersPageSchema>;
 export type OrderDetailRecord = z.infer<typeof orderDetailSchema>;
-export type BrandsPage = z.infer<typeof brandsPageSchema>;

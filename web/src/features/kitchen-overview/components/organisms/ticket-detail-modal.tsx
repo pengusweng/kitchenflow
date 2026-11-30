@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import BrandLabel from "@/src/components/ui/atoms/brand-label";
 import ViewButton from "@/src/components/ui/atoms/view-button";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import { CHANNEL_LABEL } from "@/src/features/orders/utils/orders";
@@ -114,10 +113,6 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted">
                 <span className="tabular-nums slashed-zero">Order {ticket.orderCode}</span>
                 {/* Each dot travels with what follows it, so a wrap never strands one at a line's end. */}
-                <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true">·</span>
-                  <BrandLabel brand={ticket.brand} />
-                </span>
                 <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true">·</span>
                   {CHANNEL_LABEL[ticket.channel]}

@@ -154,9 +154,6 @@ export class OrderResponseDTO {
   order_date: string;
 
   @ApiProperty({ type: String, format: 'uuid' })
-  brand_id: string;
-
-  @ApiProperty({ type: String, format: 'uuid' })
   created_by_id: string;
 
   @ApiProperty({ type: String, nullable: true })
@@ -177,7 +174,8 @@ export class OrderResponseDTO {
   @ApiProperty({
     type: String,
     example: '560',
-    description: 'Sum of the lines before any discount. Set on confirmation.',
+    description:
+      'Sum of the lines before any discount. Set when the draft is created.',
   })
   subtotal: string;
 
@@ -185,7 +183,7 @@ export class OrderResponseDTO {
     type: String,
     example: '400',
     description:
-      'Amount due: the subtotal less any senior citizen or PWD discount. The payment must match it.',
+      'Amount due: the subtotal less any senior citizen or PWD discount. The payment is recorded for this amount.',
   })
   total: string;
 
@@ -223,34 +221,12 @@ export class OrderResponseDTO {
   discount_order: OrderDiscountResponseDTO | null;
 }
 
-export class OrderListResponseDTO {
-  @ApiProperty({ type: [OrderResponseDTO] })
-  orders: OrderResponseDTO[];
-
-  @ApiProperty({ type: 'integer', minimum: 0 })
-  total: number;
-}
-
-export class OrderBrandResponseDTO {
-  @ApiProperty({ type: String, format: 'uuid' })
-  brand_id: string;
-
-  @ApiProperty({ type: String, example: 'GC' })
-  code: string;
-
-  @ApiProperty({ type: String, example: 'Gamcheon' })
-  name: string;
-}
-
-/** A row of GET /orders: the order without its lines or ticket, plus its brand. */
+/** A row of GET /orders: the order without its lines or ticket. */
 export class OrderSummaryResponseDTO extends OmitType(OrderResponseDTO, [
   'order_items_order',
   'kitchen_tickets_order',
   'discount_order',
-] as const) {
-  @ApiProperty({ type: OrderBrandResponseDTO })
-  brand: OrderBrandResponseDTO;
-}
+] as const) {}
 
 export class OrderStatusCountsDTO {
   @ApiProperty({ example: 40, description: 'Every status.' })
@@ -303,84 +279,4 @@ export class UnpaidOrdersPageResponseDTO {
   data: OrderSummaryResponseDTO[];
   @ApiProperty({ type: UnpaidOrdersPageMetaDTO })
   meta: UnpaidOrdersPageMetaDTO;
-}
-
-export class CreateOrderConflictResponseDTO {
-  @ApiProperty({ example: 409, enum: [409] })
-  statusCode: number;
-
-  @ApiProperty({ example: 'Conflict' })
-  error: string;
-
-  @ApiProperty({
-    enum: [
-      'DUPLICATE_PLATFORM_ORDER',
-      'ORDER_ID_CONFLICT',
-      'ORDER_RETRY_REQUIRED',
-    ],
-  })
-  code: string;
-
-  @ApiProperty({ example: 'Platform order already exists.' })
-  message: string;
-
-  @ApiProperty({
-    type: OrderResponseDTO,
-    nullable: true,
-    required: false,
-    description:
-      'Only present for DUPLICATE_PLATFORM_ORDER. Saved order in the requested brand, otherwise null. Restricted recipe snapshots and request hashes are omitted.',
-  })
-  existing_order?: OrderResponseDTO | null;
-}
-
-export class VerifiedModifierResponseDTO {
-  @ApiProperty({ type: String, format: 'uuid' })
-  modifier_id: string;
-
-  @ApiProperty({ type: String })
-  modifier_name: string;
-
-  @ApiProperty({
-    type: String,
-    example: '125.5',
-    description: 'Decimal amount serialized as a JSON string.',
-  })
-  additional_price: string;
-}
-
-export class VerifiedLineResponseDTO {
-  @ApiProperty({ type: String, format: 'uuid' })
-  menu_item_id: string;
-
-  @ApiProperty({ type: String })
-  item_name: string;
-
-  @ApiProperty({ type: 'integer', minimum: 1, maximum: 9999 })
-  quantity: number;
-
-  @ApiProperty({
-    type: String,
-    example: '125.5',
-    description: 'Decimal amount serialized as a JSON string.',
-  })
-  unit_price: string;
-
-  @ApiProperty({ type: String, nullable: true })
-  notes: string | null;
-
-  @ApiProperty({ format: 'uuid' })
-  applied_recipe_id: string;
-
-  @ApiProperty({ type: [VerifiedModifierResponseDTO] })
-  modifiers: VerifiedModifierResponseDTO[];
-}
-
-export class VerifyOrderResponseDTO {
-  @ApiProperty({ format: 'uuid' })
-  order_id: string;
-  @ApiProperty({ example: true, enum: [true] })
-  valid: boolean;
-  @ApiProperty({ type: [VerifiedLineResponseDTO] })
-  lines: VerifiedLineResponseDTO[];
 }

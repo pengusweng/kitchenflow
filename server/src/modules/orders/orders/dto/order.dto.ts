@@ -1,96 +1,16 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { OrderLineDTO } from '../../order-items/dto/order-line.dto';
-import { Transform, Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
-  IsEnum,
-  IsOptional,
-  IsString,
-  IsUUID,
-  MaxLength,
-  Matches,
-  ValidateNested,
-} from 'class-validator';
-import { OrderChannel } from '@prisma/client';
-
-export class CreateOrderDTO {
-  // Client-generated UUID reused unchanged on retries.
-  @ApiProperty({
-    format: 'uuid',
-    description:
-      'Client-generated UUID. Reuse with the same payload when retrying.',
-  })
-  @IsUUID()
-  order_id: string;
-  @ApiProperty({ enum: OrderChannel })
-  @IsEnum(OrderChannel)
-  order_channel: OrderChannel;
-  @ApiPropertyOptional({
-    maxLength: 255,
-    description:
-      'Required, nonblank for GRABFOOD/FOODPANDA; not allowed for internal orders. Trimmed.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || undefined : value,
-  )
-  merchant_store_reference?: string;
-  @ApiPropertyOptional({
-    maxLength: 255,
-    description:
-      'Required, nonblank for GRABFOOD/FOODPANDA; not allowed for internal orders. Trimmed.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || undefined : value,
-  )
-  external_order_reference?: string;
-  @ApiPropertyOptional({
-    maxLength: 50,
-    description: 'Required, nonblank for DINE_IN. Trimmed.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() || undefined : value,
-  )
-  table_reference?: string;
-  @ApiPropertyOptional({ maxLength: 2000 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  notes?: string;
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(100)
-  @ValidateNested({ each: true })
-  @Type(() => OrderLineDTO)
-  @ApiProperty({
-    type: [OrderLineDTO],
-    minItems: 1,
-    maxItems: 100,
-    description:
-      'Items from multiple active brands may share one order and ticket.',
-  })
-  lines: OrderLineDTO[];
-}
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength, Matches } from 'class-validator';
 
 export class CancelOrderDTO {
-  @ApiProperty({
-    maxLength: 1000,
-    description:
-      'Required nonblank cancellation reason. Saved with surrounding whitespace removed.',
-    example: 'Customer requested cancellation.',
-  })
+  @IsOptional()
   @IsString()
   @MaxLength(1000)
   @Matches(/\S/, { message: 'Cancellation reason must not be blank.' })
-  cancellation_reason: string;
+  @ApiPropertyOptional({
+    maxLength: 1000,
+    description:
+      'Required once the order has a kitchen ticket; ignored for drafts. Saved with surrounding whitespace removed.',
+    example: 'Customer requested cancellation.',
+  })
+  cancellation_reason?: string;
 }

@@ -8,16 +8,16 @@ Feature: Payment creation rules
     Then the service returns not found without writing a payment
 
   @UT-PAY-002
-  Scenario: Reject a payment received by a missing or inactive user
-    Given the order exists but the receiving user does not exist or is inactive
-    When a payment is created
-    Then the service returns not found without writing a payment
+  Scenario: Record a platform payment for a GrabFood order
+    Given a confirmed GrabFood order with a total of 412.50 pesos and platform order reference GF-12345
+    When its platform payment is recorded
+    Then a PLATFORM_SETTLED payment of 412.50 pesos is saved with GF-12345 as its reference and the order is marked PAID
 
   @UT-PAY-003
-  Scenario Outline: Accept cash when the amount tendered covers the amount
-    Given a cash payment of 250 pesos
-    When the customer tenders <tendered> pesos
-    Then the payment is saved with the order and receiving user
+  Scenario Outline: Accept cash when the amount tendered covers the order total
+    Given an order with a total of 250 pesos
+    When the customer tenders <tendered> pesos in cash
+    Then a payment of 250 pesos is saved with the order and receiving user
     Examples:
       | tendered |
       | 250      |
@@ -25,15 +25,15 @@ Feature: Payment creation rules
 
   @UT-PAY-004
   Scenario: Reject cash when the amount tendered is short
-    Given a cash payment of 250 pesos
-    When the customer tenders 200 pesos
+    Given an order with a total of 250 pesos
+    When the customer tenders 200 pesos in cash
     Then the service returns INSUFFICIENT_AMOUNT_TENDERED without writing a payment
 
   @UT-PAY-005
   Scenario Outline: Accept exact non-cash payments
-    Given a <method> payment of 250 pesos with a payment reference for an order that fits the method
-    When the amount tendered is 250 pesos
-    Then the payment is saved with the order and receiving user
+    Given an order with a total of 250 pesos whose channel fits <method>
+    When a <method> payment with a payment reference tenders 250 pesos
+    Then a payment of 250 pesos is saved with the order and receiving user
     Examples:
       | method           |
       | CARD             |
@@ -42,8 +42,8 @@ Feature: Payment creation rules
 
   @UT-PAY-006
   Scenario Outline: Reject non-cash payments whose amount tendered differs
-    Given a <method> payment of 250 pesos with a payment reference for an order that fits the method
-    When the amount tendered is <tendered> pesos
+    Given an order with a total of 250 pesos whose channel fits <method>
+    When a <method> payment with a payment reference tenders <tendered> pesos
     Then the service returns AMOUNT_TENDERED_MISMATCH without writing a payment
     Examples:
       | method           | tendered |
@@ -137,19 +137,19 @@ Feature: Payment creation rules
   Scenario: Accept cash without a payment reference
     Given a cash payment with no payment reference
     When the payment is created
-    Then the payment is saved with the order and receiving user
+    Then the payment is saved without a payment reference
 
   @UT-PAY-017
-  Scenario: Save the payment and mark the order paid together
-    Given a confirmed, unpaid order and no open transaction
-    When a payment is created for that order
-    Then the service opens one transaction that saves the payment and marks the order PAID
-
-  @UT-PAY-018
-  Scenario: Reuse the given transaction
+  Scenario: Save the payment and mark the order paid in the caller's transaction
     Given a confirmed, unpaid order and an open transaction
     When a payment is created inside that transaction
-    Then the service saves the payment and marks the order PAID without opening another transaction
+    Then the service saves the payment and marks the order PAID in that same transaction
+
+  @UT-PAY-018
+  Scenario: Reject a platform payment without a platform order reference
+    Given a confirmed GrabFood order that has no platform order reference
+    When its platform payment is recorded
+    Then the service returns PAYMENT_REFERENCE_REQUIRED without writing a payment
 
   @UT-PAY-019
   Scenario Outline: Reject a payment for an order that cannot be paid yet or anymore
@@ -185,10 +185,10 @@ Feature: Payment creation rules
       | PLATFORM_SETTLED | TAKEAWAY  |
 
   @UT-PAY-022
-  Scenario Outline: Reject an amount that differs from the order total
+  Scenario Outline: Record the order total as the payment amount
     Given an unpaid order with a total of <total> pesos
-    When a payment of 250 pesos is created for that order
-    Then the service returns AMOUNT_DOES_NOT_MATCH_TOTAL without writing a payment
+    When the customer tenders 300 pesos in cash
+    Then the saved payment amount is <total> pesos, not the amount tendered
     Examples:
       | total    |
       | 249.99   |
@@ -197,5 +197,5 @@ Feature: Payment creation rules
   @UT-PAY-023
   Scenario: Charge the discounted total
     Given an unpaid order with a subtotal of 350 pesos and a discounted total of 250 pesos
-    When a cash payment of 250 pesos is created for that order
-    Then the payment is saved and the order is marked PAID
+    When the customer tenders 250 pesos in cash
+    Then a payment of 250 pesos is saved and the order is marked PAID

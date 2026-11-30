@@ -27,9 +27,9 @@ Feature: Senior citizen and PWD discounts
 
   @UT-DSC-003
   Scenario Outline: Apply a discount and save the new total together
-    Given a confirmed, unpaid dine-in order with a subtotal of 560 pesos
-    When a <type> discount is applied
-    Then one transaction saves the discount with a VAT exemption of 60 and a discount of 100, and sets the order total to 400
+    Given a confirmed, unpaid dine-in order with a subtotal of 560 pesos and an open transaction
+    When a <type> discount is applied inside that transaction
+    Then the same transaction saves the discount with a VAT exemption of 60 and a discount of 100, and sets the order total to 400
     Examples:
       | type           |
       | SENIOR_CITIZEN |

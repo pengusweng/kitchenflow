@@ -14,10 +14,6 @@ const PAYMENT_OPTIONS = (["PAID", "UNPAID", "REFUNDED"] as const).map((payment) 
 type OrdersFilterBarProps = {
   query: string;
   onQueryChange: (query: string) => void;
-  /** Brand IDs and names; empty until the brands load. */
-  brandOptions: { value: string; label: string }[];
-  brand: string | undefined;
-  onBrandChange: (brand: string | undefined) => void;
   payment: PaymentStatus | undefined;
   onPaymentChange: (payment: PaymentStatus | undefined) => void;
   dates: { from?: string; to?: string };
@@ -32,13 +28,10 @@ type OrdersFilterBarProps = {
 };
 
 // Same card as the staff and audit filter bars. What to look for (code,
-// brand, payment, when) above; the status chips and result count below.
+// payment, when) above; the status chips and result count below.
 export default function OrdersFilterBar({
   query,
   onQueryChange,
-  brandOptions,
-  brand,
-  onBrandChange,
   payment,
   onPaymentChange,
   dates,
@@ -55,13 +48,6 @@ export default function OrdersFilterBar({
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
         <SearchField label="Search order code" value={query} onChange={onQueryChange} />
         <div className="flex gap-3 sm:contents">
-          <FilterSelect
-            label="Filter by brand"
-            allLabel="All brands"
-            options={brandOptions}
-            value={brand}
-            onChange={onBrandChange}
-          />
           <FilterSelect
             label="Filter by payment"
             allLabel="All payments"

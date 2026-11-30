@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AssetsModule } from '../../assets/assets.module';
-import { OrderItemsModule } from '../../orders/order-items/order-items.module';
 import { OrdersModule } from '../../orders/orders/orders.module';
 import { UsersModule } from '../../users/users.module';
 import { HandoffModule } from '../handoff/handoff.module';
@@ -19,7 +18,6 @@ import { KitchenFulfillmentService } from './kitchen-fulfillment.service';
     HandoffModule,
     UsersModule,
     OrdersModule,
-    OrderItemsModule,
   ],
   controllers: [KitchenFulfillmentController],
   providers: [KitchenFulfillmentService],

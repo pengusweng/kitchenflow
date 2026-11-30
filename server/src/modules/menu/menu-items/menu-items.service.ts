@@ -1,5 +1,5 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { OrderChannel, Prisma } from '@prisma/client';
 import { MenuItemsRepository } from './menu-items.repository';
 import { BrandsRepository } from '../../brands/brands.repository';
 import { CreateMenuItemDTO } from './dto/create-menu-item.dto';
@@ -45,6 +45,26 @@ export class MenuItemsService {
     return this.withImageUrl(
       await this.menuItemsRepository.createMenuItem(dto, tx),
     );
+  }
+
+  /** The item with everything needed to price it on a channel. 404s when it or its brand is inactive. */
+  async findOneDetailed(
+    menuItemId: string,
+    channel: OrderChannel,
+    tx?: Prisma.TransactionClient,
+  ) {
+    this.logger.debug(`Finding menu item ${menuItemId} for ${channel}`);
+
+    const menuItem = await this.menuItemsRepository.findOneDetailedById(
+      menuItemId,
+      channel,
+      tx,
+    );
+    assertExists(menuItem, 'MenuItem', menuItemId, this.logger);
+
+    this.logger.log(`Found menu item ${menuItemId} for ${channel}`);
+
+    return menuItem;
   }
 
   async findOneMenuItem(

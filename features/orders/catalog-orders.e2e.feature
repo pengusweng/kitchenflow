@@ -14,22 +14,22 @@ Feature: Catalog and order workflows through a running API
   @E2E-ORD-001
   Scenario: Cashier completes an order
     Given a cashier resolves a menu item code into a unique takeaway order payload
-    When the cashier creates verifies and confirms it
-    Then the response contains the same order ID in confirmed state
+    When the cashier creates it and then confirms it
+    Then the draft has an ORD- code and the confirmation returns that order in confirmed state
     And a queued ticket with a numeric ticket number is returned
     And the saved line price is 100 without recipe instructions
 
   @E2E-ORD-002
-  Scenario: Safely replay an uncertain submission
+  Scenario: Reject a second confirmation
     Given an already confirmed order
-    When creation and confirmation are replayed unchanged
-    Then the same complete order and ticket are returned
-    And changing the original create payload under the same UUID returns 409
+    When the cashier confirms it again
+    Then the response is 409 ORDER_NOT_CONFIRMABLE
+    And a read still returns the confirmed order with its original ticket
 
   @E2E-ORD-003
   Scenario: Reject normalized duplicate platform references
-    Given a saved GrabFood draft
-    When a different UUID is submitted with whitespace around the same store and external references
+    Given a saved GrabFood draft for an item with a GrabFood price
+    When another order is submitted with whitespace around the same store and external references
     Then the response status is 409
 
   @E2E-MCH-002

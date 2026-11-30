@@ -88,7 +88,6 @@ export default function OrderDetailModal({
           <div className="overflow-y-auto px-6 pt-2 pb-6" aria-busy={!detail && !error}>
             {/* The header already draws a rule above the first row. */}
             <dl className="[&>div:first-child]:border-t-0">
-              <DetailRow label="Brand">{shown.brand}</DetailRow>
               <DetailRow label="Channel">
                 <span className="flex flex-col gap-0.5">
                   <span>
