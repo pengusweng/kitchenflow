@@ -74,6 +74,15 @@ export class DiscountsService {
       });
     }
 
+    if (order.status === OrderStatus.VOIDED) {
+      this.logger.warn(`Order ${order.order_id} is voided.`);
+
+      throw new ConflictException({
+        code: 'ORDER_VOIDED',
+        message: 'Voided orders cannot be discounted.',
+      });
+    }
+
     if (isPlatformChannel(order.order_channel)) {
       this.logger.warn(
         `Order ${order.order_id} is a ${order.order_channel} order.`,

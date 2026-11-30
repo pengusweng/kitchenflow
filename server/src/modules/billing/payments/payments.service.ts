@@ -192,6 +192,15 @@ export class PaymentsService {
       });
     }
 
+    if (order.status === OrderStatus.VOIDED) {
+      this.logger.warn(`Order ${order.order_id} is voided`);
+
+      throw new ConflictException({
+        code: 'ORDER_VOIDED',
+        message: 'Voided orders cannot be paid.',
+      });
+    }
+
     if (order.payment_status === PaymentStatus.PAID) {
       this.logger.warn(`Order ${order.order_id} is already paid`);
 

@@ -24,6 +24,7 @@ enum KitchenTicketStatus {
   READY
   HANDED_OVER
   CANCELLED
+  VOIDED
 
   @@map("kitchen_ticket_statuses")
 }
@@ -57,6 +58,7 @@ enum OrderStatus {
   PREPARING
   COMPLETED
   CANCELLED
+  VOIDED
 
   @@map("order_statuses")
 }
@@ -161,6 +163,7 @@ model User {
   user_pin_credential                UserPinCredential?       @relation("UserPinCredentialUser")
   orders_created_by                  Order[]                  @relation("OrderCreatedBy")
   orders_cancelled_by                Order[]                  @relation("OrderCancelledBy")
+  orders_voided_by                   Order[]                  @relation("OrderVoidedBy")
   payments_received_by               Payment[]                @relation("PaymentReceivedBy")
   payments_refunded_by               Payment[]                @relation("PaymentRefundedBy")
   order_discounts_applied_by         OrderDiscount[]          @relation("OrderDiscountAppliedBy")
@@ -239,6 +242,8 @@ model Order {
   cancelled_by_id          String?       @db.Uuid
   cancellation_reason      String?       @db.VarChar(1000)
   cancelled_at             DateTime?     @db.Timestamp(6)
+  voided_by_id             String?       @db.Uuid
+  voided_at                DateTime?     @db.Timestamp(6)
   confirmed_at             DateTime?     @db.Timestamp(6)
   completed_at             DateTime?     @db.Timestamp(6)
   created_at               DateTime      @default(now()) @db.Timestamp(6)
@@ -246,6 +251,7 @@ model Order {
 
   created_by            User           @relation("OrderCreatedBy", fields: [created_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   cancelled_by          User?          @relation("OrderCancelledBy", fields: [cancelled_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  voided_by             User?          @relation("OrderVoidedBy", fields: [voided_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   order_items_order     OrderItem[]    @relation("OrderItemOrder")
   kitchen_tickets_order KitchenTicket? @relation("KitchenTicketOrder")
   payment_order         Payment?       @relation("PaymentOrder")
@@ -509,6 +515,7 @@ model KitchenTicket {
   ready_at               DateTime?           @db.Timestamp(6)
   handed_over_at         DateTime?           @db.Timestamp(6)
   cancelled_at           DateTime?           @db.Timestamp(6)
+  voided_at              DateTime?           @db.Timestamp(6)
   notes                  String?             @db.VarChar(2000)
   created_at             DateTime            @default(now()) @db.Timestamp(6)
   modified_at            DateTime            @default(now()) @db.Timestamp(6)

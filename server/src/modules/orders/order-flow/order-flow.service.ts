@@ -93,6 +93,32 @@ export class OrderFlowService {
     return cancelledOrder;
   }
 
+  /** Voids a draft on its own, or a confirmed non-platform order together with its ticket. */
+  async void(orderId: string, actorId: string) {
+    let hasTicket = false;
+    const voidedOrder = await this.prisma.$transaction(async (tx) => {
+      const order = await this.ordersService.findOne(orderId, tx);
+      // before the ticket, so a non-voidable, paid, or platform order is
+      // reported by its own state rather than by its ticket's status
+      this.ordersService.assertVoidable(order);
+      const ticket = order.kitchen_tickets_order;
+
+      if (ticket) {
+        hasTicket = true;
+        await this.kitchenTickets.void(ticket.kitchen_ticket_id, tx);
+      }
+
+      return this.ordersService.voidOrder(orderId, actorId, tx);
+    });
+
+    // after commit, so the kitchen board never sees a rolled-back void
+    if (hasTicket) {
+      this.kitchenTickets.notifyChange();
+    }
+
+    return voidedOrder;
+  }
+
   /**
    * Confirms a draft and sends it to the kitchen, all or nothing. Platform
    * orders are already settled, so their payment is recorded here too.

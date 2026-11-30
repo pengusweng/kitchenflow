@@ -86,3 +86,27 @@ Feature: Order flow transactions
     Given an order whose payment refund fails
     When a refund is requested
     Then the error is returned and the transaction does not commit
+
+  @UT-OFL-015
+  Scenario: Void a draft without a ticket on its own
+    Given a draft without a kitchen ticket
+    When it is voided
+    Then one transaction voids the order without touching tickets or notifying the kitchen
+
+  @UT-OFL-016
+  Scenario: Void an order together with its kitchen ticket
+    Given a confirmed order with a kitchen ticket
+    When it is voided
+    Then one transaction voids the ticket and the order, and the kitchen is notified after the commit
+
+  @UT-OFL-017
+  Scenario: Reject a platform or non-voidable order before touching its ticket
+    Given a GrabFood order with a kitchen ticket
+    When it is voided
+    Then the service returns VOID_NOT_ALLOWED_FOR_PLATFORM without voiding the ticket or notifying the kitchen
+
+  @UT-OFL-018
+  Scenario: Stop when voiding the kitchen ticket fails
+    Given a confirmed order whose ticket cannot be voided
+    When it is voided
+    Then the order is not voided, the transaction does not commit, and the kitchen is not notified

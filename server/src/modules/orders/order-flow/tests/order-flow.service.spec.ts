@@ -1,4 +1,9 @@
-import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   DiscountType,
   OrderChannel,
@@ -29,7 +34,9 @@ describe('OrderFlowService', () => {
     | 'confirm'
     | 'cancel'
     | 'cancelDraft'
-    | 'assertCancellable',
+    | 'assertCancellable'
+    | 'voidOrder'
+    | 'assertVoidable',
     jest.Mock
   >;
   let orderItems: { create: jest.Mock; subtotal: jest.Mock };
@@ -42,6 +49,7 @@ describe('OrderFlowService', () => {
   let tickets: {
     createForOrder: jest.Mock;
     cancel: jest.Mock;
+    void: jest.Mock;
     notifyChange: jest.Mock;
   };
   let service: OrderFlowService;
@@ -86,6 +94,8 @@ describe('OrderFlowService', () => {
       cancel: step('orders.cancel', order({ status: 'CANCELLED' })),
       cancelDraft: step('orders.cancelDraft', order({ status: 'CANCELLED' })),
       assertCancellable: jest.fn(),
+      voidOrder: step('orders.voidOrder', order({ status: 'VOIDED' })),
+      assertVoidable: jest.fn(),
     };
     orderItems = {
       create: step('orderItems.create', [{ menu_item_id: 'burger' }]),
@@ -105,6 +115,7 @@ describe('OrderFlowService', () => {
     tickets = {
       createForOrder: step('tickets.createForOrder', ticket),
       cancel: step('tickets.cancel', ticket),
+      void: step('tickets.void', ticket),
       notifyChange: jest.fn(() => calls.push('notify')),
     };
     service = new OrderFlowService(
@@ -289,6 +300,85 @@ describe('OrderFlowService', () => {
       expect(orders.cancel).not.toHaveBeenCalled();
       expect(orders.cancelDraft).not.toHaveBeenCalled();
       expect(tickets.notifyChange).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('void', () => {
+    it('UT-OFL-015: voids a draft without a ticket on its own without notifying the kitchen', async () => {
+      await expect(service.void(orderId, actorId)).resolves.toEqual(
+        order({ status: 'VOIDED' }),
+      );
+
+      expect(orders.assertVoidable).toHaveBeenCalledWith(order());
+      expect(tickets.void).not.toHaveBeenCalled();
+      expect(orders.voidOrder).toHaveBeenCalledWith(orderId, actorId, tx);
+      expect(tickets.notifyChange).not.toHaveBeenCalled();
+      expect(calls).toEqual([
+        'begin',
+        'orders.findOne',
+        'orders.voidOrder',
+        'commit',
+      ]);
+    });
+
+    it('UT-OFL-016: voids a confirmed order with a ticket together with its ticket, then notifies the kitchen after commit', async () => {
+      orders.findOne.mockImplementation(() => {
+        calls.push('orders.findOne');
+        return Promise.resolve(order({ kitchen_tickets_order: ticket }));
+      });
+
+      await expect(service.void(orderId, actorId)).resolves.toEqual(
+        order({ status: 'VOIDED' }),
+      );
+
+      expect(tickets.void).toHaveBeenCalledWith('ticket', tx);
+      expect(orders.voidOrder).toHaveBeenCalledWith(orderId, actorId, tx);
+      expect(calls).toEqual([
+        'begin',
+        'orders.findOne',
+        'tickets.void',
+        'orders.voidOrder',
+        'commit',
+        'notify',
+      ]);
+    });
+
+    it('UT-OFL-017: rejects a platform or non-voidable order before touching its ticket or notifying the kitchen', async () => {
+      const grabOrder = order({
+        order_channel: OrderChannel.GRABFOOD,
+        kitchen_tickets_order: ticket,
+      });
+      orders.findOne.mockResolvedValue(grabOrder);
+      orders.assertVoidable.mockImplementation(() => {
+        throw new BadRequestException({
+          code: 'VOID_NOT_ALLOWED_FOR_PLATFORM',
+        });
+      });
+
+      await expect(service.void(orderId, actorId)).rejects.toMatchObject({
+        status: 400,
+        response: { code: 'VOID_NOT_ALLOWED_FOR_PLATFORM' },
+      });
+      expect(orders.assertVoidable).toHaveBeenCalledWith(grabOrder);
+      expect(tickets.void).not.toHaveBeenCalled();
+      expect(orders.voidOrder).not.toHaveBeenCalled();
+      expect(tickets.notifyChange).not.toHaveBeenCalled();
+      expect(calls).not.toContain('commit');
+    });
+
+    it('UT-OFL-018: does not void the order or notify the kitchen when voiding its ticket fails', async () => {
+      const error = new ConflictException({
+        code: 'KITCHEN_TICKET_INVALID_STATUS',
+      });
+      orders.findOne.mockResolvedValue(
+        order({ kitchen_tickets_order: ticket }),
+      );
+      tickets.void.mockRejectedValue(error);
+
+      await expect(service.void(orderId, actorId)).rejects.toBe(error);
+      expect(orders.voidOrder).not.toHaveBeenCalled();
+      expect(tickets.notifyChange).not.toHaveBeenCalled();
+      expect(calls).not.toContain('commit');
     });
   });
 

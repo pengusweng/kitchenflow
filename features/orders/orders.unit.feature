@@ -165,6 +165,40 @@ Feature: Order drafts, state changes and line pricing
     When the service marks the order refunded
     Then the repository updates the order to REFUNDED in that same transaction
 
+  @UT-ORD-036
+  Scenario Outline: Void an unpaid non-platform order
+    Given an unpaid dine-in order in <status> status
+    When it is voided
+    Then the order is updated to VOIDED with the actor and timestamp
+    Examples:
+      | status    |
+      | DRAFT     |
+      | CONFIRMED |
+
+  @UT-ORD-037
+  Scenario Outline: Prevent platform orders from being voided
+    Given a <channel> order
+    When it is voided
+    Then the service returns VOID_NOT_ALLOWED_FOR_PLATFORM without writing
+    Examples:
+      | channel   |
+      | GRABFOOD  |
+      | FOODPANDA |
+
+  @UT-ORD-038
+  Scenario Outline: Reject voiding orders in non-voidable or settled states
+    Given an order in <state>
+    When it is voided
+    Then the service returns <code> without writing
+    Examples:
+      | state     | code                   |
+      | PREPARING | ORDER_INVALID_STATUS   |
+      | COMPLETED | ORDER_INVALID_STATUS   |
+      | CANCELLED | ORDER_INVALID_STATUS   |
+      | VOIDED    | ORDER_ALREADY_VOIDED   |
+      | PAID      | ORDER_ALREADY_PAID     |
+      | REFUNDED  | ORDER_ALREADY_REFUNDED |
+
   # Jest: server/src/modules/orders/order-items/tests/order-items.service.spec.ts
 
   @UT-ORD-026

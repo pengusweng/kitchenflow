@@ -414,6 +414,73 @@ describe('OrdersService', () => {
     });
   });
 
+  describe('voidOrder', () => {
+    it.each([OrderStatus.DRAFT, OrderStatus.CONFIRMED])(
+      'UT-ORD-036: voids an unpaid %s non-platform order with actor and timestamp',
+      async (status) => {
+        repository.findOneDetailedById.mockResolvedValue(order({ status }));
+
+        await expect(
+          service.voidOrder(orderId, actorId, tx),
+        ).resolves.toMatchObject({ status: OrderStatus.VOIDED });
+        expect(repository.updateStatus).toHaveBeenCalledWith(
+          orderId,
+          OrderStatus.VOIDED,
+          status,
+          {
+            voided_at: expect.any(Date) as unknown,
+            voided_by: { connect: { user_id: actorId } },
+          },
+          tx,
+        );
+      },
+    );
+
+    it.each([OrderChannel.GRABFOOD, OrderChannel.FOODPANDA])(
+      'UT-ORD-037: rejects voiding a %s order as VOID_NOT_ALLOWED_FOR_PLATFORM without writing',
+      async (order_channel) => {
+        repository.findOneDetailedById.mockResolvedValue(
+          order({ order_channel, status: OrderStatus.CONFIRMED }),
+        );
+        const result = service.voidOrder(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'VOID_NOT_ALLOWED_FOR_PLATFORM' },
+        });
+        expectNoStatusWrite();
+      },
+    );
+
+    it.each([
+      [{ status: OrderStatus.PREPARING }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.COMPLETED }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.CANCELLED }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.VOIDED }, 'ORDER_ALREADY_VOIDED'],
+      [
+        { status: OrderStatus.CONFIRMED, payment_status: PaymentStatus.PAID },
+        'ORDER_ALREADY_PAID',
+      ],
+      [
+        {
+          status: OrderStatus.CONFIRMED,
+          payment_status: PaymentStatus.REFUNDED,
+        },
+        'ORDER_ALREADY_REFUNDED',
+      ],
+    ])(
+      'UT-ORD-038: rejects voiding %o as %s without writing',
+      async (overrides, code) => {
+        repository.findOneDetailedById.mockResolvedValue(order(overrides));
+        const result = service.voidOrder(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({ response: { code } });
+        expectNoStatusWrite();
+      },
+    );
+  });
+
   describe('listing', () => {
     const summary = {
       order_id: orderId,
@@ -426,6 +493,7 @@ describe('OrdersService', () => {
       PREPARING: 1,
       COMPLETED: 7,
       CANCELLED: 4,
+      VOIDED: 0,
     };
     let root: {
       $transaction: jest.Mock;
@@ -549,7 +617,11 @@ describe('OrdersService', () => {
             },
             payment_status: PaymentStatus.UNPAID,
             status: {
-              notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED],
+              notIn: [
+                OrderStatus.DRAFT,
+                OrderStatus.CANCELLED,
+                OrderStatus.VOIDED,
+              ],
             },
           },
           skip: 0,

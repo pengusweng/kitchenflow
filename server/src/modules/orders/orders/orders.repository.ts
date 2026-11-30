@@ -143,8 +143,10 @@ export class OrdersRepository {
     const where: Prisma.OrderWhereInput = {
       ...overviewWhere({ search, from: orderDate, to: orderDate }),
       payment_status: PaymentStatus.UNPAID,
-      // Drafts have no payment yet and cancelled orders will never be paid.
-      status: { notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED] },
+      // Drafts have no payment yet and cancelled/voided orders will never be paid.
+      status: {
+        notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED, OrderStatus.VOIDED],
+      },
     };
     const [orders, total] = await this.prisma.$transaction(
       [
@@ -209,13 +211,15 @@ export class OrdersRepository {
     });
   }
 
-  /** Throws P2025 when the order is a draft, cancelled, or no longer unpaid. */
+  /** Throws P2025 when the order is a draft, cancelled, voided, or no longer unpaid. */
   markPaid(orderId: string, tx: Prisma.TransactionClient) {
     return tx.order.update({
       where: {
         order_id: orderId,
         payment_status: PaymentStatus.UNPAID,
-        status: { notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED] },
+        status: {
+          notIn: [OrderStatus.DRAFT, OrderStatus.CANCELLED, OrderStatus.VOIDED],
+        },
       },
       data: { payment_status: PaymentStatus.PAID, modified_at: new Date() },
     });
