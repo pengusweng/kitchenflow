@@ -1,10 +1,12 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useTodayInManila } from "@/src/features/orders/hooks/useTodayInManila";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
+import { replaceSearchParams } from "@/src/lib/search-params";
 import TicketDetailModal from "../components/organisms/ticket-detail-modal";
 import TicketsFilterBar from "../components/organisms/tickets-filter-bar";
 import TicketsTable from "../components/organisms/tickets-table";
@@ -12,33 +14,74 @@ import { useNow } from "../hooks/useNow";
 import { useDayTickets } from "../hooks/useDayTickets";
 import { useHandoffPhotos, useQcHistory } from "../hooks/useTicketDetail";
 import { toKitchenTickets } from "../utils/ticket-records";
-import { countFlagged, filterTickets, TICKETS_PAGE_SIZE, type TicketStage } from "../utils/tickets";
+import { countFlagged, filterTickets, TICKET_STAGES, TICKETS_PAGE_SIZE, type TicketStage } from "../utils/tickets";
+
+const VALID_STAGES = new Set<TicketStage>(TICKET_STAGES);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Every ticket still on the line, across brands, with the ones that need
 // someone flagged in red and sorted to the top: open 15 minutes or more, in
 // rework, or waiting for QC again after failing. Earlier days can be looked
 // back on: every ticket from that day, open ones first.
 export default function KitchenOverviewPage() {
+  const searchParams = useSearchParams();
   const now = useNow();
   const todayDate = useTodayInManila();
+
   // Undefined is today, live from the server's stream; otherwise an earlier day (YYYY-MM-DD).
-  const [day, setDay] = useState<string | undefined>();
+  const dayParam = searchParams.get("day");
+  const day = dayParam && todayDate && DATE_RE.test(dayParam) && dayParam < todayDate ? dayParam : undefined;
   const pastDay = day !== undefined;
   const dayTickets = useDayTickets(day);
   const tickets = toKitchenTickets(dayTickets.data ?? []);
 
   const [query, setQuery] = useState("");
-  const [stage, setStage] = useState<TicketStage | undefined>();
+  const stageParam = searchParams.get("stage")?.toUpperCase();
+  const stage: TicketStage | undefined =
+    stageParam && VALID_STAGES.has(stageParam as TicketStage) ? (stageParam as TicketStage) : undefined;
+  const ticketParam = searchParams.get("ticket");
   const search = useDebouncedValue(query.trim());
 
-  const [viewingId, setViewingId] = useState<string | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
-  const viewing = tickets.find((ticket) => ticket.id === viewingId) ?? null;
+  const [manualViewingId, setManualViewingId] = useState<string | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+
+  const deepLinkedTicket = ticketParam
+    ? tickets.find((ticket) => ticket.id === ticketParam || ticket.number === ticketParam) ?? null
+    : null;
+  const modalOpen = Boolean(ticketParam) || manualOpen;
+  const viewing =
+    (ticketParam ? deepLinkedTicket : null) ??
+    tickets.find((ticket) => ticket.id === manualViewingId) ??
+    null;
   const qc = useQcHistory(modalOpen ? viewing : null);
   const photos = useHandoffPhotos(modalOpen ? viewing : null);
 
+  function setDay(next: string | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("day", next);
+      else params.delete("day");
+    });
+  }
+
+  function setStage(next: TicketStage | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("stage", next);
+      else params.delete("stage");
+    });
+  }
+
+  function handleModalOpenChange(open: boolean) {
+    setManualOpen(open);
+    if (!open && ticketParam) {
+      setManualViewingId(null);
+      replaceSearchParams(searchParams, (params) => {
+        params.delete("ticket");
+      });
+    }
+  }
+
   // Any filter change returns to page 1.
-  const filterKey = `${day ?? ""}|${stage ?? ""}|${search}`;
+  const filterKey = `${day ?? todayDate ?? ""}|${stage ?? ""}|${search}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -75,9 +118,11 @@ export default function KitchenOverviewPage() {
         onClear={
           narrowed || pastDay
             ? () => {
-                setDay(undefined);
                 setQuery("");
-                setStage(undefined);
+                replaceSearchParams(searchParams, (params) => {
+                  params.delete("day");
+                  params.delete("stage");
+                });
               }
             : undefined
         }
@@ -88,8 +133,8 @@ export default function KitchenOverviewPage() {
         now={now}
         loading={now === undefined || dayTickets.isPending}
         onView={(ticket) => {
-          setViewingId(ticket.id);
-          setModalOpen(true);
+          setManualViewingId(ticket.id);
+          setManualOpen(true);
         }}
         emptyMessage={emptyMessage}
         footer={
@@ -109,7 +154,7 @@ export default function KitchenOverviewPage() {
         ticket={viewing}
         now={now}
         open={modalOpen}
-        onOpenChange={setModalOpen}
+        onOpenChange={handleModalOpenChange}
         qc={{ data: qc.data, loading: qc.isPending, error: qc.error?.message }}
         photos={{ data: photos.data, loading: photos.isPending, error: photos.error?.message }}
       />
