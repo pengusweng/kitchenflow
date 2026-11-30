@@ -309,3 +309,23 @@ Feature: Additional orders integration coverage
       | channel   |
       | GRABFOOD  |
       | FOODPANDA |
+
+  # Jest: server/src/database/tests/migrations.integration.spec.ts
+  # Context: Order brand removal migration
+  @IT-ORD-057
+  Scenario: Merges per-brand order numbers into one daily sequence
+    Test Case ID: IT-ORD-057
+    Given orders and counters from two brands on the same Manila date
+    When the order brand removal migration is applied
+    Then each date's orders are renumbered oldest first, their order codes are kept, and each date gets one counter at its last number
+    And orders and counters no longer have a brand, and a repeated number on one date is rejected
+
+  # Jest: server/src/database/tests/migrations.integration.spec.ts
+  # Context: Order status and username migration
+  @IT-ORD-058
+  Scenario: Drops kitchen-stage order statuses and limits usernames
+    Test Case ID: IT-ORD-058
+    Given orders in REWORKING, CHECKING and READY and a 16-character username
+    When the order status and username migration is applied
+    Then those orders become PREPARING, the status enum no longer has those values, and new orders still default to DRAFT
+    And a 17-character username is rejected
