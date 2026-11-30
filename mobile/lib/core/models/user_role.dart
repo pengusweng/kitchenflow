@@ -59,12 +59,9 @@ enum UserRole {
   bool get canAccessPos => !isKitchen || this == UserRole.supervisor;
 
   /// Whether this role is authorized to cancel tickets.
-  /// Allowed roles: SUPERADMIN, MANAGER, SUPERVISOR, and KITCHEN_HEAD.
+  /// Only supervisors and superadmins may cancel. KITCHEN_HEAD and KITCHEN_STAFF cannot.
   bool get canCancelTicket =>
-      this == UserRole.superadmin ||
-      this == UserRole.manager ||
-      this == UserRole.supervisor ||
-      this == UserRole.kitchenHead;
+      this == UserRole.superadmin || this == UserRole.supervisor;
 
   /// Whether this role is authorized to cancel orders.
   /// Only supervisors and superadmins may cancel; cashiers receive a 403.
