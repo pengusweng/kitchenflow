@@ -8,21 +8,23 @@ import {
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import { Authenticated } from '../../../auth/auth.guard';
+import { OrderFlowController } from '../../../orders/order-flow/order-flow.controller';
+import { OrderFlowService } from '../../../orders/order-flow/order-flow.service';
 import { PaymentsController } from '../payments.controller';
 import { PaymentsService } from '../payments.service';
 
 describe('Payments HTTP endpoints', () => {
   let app: INestApplication;
-  let url: string;
+  let base: string;
   let currentRole: UserRole;
   const callerId = '00000000-0000-4000-8000-000000000002';
   const orderId = '00000000-0000-4000-8000-000000000010';
   const paymentId = '00000000-0000-4000-8000-000000000020';
   const body = {
     payment_method: 'CASH',
-    amount: 250,
     amount_tendered: 300,
   };
+  const payPath = `/orders/${orderId}/payment`;
   const payment = {
     payment_id: paymentId,
     order_id: orderId,
@@ -34,10 +36,11 @@ describe('Payments HTTP endpoints', () => {
     amount_tendered: '300.00',
   };
   const service = {
-    create: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
   };
+  // Recording a payment goes through order-flow, which owns the transaction.
+  const orderFlow = { pay: jest.fn() };
   const createRoles: UserRole[] = [
     UserRole.CASHIER_STAFF,
     UserRole.SUPERVISOR,
@@ -52,7 +55,7 @@ describe('Payments HTTP endpoints', () => {
   );
 
   const send = (path: string, method: string, payload?: unknown) =>
-    fetch(`${url}${path}`, {
+    fetch(`${base}${path.startsWith('/orders') ? '' : '/payments'}${path}`, {
       method,
       headers: { 'content-type': 'application/json' },
       body: payload === undefined ? undefined : JSON.stringify(payload),
@@ -61,8 +64,11 @@ describe('Payments HTTP endpoints', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [PaymentsController],
-      providers: [{ provide: PaymentsService, useValue: service }],
+      controllers: [PaymentsController, OrderFlowController],
+      providers: [
+        { provide: PaymentsService, useValue: service },
+        { provide: OrderFlowService, useValue: orderFlow },
+      ],
     })
       .overrideGuard(Authenticated)
       .useValue({
@@ -85,65 +91,59 @@ describe('Payments HTTP endpoints', () => {
       }),
     );
     await app.listen(0, '127.0.0.1');
-    url = (await app.getUrl()) + '/payments';
+    base = await app.getUrl();
   });
 
   beforeEach(() => {
     currentRole = UserRole.SUPERVISOR;
-    service.create.mockReset().mockResolvedValue(payment);
+    orderFlow.pay.mockReset().mockResolvedValue(payment);
     service.findAll.mockReset().mockResolvedValue({ data: [], meta: {} });
     service.findOne.mockReset().mockResolvedValue(payment);
   });
   afterAll(async () => app?.close());
 
-  it('IT-PAY-001: Given a valid body, When a payment is posted, Then pass the trimmed body, order ID and session user to the service and return 201', async () => {
-    const response = await send(`/order/${orderId}`, 'POST', {
+  it('IT-PAY-001: Given a valid body, When a payment is posted, Then pass the order ID, session user and trimmed body to order-flow and return 201', async () => {
+    const response = await send(payPath, 'POST', {
       payment_method: 'E_WALLET',
-      amount: 250,
       amount_tendered: 250,
       payment_reference: '  GC-1234  ',
     });
 
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual(payment);
-    expect(service.create).toHaveBeenCalledWith(
-      {
-        payment_method: 'E_WALLET',
-        amount: 250,
-        amount_tendered: 250,
-        payment_reference: 'GC-1234',
-      },
-      orderId,
-      callerId,
-    );
+    expect(orderFlow.pay).toHaveBeenCalledWith(orderId, callerId, {
+      payment_method: 'E_WALLET',
+      amount_tendered: 250,
+      payment_reference: 'GC-1234',
+    });
   });
 
   it.each([
-    { amount: 250, amount_tendered: 300 },
+    { amount_tendered: 300 },
     { ...body, payment_method: 'CHEQUE' },
-    { ...body, amount: 0 },
-    { ...body, amount: 250.123 },
-    { ...body, amount: '250' },
-    { payment_method: 'CASH', amount: 250 },
+    { payment_method: 'CASH' },
     { ...body, amount_tendered: 0 },
-    { ...body, amount: 10_000_000_000 },
+    { ...body, amount_tendered: 300.123 },
+    { ...body, amount_tendered: '300' },
+    { ...body, amount_tendered: 10_000_000_000 },
+    { ...body, amount: 250 },
     { ...body, payment_reference: 'x'.repeat(256) },
     { ...body, received_by_id: callerId },
   ])(
     'IT-PAY-002: Given the invalid body %j, When a payment is posted, Then reject it before the service',
     async (payload) => {
-      const response = await send(`/order/${orderId}`, 'POST', payload);
+      const response = await send(payPath, 'POST', payload);
 
       expect(response.status).toBe(400);
-      expect(service.create).not.toHaveBeenCalled();
+      expect(orderFlow.pay).not.toHaveBeenCalled();
     },
   );
 
   it('IT-PAY-003: Given a non-UUID order ID, When a payment is posted, Then reject it before the service', async () => {
-    const response = await send('/order/not-a-uuid', 'POST', body);
+    const response = await send('/orders/not-a-uuid/payment', 'POST', body);
 
     expect(response.status).toBe(400);
-    expect(service.create).not.toHaveBeenCalled();
+    expect(orderFlow.pay).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -153,9 +153,9 @@ describe('Payments HTTP endpoints', () => {
   ] as const)(
     'IT-PAY-004: Given the service rejects with %i %s, When a payment is posted, Then return it unchanged',
     async (status, code, Exception) => {
-      service.create.mockRejectedValue(new Exception({ code, message: code }));
+      orderFlow.pay.mockRejectedValue(new Exception({ code, message: code }));
 
-      const response = await send(`/order/${orderId}`, 'POST', body);
+      const response = await send(payPath, 'POST', body);
 
       expect(response.status).toBe(status);
       expect(await response.json()).toMatchObject({ code });
@@ -167,7 +167,7 @@ describe('Payments HTTP endpoints', () => {
     async (role) => {
       currentRole = role;
 
-      expect((await send(`/order/${orderId}`, 'POST', body)).status).toBe(201);
+      expect((await send(payPath, 'POST', body)).status).toBe(201);
     },
   );
 
@@ -176,8 +176,8 @@ describe('Payments HTTP endpoints', () => {
     async (role) => {
       currentRole = role;
 
-      expect((await send(`/order/${orderId}`, 'POST', body)).status).toBe(403);
-      expect(service.create).not.toHaveBeenCalled();
+      expect((await send(payPath, 'POST', body)).status).toBe(403);
+      expect(orderFlow.pay).not.toHaveBeenCalled();
     },
   );
 

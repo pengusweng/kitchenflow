@@ -10,7 +10,7 @@ import {
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
-import { OrdersRepository } from '../../../orders/orders/orders.repository';
+import { OrdersService } from '../../../orders/orders/orders.service';
 import { DiscountsService } from '../discounts.service';
 import { ApplyDiscountDTO } from '../dto/apply-discount.dto';
 
@@ -25,11 +25,7 @@ describe('DiscountsService', () => {
   };
 
   let discountsRepository: { create: jest.Mock };
-  let ordersRepository: {
-    findById: jest.Mock;
-    setTotal: jest.Mock;
-    transaction: jest.Mock;
-  };
+  let ordersService: { findOne: jest.Mock; setTotals: jest.Mock };
   let service: DiscountsService;
 
   // A confirmed, unpaid dine-in order with a subtotal of 560 pesos and no discount.
@@ -48,7 +44,7 @@ describe('DiscountsService', () => {
 
   function expectNothingWritten() {
     expect(discountsRepository.create).not.toHaveBeenCalled();
-    expect(ordersRepository.setTotal).not.toHaveBeenCalled();
+    expect(ordersService.setTotals).not.toHaveBeenCalled();
   }
 
   beforeEach(() => {
@@ -69,30 +65,27 @@ describe('DiscountsService', () => {
           }),
       ),
     };
-    ordersRepository = {
-      findById: jest.fn().mockResolvedValue(order()),
-      setTotal: jest.fn().mockResolvedValue({}),
-      transaction: jest.fn(
-        (work: (tx: Prisma.TransactionClient) => Promise<unknown>) => work(tx),
-      ),
+    ordersService = {
+      findOne: jest.fn().mockResolvedValue(order()),
+      setTotals: jest.fn().mockResolvedValue({}),
     };
     service = new DiscountsService(
       discountsRepository,
-      ordersRepository as unknown as OrdersRepository,
+      ordersService as unknown as OrdersService,
     );
   });
 
   it.each([DiscountType.SENIOR_CITIZEN, DiscountType.PWD])(
-    'UT-DSC-003: applies a %s discount and saves the new total in one transaction',
+    "UT-DSC-003: applies a %s discount and saves the new total in the caller's transaction",
     async (discount_type) => {
       const result = await service.apply(
         { ...dto, discount_type },
         orderId,
         appliedById,
+        tx,
       );
 
-      expect(ordersRepository.transaction).toHaveBeenCalledTimes(1);
-      expect(ordersRepository.findById).toHaveBeenCalledWith(orderId, tx);
+      expect(ordersService.findOne).toHaveBeenCalledWith(orderId, tx);
       expect(discountsRepository.create).toHaveBeenCalledWith(
         { ...dto, discount_type },
         {
@@ -103,9 +96,9 @@ describe('DiscountsService', () => {
         appliedById,
         tx,
       );
-      expect(ordersRepository.setTotal).toHaveBeenCalledWith(
+      expect(ordersService.setTotals).toHaveBeenCalledWith(
         orderId,
-        new Prisma.Decimal('400.00'),
+        { total: new Prisma.Decimal('400.00') },
         tx,
       );
       expect(result).toMatchObject({
@@ -121,16 +114,21 @@ describe('DiscountsService', () => {
     OrderStatus.PREPARING,
     OrderStatus.COMPLETED,
   ])('UT-DSC-004: accepts a discount on an unpaid %s order', async (status) => {
-    ordersRepository.findById.mockResolvedValue(order({ status }));
+    ordersService.findOne.mockResolvedValue(order({ status }));
 
     await expect(
-      service.apply(dto, orderId, appliedById),
+      service.apply(dto, orderId, appliedById, tx),
     ).resolves.toMatchObject({ order_id: orderId });
   });
 
   it('UT-DSC-005: rejects a missing order as ORDER_NOT_FOUND without writing', async () => {
-    ordersRepository.findById.mockResolvedValue(null);
-    const result = service.apply(dto, orderId, appliedById);
+    ordersService.findOne.mockRejectedValue(
+      new NotFoundException({
+        code: 'ORDER_NOT_FOUND',
+        message: 'Order not found.',
+      }),
+    );
+    const result = service.apply(dto, orderId, appliedById, tx);
 
     await expect(result).rejects.toBeInstanceOf(NotFoundException);
     await expect(result).rejects.toMatchObject({
@@ -151,8 +149,8 @@ describe('DiscountsService', () => {
   ])(
     'UT-DSC-006: rejects an order with %o as %s without writing',
     async (overrides, code) => {
-      ordersRepository.findById.mockResolvedValue(order(overrides));
-      const result = service.apply(dto, orderId, appliedById);
+      ordersService.findOne.mockResolvedValue(order(overrides));
+      const result = service.apply(dto, orderId, appliedById, tx);
 
       await expect(result).rejects.toBeInstanceOf(ConflictException);
       await expect(result).rejects.toMatchObject({ response: { code } });
@@ -163,8 +161,8 @@ describe('DiscountsService', () => {
   it.each([OrderChannel.GRABFOOD, OrderChannel.FOODPANDA])(
     'UT-DSC-007: rejects a %s order as DISCOUNT_NOT_ALLOWED_FOR_PLATFORM without writing',
     async (order_channel) => {
-      ordersRepository.findById.mockResolvedValue(order({ order_channel }));
-      const result = service.apply(dto, orderId, appliedById);
+      ordersService.findOne.mockResolvedValue(order({ order_channel }));
+      const result = service.apply(dto, orderId, appliedById, tx);
 
       await expect(result).rejects.toBeInstanceOf(BadRequestException);
       await expect(result).rejects.toMatchObject({

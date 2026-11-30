@@ -4,14 +4,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  Order,
   OrderChannel,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
   Prisma,
 } from '@prisma/client';
-import { OrdersRepository } from '../../../orders/orders/orders.repository';
-import { UsersRepository } from '../../../users/users.repository';
+import { OrdersService } from '../../../orders/orders/orders.service';
 import { FindPaymentsDTO } from '../dto/find-payments.dto';
 import { CreatePaymentDTO } from '../dto/payment.dto';
 import { PaymentsRepository } from '../payments.repository';
@@ -27,12 +27,7 @@ describe('PaymentsService', () => {
     findOne: jest.Mock;
     findAll: jest.Mock;
   };
-  let ordersRepository: {
-    findById: jest.Mock;
-    markPaid: jest.Mock;
-    transaction: jest.Mock;
-  };
-  let usersRepository: { findOne: jest.Mock };
+  let ordersService: { findOne: jest.Mock; markPaid: jest.Mock };
   let service: PaymentsService;
 
   // Non-cash payments carry a reference by default, as the service requires.
@@ -40,14 +35,11 @@ describe('PaymentsService', () => {
     payment_method: PaymentMethod,
     amount_tendered: number,
   ): CreatePaymentDTO {
-    return payment_method === PaymentMethod.CASH
-      ? { payment_method, amount: 250, amount_tendered }
-      : {
-          payment_method,
-          amount: 250,
-          amount_tendered,
-          payment_reference: 'REF-1234',
-        };
+    if (payment_method === PaymentMethod.CASH) {
+      return { payment_method, amount_tendered };
+    }
+
+    return { payment_method, amount_tendered, payment_reference: 'REF-1234' };
   }
 
   // A confirmed, unpaid dine-in order with a subtotal and total of 250 pesos.
@@ -57,6 +49,7 @@ describe('PaymentsService', () => {
       status: OrderStatus.CONFIRMED,
       order_channel: OrderChannel.DINE_IN,
       payment_status: PaymentStatus.UNPAID,
+      external_order_reference: null,
       subtotal: new Prisma.Decimal(250),
       total: new Prisma.Decimal(250),
       ...overrides,
@@ -65,23 +58,43 @@ describe('PaymentsService', () => {
 
   // Platform-settled payments only belong to GrabFood and Foodpanda orders.
   function orderPaidWith(method: PaymentMethod) {
-    return method === PaymentMethod.PLATFORM_SETTLED
-      ? order({ order_channel: OrderChannel.GRABFOOD })
-      : order();
+    if (method === PaymentMethod.PLATFORM_SETTLED) {
+      return order({ order_channel: OrderChannel.GRABFOOD });
+    }
+
+    return order();
+  }
+
+  function record(dto: CreatePaymentDTO) {
+    return service.recordPayment(dto, orderId, receivedById, tx);
+  }
+
+  function savedAmount() {
+    const [call] = paymentsRepository.create.mock.calls as [
+      [unknown, Prisma.Decimal],
+    ];
+    const amount = call[1];
+    return amount.toFixed(2);
   }
 
   function expectNothingWritten() {
     expect(paymentsRepository.create).not.toHaveBeenCalled();
-    expect(ordersRepository.markPaid).not.toHaveBeenCalled();
+    expect(ordersService.markPaid).not.toHaveBeenCalled();
   }
 
   beforeEach(() => {
     paymentsRepository = {
       create: jest.fn(
-        (dto: CreatePaymentDTO, order_id: string, received_by_id: string) =>
+        (
+          dto: CreatePaymentDTO,
+          amount: Prisma.Decimal,
+          order_id: string,
+          received_by_id: string,
+        ) =>
           Promise.resolve({
             payment_id: 'payment',
             ...dto,
+            amount,
             order_id,
             received_by_id,
             received_by_name: 'Juan Dela Cruz',
@@ -90,80 +103,78 @@ describe('PaymentsService', () => {
       findOne: jest.fn(),
       findAll: jest.fn().mockResolvedValue({ payments: [], total: 0 }),
     };
-    ordersRepository = {
-      findById: jest.fn().mockResolvedValue(order()),
+    ordersService = {
+      findOne: jest.fn().mockResolvedValue(order()),
       markPaid: jest.fn().mockResolvedValue({}),
-      transaction: jest.fn(
-        (work: (tx: Prisma.TransactionClient) => Promise<unknown>) => work(tx),
-      ),
-    };
-    usersRepository = {
-      findOne: jest.fn().mockResolvedValue({ user_id: receivedById }),
     };
     service = new PaymentsService(
       paymentsRepository as unknown as PaymentsRepository,
-      ordersRepository as unknown as OrdersRepository,
-      usersRepository as unknown as UsersRepository,
+      ordersService as unknown as OrdersService,
     );
   });
 
   it('UT-PAY-001: rejects a payment for a missing order without writing', async () => {
-    ordersRepository.findById.mockResolvedValue(null);
+    ordersService.findOne.mockRejectedValue(new NotFoundException());
 
     await expect(
-      service.create(payment(PaymentMethod.CASH, 250), orderId, receivedById),
+      record(payment(PaymentMethod.CASH, 250)),
     ).rejects.toBeInstanceOf(NotFoundException);
     expectNothingWritten();
   });
 
-  it('UT-PAY-002: rejects a payment received by a missing or inactive user without writing', async () => {
-    usersRepository.findOne.mockResolvedValue(null);
+  it('UT-PAY-002: records a GrabFood order platform payment for its total with the platform reference', async () => {
+    const grabOrder = order({
+      order_channel: OrderChannel.GRABFOOD,
+      external_order_reference: 'GF-12345',
+      total: new Prisma.Decimal('412.50'),
+    });
+    ordersService.findOne.mockResolvedValue(grabOrder);
 
-    await expect(
-      service.create(payment(PaymentMethod.CASH, 250), orderId, receivedById),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(usersRepository.findOne).toHaveBeenCalledWith(
+    await service.recordPlatformPayment(
+      grabOrder as unknown as Order,
       receivedById,
-      true,
       tx,
     );
-    expectNothingWritten();
+
+    expect(paymentsRepository.create).toHaveBeenCalledWith(
+      {
+        payment_method: PaymentMethod.PLATFORM_SETTLED,
+        amount_tendered: 412.5,
+        payment_reference: 'GF-12345',
+      },
+      expect.anything(),
+      orderId,
+      receivedById,
+      tx,
+    );
+    expect(savedAmount()).toBe('412.50');
+    expect(ordersService.markPaid).toHaveBeenCalledWith(orderId, tx);
   });
 
   it.each([250, 300])(
-    'UT-PAY-003: accepts cash when %d pesos are tendered for 250 pesos',
+    'UT-PAY-003: accepts cash when %d pesos are tendered for a 250 peso total',
     async (tendered) => {
       const dto = payment(PaymentMethod.CASH, tendered);
 
-      await expect(
-        service.create(dto, orderId, receivedById, tx),
-      ).resolves.toMatchObject({
+      await expect(record(dto)).resolves.toMatchObject({
         order_id: orderId,
         received_by_id: receivedById,
-        amount: 250,
         amount_tendered: tendered,
       });
-      expect(ordersRepository.findById).toHaveBeenCalledWith(orderId, tx);
-      expect(usersRepository.findOne).toHaveBeenCalledWith(
-        receivedById,
-        true,
-        tx,
-      );
+      expect(ordersService.findOne).toHaveBeenCalledWith(orderId, tx);
       expect(paymentsRepository.create).toHaveBeenCalledWith(
         dto,
+        expect.anything(),
         orderId,
         receivedById,
         tx,
       );
+      expect(savedAmount()).toBe('250.00');
     },
   );
 
   it('UT-PAY-004: rejects short cash with INSUFFICIENT_AMOUNT_TENDERED without writing', async () => {
-    const result = service.create(
-      payment(PaymentMethod.CASH, 200),
-      orderId,
-      receivedById,
-    );
+    const result = record(payment(PaymentMethod.CASH, 200));
 
     await expect(result).rejects.toBeInstanceOf(BadRequestException);
     await expect(result).rejects.toMatchObject({
@@ -177,18 +188,21 @@ describe('PaymentsService', () => {
     PaymentMethod.E_WALLET,
     PaymentMethod.PLATFORM_SETTLED,
   ])('UT-PAY-005: accepts an exact %s payment', async (method) => {
-    ordersRepository.findById.mockResolvedValue(orderPaidWith(method));
+    ordersService.findOne.mockResolvedValue(orderPaidWith(method));
     const dto = payment(method, 250);
 
-    await expect(
-      service.create(dto, orderId, receivedById),
-    ).resolves.toMatchObject({ payment_method: method, amount_tendered: 250 });
+    await expect(record(dto)).resolves.toMatchObject({
+      payment_method: method,
+      amount_tendered: 250,
+    });
     expect(paymentsRepository.create).toHaveBeenCalledWith(
       dto,
+      expect.anything(),
       orderId,
       receivedById,
       tx,
     );
+    expect(savedAmount()).toBe('250.00');
   });
 
   it.each([
@@ -199,14 +213,10 @@ describe('PaymentsService', () => {
     [PaymentMethod.PLATFORM_SETTLED, 300],
     [PaymentMethod.PLATFORM_SETTLED, 200],
   ])(
-    'UT-PAY-006: rejects %s with %d pesos tendered for 250 pesos as AMOUNT_TENDERED_MISMATCH',
+    'UT-PAY-006: rejects %s with %d pesos tendered for a 250 peso total as AMOUNT_TENDERED_MISMATCH',
     async (method, tendered) => {
-      ordersRepository.findById.mockResolvedValue(orderPaidWith(method));
-      const result = service.create(
-        payment(method, tendered),
-        orderId,
-        receivedById,
-      );
+      ordersService.findOne.mockResolvedValue(orderPaidWith(method));
+      const result = record(payment(method, tendered));
 
       await expect(result).rejects.toBeInstanceOf(BadRequestException);
       await expect(result).rejects.toMatchObject({
@@ -222,12 +232,8 @@ describe('PaymentsService', () => {
   ])(
     'UT-PAY-014: rejects a payment for a %s order as %s without writing',
     async (payment_status, code) => {
-      ordersRepository.findById.mockResolvedValue(order({ payment_status }));
-      const result = service.create(
-        payment(PaymentMethod.CASH, 250),
-        orderId,
-        receivedById,
-      );
+      ordersService.findOne.mockResolvedValue(order({ payment_status }));
+      const result = record(payment(PaymentMethod.CASH, 250));
 
       await expect(result).rejects.toBeInstanceOf(ConflictException);
       await expect(result).rejects.toMatchObject({ response: { code } });
@@ -245,12 +251,8 @@ describe('PaymentsService', () => {
   ])(
     'UT-PAY-015: rejects %s with payment reference %p as PAYMENT_REFERENCE_REQUIRED without writing',
     async (method, payment_reference) => {
-      ordersRepository.findById.mockResolvedValue(orderPaidWith(method));
-      const result = service.create(
-        { ...payment(method, 250), payment_reference },
-        orderId,
-        receivedById,
-      );
+      ordersService.findOne.mockResolvedValue(orderPaidWith(method));
+      const result = record({ ...payment(method, 250), payment_reference });
 
       await expect(result).rejects.toBeInstanceOf(BadRequestException);
       await expect(result).rejects.toMatchObject({
@@ -263,45 +265,39 @@ describe('PaymentsService', () => {
   it('UT-PAY-016: accepts cash without a payment reference', async () => {
     const dto = payment(PaymentMethod.CASH, 300);
 
-    await expect(
-      service.create(dto, orderId, receivedById),
-    ).resolves.toMatchObject({ payment_method: PaymentMethod.CASH });
+    await expect(record(dto)).resolves.toMatchObject({
+      payment_method: PaymentMethod.CASH,
+    });
     expect(dto).not.toHaveProperty('payment_reference');
-    expect(paymentsRepository.create).toHaveBeenCalledWith(
-      dto,
-      orderId,
-      receivedById,
-      tx,
-    );
   });
 
-  it('UT-PAY-017: saves the payment and marks the order PAID in a new transaction', async () => {
-    await service.create(
-      payment(PaymentMethod.CASH, 300),
-      orderId,
-      receivedById,
-    );
+  it("UT-PAY-017: saves the payment and marks the order PAID in the caller's transaction", async () => {
+    await record(payment(PaymentMethod.CASH, 300));
 
-    expect(ordersRepository.transaction).toHaveBeenCalledTimes(1);
     expect(paymentsRepository.create).toHaveBeenCalledWith(
+      expect.anything(),
       expect.anything(),
       orderId,
       receivedById,
       tx,
     );
-    expect(ordersRepository.markPaid).toHaveBeenCalledWith(orderId, tx);
+    expect(ordersService.markPaid).toHaveBeenCalledWith(orderId, tx);
   });
 
-  it('UT-PAY-018: reuses the given transaction instead of opening one', async () => {
-    await service.create(
-      payment(PaymentMethod.CASH, 300),
-      orderId,
+  it('UT-PAY-018: rejects a platform payment for an order without a platform reference', async () => {
+    const grabOrder = order({ order_channel: OrderChannel.GRABFOOD });
+    ordersService.findOne.mockResolvedValue(grabOrder);
+    const result = service.recordPlatformPayment(
+      grabOrder as unknown as Order,
       receivedById,
       tx,
     );
 
-    expect(ordersRepository.transaction).not.toHaveBeenCalled();
-    expect(ordersRepository.markPaid).toHaveBeenCalledWith(orderId, tx);
+    await expect(result).rejects.toBeInstanceOf(BadRequestException);
+    await expect(result).rejects.toMatchObject({
+      response: { code: 'PAYMENT_REFERENCE_REQUIRED' },
+    });
+    expectNothingWritten();
   });
 
   it.each([
@@ -310,12 +306,8 @@ describe('PaymentsService', () => {
   ])(
     'UT-PAY-019: rejects a payment for a %s order as %s without writing',
     async (status, code) => {
-      ordersRepository.findById.mockResolvedValue(order({ status }));
-      const result = service.create(
-        payment(PaymentMethod.CASH, 250),
-        orderId,
-        receivedById,
-      );
+      ordersService.findOne.mockResolvedValue(order({ status }));
+      const result = record(payment(PaymentMethod.CASH, 250));
 
       await expect(result).rejects.toBeInstanceOf(ConflictException);
       await expect(result).rejects.toMatchObject({ response: { code } });
@@ -328,12 +320,12 @@ describe('PaymentsService', () => {
     OrderStatus.PREPARING,
     OrderStatus.COMPLETED,
   ])('UT-PAY-020: accepts a payment for a %s order', async (status) => {
-    ordersRepository.findById.mockResolvedValue(order({ status }));
+    ordersService.findOne.mockResolvedValue(order({ status }));
 
     await expect(
-      service.create(payment(PaymentMethod.CASH, 250), orderId, receivedById),
+      record(payment(PaymentMethod.CASH, 250)),
     ).resolves.toMatchObject({ order_id: orderId });
-    expect(ordersRepository.markPaid).toHaveBeenCalledWith(orderId, tx);
+    expect(ordersService.markPaid).toHaveBeenCalledWith(orderId, tx);
   });
 
   it.each([
@@ -344,12 +336,8 @@ describe('PaymentsService', () => {
   ])(
     'UT-PAY-021: rejects a %s payment for a %s order as PAYMENT_METHOD_NOT_ALLOWED without writing',
     async (method, order_channel) => {
-      ordersRepository.findById.mockResolvedValue(order({ order_channel }));
-      const result = service.create(
-        payment(method, 250),
-        orderId,
-        receivedById,
-      );
+      ordersService.findOne.mockResolvedValue(order({ order_channel }));
+      const result = record(payment(method, 250));
 
       await expect(result).rejects.toBeInstanceOf(BadRequestException);
       await expect(result).rejects.toMatchObject({
@@ -360,37 +348,30 @@ describe('PaymentsService', () => {
   );
 
   it.each(['249.99', '250.01'])(
-    'UT-PAY-022: rejects 250 pesos for a total of %s as AMOUNT_DOES_NOT_MATCH_TOTAL without writing',
+    'UT-PAY-022: records the order total of %s as the payment amount when 300 pesos cash is tendered',
     async (total) => {
-      ordersRepository.findById.mockResolvedValue(
+      ordersService.findOne.mockResolvedValue(
         order({ total: new Prisma.Decimal(total) }),
       );
-      const result = service.create(
-        payment(PaymentMethod.CASH, 300),
-        orderId,
-        receivedById,
-      );
 
-      await expect(result).rejects.toBeInstanceOf(BadRequestException);
-      await expect(result).rejects.toMatchObject({
-        response: { code: 'AMOUNT_DOES_NOT_MATCH_TOTAL' },
-      });
-      expectNothingWritten();
+      await record(payment(PaymentMethod.CASH, 300));
+
+      expect(savedAmount()).toBe(total);
     },
   );
 
   it('UT-PAY-023: charges the discounted total, not the subtotal', async () => {
-    ordersRepository.findById.mockResolvedValue(
+    ordersService.findOne.mockResolvedValue(
       order({
         subtotal: new Prisma.Decimal('350.00'),
         total: new Prisma.Decimal('250.00'),
       }),
     );
 
-    await expect(
-      service.create(payment(PaymentMethod.CASH, 250), orderId, receivedById),
-    ).resolves.toMatchObject({ amount: 250 });
-    expect(ordersRepository.markPaid).toHaveBeenCalledWith(orderId, tx);
+    await record(payment(PaymentMethod.CASH, 250));
+
+    expect(savedAmount()).toBe('250.00');
+    expect(ordersService.markPaid).toHaveBeenCalledWith(orderId, tx);
   });
 
   describe('findOne', () => {
