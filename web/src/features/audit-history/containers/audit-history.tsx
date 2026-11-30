@@ -8,15 +8,15 @@ import AuditDetailModal from "../components/organisms/audit-detail-modal";
 import AuditFilterBar from "../components/organisms/audit-filter-bar";
 import AuditTable from "../components/organisms/audit-table";
 import { useAuditLogs } from "../hooks/useAuditLogs";
-import type { AuditOutcomeCounts, AuditOutcomeFilter } from "../schemas/auditLogSchema";
+import type { AuditOutcomeFilter } from "../schemas/auditLogSchema";
 import { AUDIT_PAGE_SIZE, todayInManila, toAuditEntry, type AuditEntry } from "../utils/audit";
-
-const NO_COUNTS: AuditOutcomeCounts = { all: 0, SUCCESS: 0, DENIED: 0, FAILED: 0 };
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 export default function AuditHistoryPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [outcome, setOutcome] = useState<AuditOutcomeFilter>("all");
-  const [action, setAction] = useState<string | undefined>();
+  const [actions, setActions] = useState<string[]>([]);
   const [dates, setDates] = useState<{ from?: string; to?: string }>({});
   const search = useDebouncedValue(query.trim());
 
@@ -25,15 +25,15 @@ export default function AuditHistoryPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   // Any filter change returns to page 1.
-  const filterKey = `${outcome}|${action ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
+  const filterKey = `${outcome}|${actions.join(",")}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useAuditLogs({
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useAuditLogs({
     page,
     outcome,
-    action,
+    actions,
     search,
     from: dates.from,
     to: dates.to,
@@ -42,11 +42,10 @@ export default function AuditHistoryPage() {
   const entries = data?.data.map(toAuditEntry) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const filtered = Boolean(query.trim() || action || dates.from || dates.to || outcome !== "all");
+  const filtered = Boolean(query.trim() || actions.length || dates.from || dates.to || outcome !== "all");
 
-  let emptyMessage = "No entries match these filters.";
-  if (error) emptyMessage = error.message;
-  else if (!filtered) emptyMessage = "No audit entries yet.";
+  let emptyMessage: React.ReactNode = filtered ? "No entries match these filters." : "No audit entries yet.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -55,20 +54,20 @@ export default function AuditHistoryPage() {
       <AuditFilterBar
         query={query}
         onQueryChange={setQuery}
-        action={action}
-        onActionChange={setAction}
+        actions={actions}
+        onActionsChange={setActions}
         dates={dates}
         onDatesChange={setDates}
         maxDate={todayInManila()}
         outcome={outcome}
         onOutcomeChange={setOutcome}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
         onClear={
           filtered
             ? () => {
                 setQuery("");
-                setAction(undefined);
+                setActions([]);
                 setDates({});
                 setOutcome("all");
               }

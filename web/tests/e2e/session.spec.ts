@@ -4,7 +4,7 @@ async function signIn(page: Page, password = "qa-password") {
   await page.goto("/login");
   await page.getByLabel("Username").fill("qa-supervisor");
   await page.getByLabel("Password", { exact: true }).fill(password);
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 test("rejects invalid credentials without creating a session", async ({ page, context }) => {
@@ -35,7 +35,7 @@ test("keeps the session after reload and clears it on sign-out", async ({ page, 
 test("restricts staff accounts for a signed-in supervisor", async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole("navigation", { name: "Dashboard" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Staff Accounts" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Staff accounts" })).toHaveCount(0);
 
   await page.goto("/dashboard/staff");
   await expect(page.getByRole("heading", { name: "Only superadmins can manage staff accounts" })).toBeVisible();
@@ -45,7 +45,7 @@ test("asks a superadmin without a PIN to set one up, confirmed with their passwo
   await page.goto("/login");
   await page.getByLabel("Username").fill("qa-newadmin");
   await page.getByLabel("Password", { exact: true }).fill("qa-password");
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   await expect(page.getByRole("heading", { name: "Set up your PIN" })).toBeVisible();
   expect((await context.cookies()).some(({ name }) => name === "kkfc_session")).toBe(false);

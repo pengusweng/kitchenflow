@@ -90,8 +90,11 @@ export class AuditRepository {
     to,
   }: AuditLogFilters): Prisma.AuditLogWhereInput {
     const terms = search?.split(/\s+/).filter(Boolean) ?? [];
+    // "A,B" matches either action; a single action stays an exact match.
+    const actions = action === undefined ? [] : [...new Set(action.split(','))];
     return {
-      ...(action !== undefined ? { action } : {}),
+      ...(actions.length === 1 ? { action: actions[0] } : {}),
+      ...(actions.length > 1 ? { action: { in: actions } } : {}),
       ...(from !== undefined || to !== undefined
         ? {
             created_at: {

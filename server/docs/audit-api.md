@@ -9,7 +9,7 @@ Swagger request and response schemas are under **Audit logs** at `/api/docs`.
 | --------------- | -------- | ----------------------------------------------------------------------------------------- |
 | `page`          | No       | Integer, 1?2147483647; default 1                                                          |
 | `limit`         | No       | Integer, 1?100; default 10                                                                |
-| `action`        | No       | Exact, case-sensitive string, 1?100 characters with at least one non-whitespace character |
+| `action`        | No       | Exact, case-sensitive string, 1–100 characters with at least one non-whitespace character. Comma-separate up to 50 actions to match any of them, e.g. `ORDER_CONFIRMED,ORDER_CANCELLED` |
 | `outcome`       | No       | `SUCCESS`, `DENIED`, or `FAILED`                                                          |
 
 Filters combine with AND. Action values are not trimmed. The calculated offset

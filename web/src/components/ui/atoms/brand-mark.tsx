@@ -16,6 +16,11 @@ const PILOT_MARKS = new Map([
   ["KK", { light: kingKungsLogo, dark: kingKungsDarkLogo, width: "w-52" }],
 ]);
 
+/** True when BrandMark has a real logo to draw (bundled for the pilot brands, or uploaded), not just the name. */
+export function hasBrandLogo(code: string, logoUrl?: string | null) {
+  return PILOT_MARKS.has(code.trim().toUpperCase()) || Boolean(logoUrl);
+}
+
 export default function BrandMark({ code, name, logoUrl }: {
   code: string;
   name: string;

@@ -87,7 +87,7 @@ export default function IngredientEditor({
                 onKeyDown={nextRowOnEnter(index)}
                 aria-invalid={Boolean(problems.quantity)}
                 aria-describedby={messageId}
-                className={cn(FIELD, "text-right font-semibold [grid-area:qty]")}
+                className={cn(FIELD, "text-right font-semibold placeholder:font-normal [grid-area:qty]")}
               />
               <SelectField
                 id={recipeFieldId.ingredient(row.key, "unit")}

@@ -2,6 +2,7 @@ import {
   BookOpen,
   Clock,
   House,
+  ReceiptText,
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
@@ -10,7 +11,15 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { BRAND_ROLES, MODIFIER_ROLES, STAFF_ACCOUNT_ROLES } from "@/src/features/auth/utils/webRoles";
+import {
+  AUDIT_ROLES,
+  BRAND_ROLES,
+  KITCHEN_ROLES,
+  MODIFIER_ROLES,
+  ORDER_ROLES,
+  PAYMENT_ROLES,
+  STAFF_ACCOUNT_ROLES,
+} from "@/src/features/auth/utils/webRoles";
 
 export type NavItem = {
   label: string;
@@ -31,9 +40,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Operations",
     items: [
-      { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
-      { label: "Menu & Availability", href: "/dashboard/menu", icon: Soup },
-      { label: "Kitchen Overview", href: "/dashboard/kitchen-overview", icon: Clock },
+      { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag, roles: ORDER_ROLES },
+      { label: "Payments", href: "/dashboard/payments", icon: ReceiptText, roles: PAYMENT_ROLES },
+      { label: "Menu & availability", href: "/dashboard/menu", icon: Soup },
+      { label: "Kitchen overview", href: "/dashboard/kitchen-overview", icon: Clock, roles: KITCHEN_ROLES },
     ],
   },
   {
@@ -41,9 +51,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Recipes", href: "/dashboard/recipes", icon: BookOpen },
       { label: "Modifiers", href: "/dashboard/modifiers", icon: SlidersHorizontal, roles: MODIFIER_ROLES },
-      { label: "Audit History", href: "/dashboard/audit-history", icon: ShieldCheck },
+      { label: "Audit history", href: "/dashboard/audit-history", icon: ShieldCheck, roles: AUDIT_ROLES },
       { label: "Brands", href: "/dashboard/brands", icon: Store, roles: BRAND_ROLES },
-      { label: "Staff Accounts", href: "/dashboard/staff", icon: Users, roles: STAFF_ACCOUNT_ROLES },
+      { label: "Staff accounts", href: "/dashboard/staff", icon: Users, roles: STAFF_ACCOUNT_ROLES },
     ],
   },
 ];

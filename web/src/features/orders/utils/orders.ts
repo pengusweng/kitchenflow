@@ -24,6 +24,8 @@ export type OrderSummary = {
   status: OrderStatus;
   payment: PaymentStatus;
   table: string | null;
+  /** Amount due after any discount. */
+  total: number;
   /** The platform's own order ID for GrabFood / foodpanda orders. */
   externalReference: string | null;
   notes: string | null;
@@ -135,6 +137,7 @@ export function toOrderSummary(row: OrderSummaryRecord): OrderSummary {
     status: row.status,
     payment: row.payment_status,
     table: row.table_reference,
+    total: row.total,
     externalReference: row.external_order_reference,
     notes: row.notes,
     confirmedAt: row.confirmed_at,

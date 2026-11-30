@@ -12,7 +12,8 @@ const FILTERS: { value: AuditOutcomeFilter; label: string }[] = [
 type OutcomeFilterProps = {
   value: AuditOutcomeFilter;
   onChange: (outcome: AuditOutcomeFilter) => void;
-  counts: AuditOutcomeCounts;
+  /** Undefined while loading or after a failed load. */
+  counts?: AuditOutcomeCounts;
 };
 
 export default function OutcomeFilter({ value, onChange, counts }: OutcomeFilterProps) {
@@ -24,7 +25,7 @@ export default function OutcomeFilter({ value, onChange, counts }: OutcomeFilter
         <FilterChip
           key={filter.value}
           label={filter.label}
-          count={counts[filter.value]}
+          count={counts?.[filter.value]}
           selected={value === filter.value}
           onClick={() => onChange(filter.value)}
           pillId={pillId}

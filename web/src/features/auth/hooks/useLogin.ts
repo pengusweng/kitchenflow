@@ -29,7 +29,7 @@ function pinErrorMessage(error: unknown): string | null {
       return `Too many incorrect attempts. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`;
     }
     case "PIN_NOT_CONFIGURED":
-      return "This account has no PIN set up, so it can't sign in yet. Contact your system administrator.";
+      return "This account has no PIN set up, so it can't sign in yet. Ask a superadmin to set one up.";
     default:
       return null;
   }

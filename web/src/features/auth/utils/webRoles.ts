@@ -15,6 +15,18 @@ export const RECIPE_NOTES_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN", "R
 /** Roles allowed into Brands. */
 export const BRAND_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN"]);
 
+/** Web roles allowed into Orders; same as the orders list endpoint's @Roles (cashiers use the POS). */
+export const ORDER_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN", "SUPERVISOR"]);
+
+/** Roles allowed into Kitchen Overview; same as the kitchen ticket endpoints' @Roles. */
+export const KITCHEN_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN", "SUPERVISOR", "KITCHEN_HEAD"]);
+
+/** Roles allowed into Audit History; same as the audit-logs endpoint's @Roles. */
+export const AUDIT_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN"]);
+
+/** Roles allowed into Payments; same as the payments endpoints' @Roles. */
+export const PAYMENT_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN", "SUPERVISOR"]);
+
 /** Roles allowed into Modifiers; same as the modifiers endpoints' @Roles. */
 export const MODIFIER_ROLES: ReadonlySet<string> = new Set(["SUPERADMIN", "RECIPE_MANAGER"]);
 

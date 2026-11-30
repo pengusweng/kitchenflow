@@ -13,8 +13,10 @@ type StaffFilterBarProps = {
   onStatusChange: (status: StaffStatusFilter) => void;
   role: UserRole | undefined;
   onRoleChange: (role: UserRole | undefined) => void;
-  counts: Record<StaffStatusFilter, number>;
-  resultCount: number;
+  /** Undefined while loading or after a failed load. */
+  counts?: Record<StaffStatusFilter, number>;
+  /** Announced to screen readers; the table footer shows it on screen. Undefined after a failed load. */
+  resultCount?: number;
 };
 
 export default function StaffFilterBar({
@@ -32,9 +34,9 @@ export default function StaffFilterBar({
       <SearchField label="Search name or username" value={query} onChange={onQueryChange} />
       <RoleSelect value={role} onChange={onRoleChange} />
       <StatusFilter value={status} onChange={onStatusChange} counts={counts} />
-      <p aria-live="polite" className="text-sm text-ink-muted tabular-nums sm:ml-auto">
-        {resultCount} {resultCount === 1 ? "account" : "accounts"}
-      </p>
+      <p aria-live="polite" className="sr-only">
+            {resultCount === undefined ? "" : `${resultCount} ${resultCount === 1 ? "account" : "accounts"}`}
+          </p>
     </div>
   );
 }

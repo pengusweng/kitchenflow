@@ -206,7 +206,7 @@ export default function LoginCard({
                 style={rise(3).style}
               >
                 {busy && <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />}
-                {redirecting ? "Opening dashboard…" : isSubmitting ? "Signing in…" : "Sign In"}
+                {redirecting ? "Opening dashboard…" : isSubmitting ? "Signing in…" : "Sign in"}
               </Button>
             );
           }}

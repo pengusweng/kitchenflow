@@ -18,7 +18,11 @@ describe('PaymentsRepository reads', () => {
       order_id: `order-${paymentId}`,
       amount: new Prisma.Decimal('178.57'),
       received_by: { first_name: 'Maria', last_name: 'Clara' },
-      order: { discount_order: orderDiscount },
+      order: {
+        order_code: `ORD-${paymentId}`,
+        order_channel: 'DINE_IN',
+        discount_order: orderDiscount,
+      },
     };
   }
 
@@ -26,9 +30,10 @@ describe('PaymentsRepository reads', () => {
     const findUnique = jest.fn();
     const findMany = jest.fn();
     const count = jest.fn();
+    const groupBy = jest.fn().mockResolvedValue([]);
     const update = jest.fn();
     const prisma = {
-      payment: { findUnique, findMany, count, update },
+      payment: { findUnique, findMany, count, groupBy, update },
       $transaction: jest.fn((queries: Promise<unknown>[]) =>
         Promise.all(queries),
       ),
@@ -46,7 +51,7 @@ describe('PaymentsRepository reads', () => {
     ['a discount', discount],
     ['no discount', null],
   ])(
-    "UT-PAY-024: returns a payment whose order has %s with the receiver's name and the discount or null",
+    "UT-PAY-025: returns a payment whose order has %s with the receiver's name and the discount or null",
     async (_label, orderDiscount) => {
       const { findUnique, repository } = setup();
       findUnique.mockResolvedValue(saved('payment', orderDiscount));
@@ -58,13 +63,20 @@ describe('PaymentsRepository reads', () => {
         order_id: 'order-payment',
         amount: new Prisma.Decimal('178.57'),
         received_by_name: 'Maria Clara',
+        order_code: 'ORD-payment',
+        order_channel: 'DINE_IN',
         discount: orderDiscount,
       });
       expect(findUnique).toHaveBeenCalledWith({
         where: { order_id: 'order-payment' },
-        include: expect.objectContaining({
+        include: {
+          received_by: {
+            select: { first_name: true, last_name: true },
+          },
           order: {
             select: {
+              order_code: true,
+              order_channel: true,
               discount_order: {
                 select: {
                   discount_type: true,
@@ -76,12 +88,12 @@ describe('PaymentsRepository reads', () => {
               },
             },
           },
-        }) as unknown,
+        },
       });
     },
   );
 
-  it('UT-PAY-025: lists payments with each order discount or null, without the raw order or receiver', async () => {
+  it('UT-PAY-026: lists payments with each order discount or null, without the raw order or receiver', async () => {
     const { findMany, count, repository } = setup();
     findMany.mockResolvedValue([saved('a', discount), saved('b', null)]);
     count.mockResolvedValue(2);
@@ -102,7 +114,7 @@ describe('PaymentsRepository reads', () => {
     }
   });
 
-  it('UT-PAY-026: records a refund only while refunded_at and refunded_by_id are null', async () => {
+  it('UT-PAY-027: records a refund only while refunded_at and refunded_by_id are null', async () => {
     const { update, repository } = setup();
     const refunded = {
       payment_id: 'payment',

@@ -7,7 +7,8 @@ export const loginSchema = z.object({
     .max(16, "Username should not exceed 16 characters."),
 
   password: z.string()
-    .min(8, "Password must be at least 8 characters.")
+    // Signing in only needs a password; length rules belong to creating one.
+    .min(1, "Enter your password.")
     .max(32, "Password should not exceed 32 characters."),
 });
 

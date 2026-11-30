@@ -2,12 +2,13 @@
 export const CLUSTER = "md:w-px md:pr-10 xl:pr-4";
 
 export const COL = {
-  code: "xl:w-[16%]",
-  date: "xl:w-[28%]",
+  code: "xl:w-[14%]",
+  date: "xl:w-[24%]",
   channel: "xl:w-[16%]",
-  status: "xl:w-[16%]",
-  payment: "xl:w-[14%]",
-  view: "xl:w-[10%]",
+  status: "xl:w-[14%]",
+  payment: "xl:w-[12%]",
+  total: "xl:w-[12%]",
+  view: "xl:w-[8%]",
 };
 
 export const COLUMN_COUNT = Object.keys(COL).length;

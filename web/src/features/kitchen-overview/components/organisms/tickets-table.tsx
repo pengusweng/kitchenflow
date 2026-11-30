@@ -26,6 +26,7 @@ export default function TicketsTable({
 }: TicketsTableProps) {
   return (
     <DataTable
+      label="Kitchen tickets"
       columnCount={COLUMN_COUNT}
       loading={loading || now === undefined}
       loadingLabel="Loading tickets…"

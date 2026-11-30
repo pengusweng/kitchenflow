@@ -95,7 +95,7 @@ export default function LoginPinSetupStep({ username, step, pending, redirecting
           void submit();
         }}
       >
-        <div className="flex min-h-14 items-center gap-3 rounded-[10px] border border-hairline bg-field py-1.5 pr-1.5 pl-3.5">
+        <div className="flex min-h-14 items-center gap-3 rounded-[10px] border border-control bg-field py-1.5 pr-1.5 pl-3.5">
           <UserRound aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
           <p className="min-w-0 flex-1 truncate text-base text-ink">
             <span className="sr-only">Signing in as</span> {username.trim()}

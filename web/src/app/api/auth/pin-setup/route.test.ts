@@ -58,7 +58,7 @@ test("forwards the setup and sets the httpOnly session cookie", async () => {
 test.each([
   { ...input, pin: "12" },
   { ...input, pin: 123 },
-  { ...input, password: "short" },
+  { ...input, password: "" },
   { username: "admin", pin: "0123" },
 ])("rejects invalid input without calling the API: %j", async (body) => {
   const upstream = vi.fn();

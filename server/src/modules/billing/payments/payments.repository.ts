@@ -1,39 +1,58 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { CreatePaymentDTO } from './dto/payment.dto';
-import { Prisma } from '@prisma/client';
+import { OrderChannel, PaymentMethod, Prisma } from '@prisma/client';
 import { FindPaymentsDTO, PaymentSortField } from './dto/find-payments.dto';
 import { SortOrder } from '../../users/dto/find-users.dto';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const RECEIVED_BY_NAME = {
+// The receiver's name, and the order's code and channel so a payment can be
+// matched to its receipt without a second request.
+const PAYMENT_CONTEXT = {
   received_by: {
     select: {
       first_name: true,
       last_name: true,
     },
   },
-} as const;
-
-// The ID number stays on the order detail; payment reads only show the discount.
-const ORDER_DISCOUNT = {
   order: {
     select: {
-      discount_order: {
-        select: {
-          discount_type: true,
-          holder_name: true,
-          vat_exempt_amount: true,
-          discount_amount: true,
-          applied_at: true,
-        },
-      },
+      order_code: true,
+      order_channel: true,
     },
   },
 } as const;
 
-const PAYMENT_DETAILS = { ...RECEIVED_BY_NAME, ...ORDER_DISCOUNT } as const;
+/** Sum and count of the matching payments for one method. */
+export type PaymentMethodTotal = {
+  payment_method: PaymentMethod;
+  count: number;
+  amount: Prisma.Decimal;
+};
+
+// The ID number stays on the order detail; payment reads only show the discount.
+const ORDER_DISCOUNT = {
+  discount_order: {
+    select: {
+      discount_type: true,
+      holder_name: true,
+      vat_exempt_amount: true,
+      discount_amount: true,
+      applied_at: true,
+    },
+  },
+} as const;
+
+const PAYMENT_DETAILS = {
+  ...PAYMENT_CONTEXT,
+  order: {
+    select: {
+      ...PAYMENT_CONTEXT.order.select,
+      ...ORDER_DISCOUNT,
+    },
+  },
+} as const;
 
 type PaymentWithDetails = Prisma.PaymentGetPayload<{
   include: typeof PAYMENT_DETAILS;
@@ -87,7 +106,7 @@ export class PaymentsRepository {
         order_id: orderId,
         received_by_id: receivedById,
       },
-      include: RECEIVED_BY_NAME,
+      include: PAYMENT_CONTEXT,
     });
 
     return this.withReceiverName(payment);
@@ -104,6 +123,9 @@ export class PaymentsRepository {
       payment_method: dto.payment_method,
       received_by_id: dto.received_by_id,
       paid_at: this.paidAtRange(dto.from, dto.to),
+      ...(dto.order_channel
+        ? { order: { order_channel: dto.order_channel } }
+        : {}),
       ...this.searchWhere(dto.search),
     };
 
@@ -115,17 +137,31 @@ export class PaymentsRepository {
       include: PAYMENT_DETAILS,
     });
     const totalQuery = tx.payment.count({ where });
+    // Every matching payment, not just this page, so the totals answer
+    // "how much was taken" for the whole filter.
+    const byMethodQuery = tx.payment.groupBy({
+      by: ['payment_method'],
+      where,
+      orderBy: { payment_method: 'asc' },
+      _count: { _all: true },
+      _sum: { amount: true },
+    });
 
-    const [payments, total] =
+    const [payments, total, byMethod] =
       '$transaction' in tx
-        ? await tx.$transaction([paymentsQuery, totalQuery], {
+        ? await tx.$transaction([paymentsQuery, totalQuery, byMethodQuery], {
             isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
           })
-        : await Promise.all([paymentsQuery, totalQuery]);
+        : await Promise.all([paymentsQuery, totalQuery, byMethodQuery]);
 
     return {
       payments: payments.map((payment) => this.withDetails(payment)),
       total,
+      byMethod: byMethod.map((group): PaymentMethodTotal => ({
+        payment_method: group.payment_method,
+        count: group._count?._all ?? 0,
+        amount: group._sum?.amount ?? new Prisma.Decimal(0),
+      })),
     };
   }
 
@@ -172,6 +208,7 @@ export class PaymentsRepository {
       AND: terms.map((term) => ({
         OR: [
           { payment_reference: { contains: term, mode: 'insensitive' } },
+          { order: { order_code: { contains: term, mode: 'insensitive' } } },
           {
             received_by: {
               OR: (['username', 'first_name', 'last_name'] as const).map(
@@ -225,17 +262,22 @@ export class PaymentsRepository {
   /** Adds the receiver's name and the order's discount, or null without one. */
   private withDetails({ order, ...rest }: PaymentWithDetails) {
     return {
-      ...this.withReceiverName(rest),
+      ...this.withReceiverName({ ...rest, order }),
       discount: order.discount_order,
     };
   }
 
   private withReceiverName<
-    T extends { received_by: { first_name: string; last_name: string } },
-  >({ received_by, ...rest }: T) {
+    T extends {
+      received_by: { first_name: string; last_name: string };
+      order: { order_code: string; order_channel: OrderChannel };
+    },
+  >({ received_by, order, ...rest }: T) {
     return {
       ...rest,
       received_by_name: `${received_by.first_name} ${received_by.last_name}`,
+      order_code: order.order_code,
+      order_channel: order.order_channel,
     };
   }
 }

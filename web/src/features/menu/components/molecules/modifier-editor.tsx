@@ -187,7 +187,7 @@ export default function ModifierEditor({
           value=""
           disabled={pickerEmpty}
           onChange={(e) => add(e.target.value)}
-          className="h-12 w-full cursor-pointer appearance-none truncate rounded-lg border border-dashed border-input bg-field pr-9 pl-9 text-base font-semibold text-ink outline-none hover:border-solid focus-visible:border-solid focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:font-normal disabled:text-ink-muted md:text-sm"
+          className="h-12 w-full cursor-pointer appearance-none truncate rounded-lg border border-dashed border-control bg-field pr-9 pl-9 text-base font-semibold text-ink outline-none hover:border-solid focus-visible:border-solid focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:font-normal disabled:text-ink-muted md:text-sm"
         >
           <option value="" disabled>
             {pickerLabel}

@@ -1,7 +1,8 @@
+import { Ban, Eye, Pencil } from "lucide-react";
 import { cn } from "cn";
 import { TableCell, TableRow } from "@/components/ui/table";
 import BrandLabel from "@/src/components/ui/atoms/brand-label";
-import ViewButton from "@/src/components/ui/atoms/view-button";
+import IconAction from "@/src/components/ui/atoms/icon-action";
 import StatusBadge from "@/src/features/brands/components/atoms/status-badge";
 import { formatRecipeDate, type Recipe } from "../../utils/recipes";
 
@@ -11,9 +12,11 @@ type RecipeRowProps = {
   showBrand: boolean;
   /** The recipe's page. */
   href: string;
+  onEdit?: (recipe: Recipe) => void;
+  onDeactivate?: (recipe: Recipe) => void;
 };
 
-export default function RecipeRow({ recipe, showBrand, href }: RecipeRowProps) {
+export default function RecipeRow({ recipe, showBrand, href, onEdit, onDeactivate }: RecipeRowProps) {
   const updated = formatRecipeDate(recipe.modifiedAt);
 
   return (
@@ -43,8 +46,16 @@ export default function RecipeRow({ recipe, showBrand, href }: RecipeRowProps) {
       <TableCell className="px-3 py-3 md:px-4">
         <StatusBadge status={recipe.active ? "active" : "inactive"} />
       </TableCell>
-      <TableCell className="py-3 pr-1.5 pl-1 text-right md:pr-2 md:pl-4">
-        <ViewButton label={`View ${recipe.name}`} href={href} />
+      <TableCell className="py-2 pr-1.5 pl-1 md:pr-2 md:pl-4">
+        <div className="flex items-center justify-end gap-0.5">
+          <IconAction icon={Eye} tooltip="View" label={`View ${recipe.name}`} href={href} />
+          {recipe.active && onEdit ? (
+            <IconAction icon={Pencil} tooltip="Edit" label={`Edit ${recipe.name}`} onClick={() => onEdit(recipe)} />
+          ) : <span aria-hidden="true" className="size-8 shrink-0 pointer-coarse:size-11" />}
+          {recipe.active && onDeactivate ? (
+            <IconAction icon={Ban} tooltip="Deactivate" label={`Deactivate ${recipe.name}`} onClick={() => onDeactivate(recipe)} tone="danger" />
+          ) : <span aria-hidden="true" className="size-8 shrink-0 pointer-coarse:size-11" />}
+        </div>
       </TableCell>
     </TableRow>
   );

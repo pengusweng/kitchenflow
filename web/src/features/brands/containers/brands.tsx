@@ -14,11 +14,12 @@ import EditBrandModal from "../components/organisms/edit-brand-modal";
 import { BRANDS_PAGE_SIZE, useBrands } from "../hooks/useBrands";
 import { useDeactivateBrand } from "../hooks/useDeactivateBrand";
 import { toBrand, type Brand, type BrandStatusFilter } from "../utils/brands";
-
-const NO_COUNTS: Record<BrandStatusFilter, number> = { all: 0, active: 0, inactive: 0 };
+import ActionNotice from "@/src/components/ui/molecules/action-notice";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 export default function BrandsPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [status, setStatus] = useState<BrandStatusFilter>("all");
   const search = useDebouncedValue(query.trim());
   const [creating, setCreating] = useState(false);
@@ -26,10 +27,20 @@ export default function BrandsPage() {
   const [viewing, setViewing] = useState<Brand | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  // Edit opened from a table row closes back to the table, not into the brand details.
+  const [editFromRow, setEditFromRow] = useState(false);
+  // Outcome of a row action, shown above the table while no dialog is open to show it.
+  const [rowNotice, setRowNotice] = useState<string | null>(null);
 
   const { deactivate, error: deactivateError, resetError } = useDeactivateBrand((brand) => {
     setViewing(brand); // the modal now shows "Inactive" and hides its actions
+    if (!modalOpen) setRowNotice(`${brand.name} was deactivated and has stopped selling.`);
   });
+
+  function clearMessages() {
+    resetError();
+    setRowNotice(null);
+  }
 
   // A new search or status starts back on page 1.
   const filterKey = `${status}|${search}`;
@@ -37,14 +48,14 @@ export default function BrandsPage() {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useBrands({ status, search, page });
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useBrands({ status, search, page });
 
   const brands = data?.data.map(toBrand) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
 
-  let emptyMessage = "No brands match these filters.";
-  if (error) emptyMessage = error.message;
+  let emptyMessage: React.ReactNode = "No brands match these filters.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
   else if (meta?.counts.all === 0 && !search) emptyMessage = "No brands yet.";
 
   return (
@@ -62,15 +73,29 @@ export default function BrandsPage() {
         onQueryChange={setQuery}
         status={status}
         onStatusChange={setStatus}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
       />
+
+      {modalOpen ? null : <ActionNotice error={deactivateError} message={rowNotice} onDismiss={clearMessages} />}
 
       <BrandsTable
         brands={brands}
         onView={(brand) => {
+          clearMessages();
           setViewing(brand);
           setModalOpen(true);
+        }}
+        onEdit={(brand) => {
+          clearMessages();
+          setViewing(brand);
+          setEditFromRow(true);
+          setEditOpen(true);
+        }}
+        onDeactivate={(brand) => {
+          clearMessages();
+          setViewing(brand);
+          deactivate(brand);
         }}
         loading={isPending}
         refreshing={isPlaceholderData}
@@ -100,6 +125,7 @@ export default function BrandsPage() {
         onEdit={() => {
           resetError();
           setModalOpen(false);
+          setEditFromRow(false);
           setEditOpen(true);
         }}
         error={deactivateError}
@@ -110,12 +136,14 @@ export default function BrandsPage() {
         open={editOpen}
         onOpenChange={(open) => {
           setEditOpen(open);
-          if (!open) setModalOpen(true); // cancel goes back to the brand details
+          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the brand details it came from
         }}
         onSaved={(brand) => {
-          setViewing(toBrand(brand));
+          const saved = toBrand(brand);
+          setViewing(saved);
           setEditOpen(false);
-          setModalOpen(true);
+          if (editFromRow) setRowNotice(`${saved.name} was updated.`);
+          else setModalOpen(true);
         }}
       />
 

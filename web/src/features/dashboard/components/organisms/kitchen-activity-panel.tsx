@@ -89,7 +89,7 @@ export default function KitchenActivityPanel({
               </>
             ) : null}
           </span>
-          <WorkspaceLink href={kitchenHref({ day })} className="-mr-2">Kitchen Overview</WorkspaceLink>
+          <WorkspaceLink href={kitchenHref({ day })} className="-mr-2">Kitchen overview</WorkspaceLink>
         </div>
       </div>
 

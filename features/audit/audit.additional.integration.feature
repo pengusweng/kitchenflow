@@ -33,9 +33,9 @@ Feature: Additional audit integration coverage
   @IT-AUDIT-002
   Scenario: Apply the same audit filters to records and per-outcome counts
     Test Case ID: IT-AUDIT-002
-    Given an authorized session and valid audit filters
+    Given an authorized session and valid audit filters, including several comma-separated actions
     When filtered audit history is requested
-    Then records use every filter, each outcome is counted under every filter except outcome, and all queries share a consistent transaction
+    Then records use every filter (any of the listed actions), each outcome is counted under every filter except outcome, and all queries share a consistent transaction
 
   # Jest: server/src/modules/audit/tests/audit.http.spec.ts
   # Context: Audit list HTTP API

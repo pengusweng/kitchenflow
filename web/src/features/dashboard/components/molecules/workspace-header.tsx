@@ -40,7 +40,7 @@ export default function WorkspaceHeader({
       </div>
 
       <div className="flex w-full items-center justify-between gap-3 sm:w-auto">
-        <p className="min-w-0 text-xs text-ink-muted tabular-nums">
+        <p className="min-w-0 text-xs text-ink-muted">
           {updatedTime && lastUpdatedAt !== null ? (
             <>Updated <time dateTime={new Date(lastUpdatedAt).toISOString()}>{updatedTime}</time></>
           ) : isRefreshing ? "Syncing…" : "Awaiting first update"}

@@ -15,6 +15,8 @@ import { useDayTickets } from "../hooks/useDayTickets";
 import { useHandoffPhotos, useQcHistory } from "../hooks/useTicketDetail";
 import { toKitchenTickets } from "../utils/ticket-records";
 import { countFlagged, filterTickets, TICKET_STAGES, TICKETS_PAGE_SIZE, type TicketStage } from "../utils/tickets";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 const VALID_STAGES = new Set<TicketStage>(TICKET_STAGES);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -35,7 +37,7 @@ export default function KitchenOverviewPage() {
   const dayTickets = useDayTickets(day);
   const tickets = toKitchenTickets(dayTickets.data ?? []);
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const stageParam = searchParams.get("stage")?.toUpperCase();
   const stage: TicketStage | undefined =
     stageParam && VALID_STAGES.has(stageParam as TicketStage) ? (stageParam as TicketStage) : undefined;
@@ -95,10 +97,13 @@ export default function KitchenOverviewPage() {
 
   const narrowed = Boolean(query.trim() || stage);
   const onlyHandedOver = stage === "HANDED_OVER" && !query.trim();
-  let emptyMessage = pastDay ? "No kitchen tickets that day." : "No open tickets. The line is clear.";
+  let emptyMessage: React.ReactNode = pastDay ? "No kitchen tickets that day." : "No open tickets. The line is clear.";
   if (narrowed) emptyMessage = "No tickets match these filters.";
   if (onlyHandedOver) emptyMessage = pastDay ? "Nothing was handed over that day." : "Nothing handed over yet today.";
-  if (dayTickets.error) emptyMessage = dayTickets.error.message;
+  if (dayTickets.error)
+    emptyMessage = (
+      <LoadError message={dayTickets.error.message} onRetry={dayTickets.retryToday} retrying={dayTickets.isRefetching} />
+    );
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -113,7 +118,13 @@ export default function KitchenOverviewPage() {
         onQueryChange={setQuery}
         stage={stage}
         onStageChange={setStage}
-        resultCount={total}
+        resultCount={dayTickets.error ? undefined : total}
+        connection={
+          dayTickets.streamStatus === "reconnecting" || dayTickets.streamStatus === "disconnected"
+            ? dayTickets.streamStatus
+            : undefined
+        }
+        onReconnect={dayTickets.retryToday}
         flaggedCount={flagged}
         onClear={
           narrowed || pastDay

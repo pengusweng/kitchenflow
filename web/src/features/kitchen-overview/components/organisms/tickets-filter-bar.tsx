@@ -17,7 +17,11 @@ type TicketsFilterBarProps = {
   onQueryChange: (query: string) => void;
   stage: TicketStage | undefined;
   onStageChange: (stage: TicketStage | undefined) => void;
-  resultCount: number;
+  /** Set when today's live stream has dropped, so a frozen board never passes for a live one. */
+  connection?: "reconnecting" | "disconnected";
+  onReconnect?: () => void;
+  /** Undefined after a failed load, so the board never claims "0 open tickets" it didn't read. */
+  resultCount?: number;
   /** How many of the results need attention. */
   flaggedCount: number;
   /** Shown when any filter is set. */
@@ -37,11 +41,14 @@ export default function TicketsFilterBar({
   resultCount,
   flaggedCount,
   onClear,
+  connection,
+  onReconnect,
 }: TicketsFilterBarProps) {
   // A past day's board is a record of the whole day, so "all" means every ticket.
   const pastDay = day !== undefined && today !== undefined && day < today;
   let count = `${resultCount} open ${resultCount === 1 ? "ticket" : "tickets"}`;
-  if (stage === "HANDED_OVER") count = `${resultCount} handed over`;
+  if (resultCount === undefined) count = "";
+  else if (stage === "HANDED_OVER") count = `${resultCount} handed over`;
   else if (pastDay && !stage) count = `${resultCount} ${resultCount === 1 ? "ticket" : "tickets"}`;
 
   return (
@@ -62,7 +69,7 @@ export default function TicketsFilterBar({
             <button
               type="button"
               onClick={onClear}
-              className="cursor-pointer rounded-md px-1 text-sm font-semibold whitespace-nowrap text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary/40 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+              className="cursor-pointer rounded-md px-1 text-sm font-semibold whitespace-nowrap text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
             >
               Clear filters
             </button>
@@ -76,6 +83,20 @@ export default function TicketsFilterBar({
               </>
             ) : null}
           </p>
+          {connection ? (
+            <p role="status" className="flex items-center gap-2 text-sm whitespace-nowrap text-primary-ink">
+              {connection === "reconnecting" ? "Reconnecting… times may be behind" : "Live updates stopped"}
+              {connection === "disconnected" && onReconnect ? (
+                <button
+                  type="button"
+                  onClick={onReconnect}
+                  className="cursor-pointer rounded-md px-1 font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  Reconnect
+                </button>
+              ) : null}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

@@ -16,7 +16,7 @@ export default function RoleSelect({ value, onChange }: RoleSelectProps) {
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value ? userRoleSchema.parse(e.target.value) : undefined)}
         aria-label="Filter by role"
-        className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-hairline bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 md:text-sm"
+        className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-control bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 md:text-sm"
       >
         <option value="">All roles</option>
         {userRoleSchema.options.map((role) => (

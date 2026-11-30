@@ -199,6 +199,7 @@ describe("QC history", () => {
 
   test("sums the checks up in one line", () => {
     expect(qcSummary(withChecks())).toBe("Not checked yet");
+    expect(qcSummary(withChecks(), 2)).toBe("Failed QC twice");
     expect(qcSummary(withChecks("IN_PROGRESS"))).toBe("Being checked");
     expect(qcSummary(withChecks("PASSED"))).toBe("Passed first time");
     expect(qcSummary(withChecks("FAILED", "PASSED"))).toBe("Passed on check 2 · failed once");
