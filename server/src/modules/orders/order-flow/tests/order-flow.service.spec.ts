@@ -1,4 +1,4 @@
-import { ConflictException, Logger } from '@nestjs/common';
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import {
   DiscountType,
   OrderChannel,
@@ -33,7 +33,11 @@ describe('OrderFlowService', () => {
     jest.Mock
   >;
   let orderItems: { create: jest.Mock; subtotal: jest.Mock };
-  let payments: { recordPayment: jest.Mock; recordPlatformPayment: jest.Mock };
+  let payments: {
+    recordPayment: jest.Mock;
+    recordPlatformPayment: jest.Mock;
+    refund: jest.Mock;
+  };
   let discounts: { apply: jest.Mock };
   let tickets: {
     createForOrder: jest.Mock;
@@ -90,6 +94,10 @@ describe('OrderFlowService', () => {
     payments = {
       recordPayment: step('payments.recordPayment', { payment_id: 'payment' }),
       recordPlatformPayment: step('payments.recordPlatformPayment', {}),
+      refund: step('payments.refund', {
+        payment_id: 'payment',
+        refund_reason: 'Wrong order served.',
+      }),
     };
     discounts = {
       apply: step('discounts.apply', { order_discount_id: 'discount' }),
@@ -315,6 +323,49 @@ describe('OrderFlowService', () => {
       ).resolves.toEqual({ order_discount_id: 'discount' });
       expect(discounts.apply).toHaveBeenCalledWith(dto, orderId, actorId, tx);
       expect(calls).toEqual(['begin', 'discounts.apply', 'commit']);
+    });
+
+    it('UT-OFL-012: validates the order exists and refunds its payment in one transaction', async () => {
+      const dto = { refund_reason: 'Wrong order served.' };
+
+      await expect(service.refund(orderId, actorId, dto)).resolves.toEqual({
+        payment_id: 'payment',
+        refund_reason: 'Wrong order served.',
+      });
+      expect(orders.findOne).toHaveBeenCalledWith(orderId, tx);
+      expect(payments.refund).toHaveBeenCalledWith(orderId, actorId, dto, tx);
+      expect(calls).toEqual([
+        'begin',
+        'orders.findOne',
+        'payments.refund',
+        'commit',
+      ]);
+    });
+
+    it('UT-OFL-013: does not call payments.refund when the order does not exist', async () => {
+      const error = new NotFoundException({ code: 'ORDER_NOT_FOUND' });
+      orders.findOne.mockRejectedValue(error);
+
+      await expect(
+        service.refund(orderId, actorId, {
+          refund_reason: 'Wrong order served.',
+        }),
+      ).rejects.toBe(error);
+      expect(payments.refund).not.toHaveBeenCalled();
+      expect(calls).not.toContain('commit');
+    });
+
+    it('UT-OFL-014: does not commit when payments.refund fails', async () => {
+      const error = new ConflictException({ code: 'ORDER_ALREADY_REFUNDED' });
+      payments.refund.mockRejectedValue(error);
+
+      await expect(
+        service.refund(orderId, actorId, {
+          refund_reason: 'Wrong order served.',
+        }),
+      ).rejects.toBe(error);
+      expect(orders.findOne).toHaveBeenCalledWith(orderId, tx);
+      expect(calls).not.toContain('commit');
     });
   });
 });

@@ -18,3 +18,11 @@ Feature: Senior citizen and PWD discounts against PostgreSQL
     When discounts are requested with an unknown type, a blank ID number, a blank name, an extra field, an invalid order UUID, by kitchen staff, for the draft and for the GrabFood order
     Then each returns 400, 403, ORDER_NOT_CONFIRMED or DISCOUNT_NOT_ALLOWED_FOR_PLATFORM
     And no discount is saved and the confirmed order's total stays 250
+
+  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  @IT-DSC-003
+  Scenario: Payment reads carry the order's discount
+    Given a confirmed takeaway order with a PWD discount paid in cash and a confirmed takeaway order paid without one
+    When a supervisor reads the discounted payment by order, the plain payment by ID and the payment list
+    Then the discounted payment shows its type, holder name, VAT exemption of 26.79 and discount of 44.64 without the ID number
+    And the plain payment shows discount null

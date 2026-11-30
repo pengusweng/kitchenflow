@@ -205,3 +205,43 @@ Feature: Payment creation rules
     Given 11 payments match the filters, 9 cash totalling 6213.25 pesos and 2 card totalling 1469 pesos
     When a page of one payment is listed
     Then the summary totals 7682.25 pesos and lists each method's count and amount
+
+  @UT-PAY-025
+  Scenario Outline: Find a payment with its order's discount
+    Given a saved payment whose order has <discount>
+    When the payment is looked up
+    Then the repository returns the payment with the receiver's name and <result>, selecting the discount without the ID number
+    Examples:
+      | discount    | result             |
+      | a discount  | that discount      |
+      | no discount | a null discount    |
+
+  @UT-PAY-026
+  Scenario: List payments with their orders' discounts
+    Given one listed payment whose order has a discount and one whose order has none
+    When payments are listed
+    Then each payment carries its discount or null, without the raw order or receiver
+
+  @UT-PAY-027
+  Scenario: Guard payment refund writes against already refunded rows
+    Given a payment ID, order ID, actor ID and refund reason
+    When the repository records the refund
+    Then it updates the payment only where refunded_at and refunded_by_id are null
+
+  @UT-PAY-028
+  Scenario: Refund a payment and mark the order refunded in the caller's transaction
+    Given a paid order with an unrefunded payment and an open transaction
+    When the payment is refunded inside that transaction
+    Then the service records the refund and marks the order REFUNDED in that same transaction
+
+  @UT-PAY-029
+  Scenario: Reject refunding an order with no payment
+    Given an order with no payment record
+    When a refund is requested
+    Then the service returns PAYMENT_NOT_FOUND without writing a refund or updating the order
+
+  @UT-PAY-030
+  Scenario: Reject refunding an already refunded payment
+    Given an order whose payment already has a refunded_at timestamp
+    When a refund is requested
+    Then the service returns ORDER_ALREADY_REFUNDED without writing a refund or updating the order

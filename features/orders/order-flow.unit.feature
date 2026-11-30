@@ -68,3 +68,21 @@ Feature: Order flow transactions
     Given a completed order whose ticket was handed over
     When it is cancelled with a reason
     Then the service returns ORDER_ALREADY_COMPLETED without touching the ticket or notifying the kitchen
+
+  @UT-OFL-012
+  Scenario: Validate the order and refund its payment in one transaction
+    Given an existing paid order
+    When it is refunded with a reason
+    Then one transaction validates the order exists and refunds its payment
+
+  @UT-OFL-013
+  Scenario: Stop before refunding when the order does not exist
+    Given no order matches the requested ID
+    When a refund is requested
+    Then the service returns ORDER_NOT_FOUND without calling payments or committing
+
+  @UT-OFL-014
+  Scenario: Do not commit when refunding the payment fails
+    Given an order whose payment refund fails
+    When a refund is requested
+    Then the error is returned and the transaction does not commit

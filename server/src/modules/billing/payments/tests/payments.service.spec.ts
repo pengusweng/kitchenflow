@@ -26,8 +26,13 @@ describe('PaymentsService', () => {
     create: jest.Mock;
     findOne: jest.Mock;
     findAll: jest.Mock;
+    refund: jest.Mock;
   };
-  let ordersService: { findOne: jest.Mock; markPaid: jest.Mock };
+  let ordersService: {
+    findOne: jest.Mock;
+    markPaid: jest.Mock;
+    markRefunded: jest.Mock;
+  };
   let service: PaymentsService;
 
   // Non-cash payments carry a reference by default, as the service requires.
@@ -104,10 +109,12 @@ describe('PaymentsService', () => {
       findAll: jest
         .fn()
         .mockResolvedValue({ payments: [], total: 0, byMethod: [] }),
+      refund: jest.fn(),
     };
     ordersService = {
       findOne: jest.fn().mockResolvedValue(order()),
       markPaid: jest.fn().mockResolvedValue({}),
+      markRefunded: jest.fn().mockResolvedValue({}),
     };
     service = new PaymentsService(
       paymentsRepository as unknown as PaymentsRepository,
@@ -503,6 +510,70 @@ describe('PaymentsService', () => {
         response: { code: 'PAGINATION_UNSUPPORTED_RANGE' },
       });
       expect(paymentsRepository.findAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('refund', () => {
+    const actorId = 'supervisor';
+    const dto = { refund_reason: 'Wrong order served.' };
+    const existingPayment = {
+      payment_id: 'payment',
+      order_id: orderId,
+      refunded_at: null,
+    };
+
+    it("UT-PAY-028: refunds a paid payment and marks the order REFUNDED in the caller's transaction", async () => {
+      const refundedPayment = {
+        ...existingPayment,
+        refunded_by_id: actorId,
+        refund_reason: dto.refund_reason,
+        refunded_at: new Date('2026-11-30T15:00:00.000Z'),
+      };
+      paymentsRepository.findOne.mockResolvedValue(existingPayment);
+      paymentsRepository.refund.mockResolvedValue(refundedPayment);
+
+      await expect(service.refund(orderId, actorId, dto, tx)).resolves.toEqual(
+        refundedPayment,
+      );
+      expect(paymentsRepository.findOne).toHaveBeenCalledWith(
+        { order_id: orderId },
+        tx,
+      );
+      expect(paymentsRepository.refund).toHaveBeenCalledWith(
+        orderId,
+        existingPayment.payment_id,
+        actorId,
+        dto.refund_reason,
+        tx,
+      );
+      expect(ordersService.markRefunded).toHaveBeenCalledWith(orderId, tx);
+    });
+
+    it('UT-PAY-029: rejects refunding an order with no payment as PAYMENT_NOT_FOUND without writing', async () => {
+      paymentsRepository.findOne.mockResolvedValue(null);
+      const result = service.refund(orderId, actorId, dto, tx);
+
+      await expect(result).rejects.toBeInstanceOf(NotFoundException);
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'PAYMENT_NOT_FOUND' },
+      });
+      expect(paymentsRepository.refund).not.toHaveBeenCalled();
+      expect(ordersService.markRefunded).not.toHaveBeenCalled();
+    });
+
+    it('UT-PAY-030: rejects refunding an already refunded payment as ORDER_ALREADY_REFUNDED without writing', async () => {
+      paymentsRepository.findOne.mockResolvedValue({
+        ...existingPayment,
+        refunded_at: new Date('2026-11-30T14:00:00.000Z'),
+      });
+      const result = service.refund(orderId, actorId, dto, tx);
+
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'ORDER_ALREADY_REFUNDED' },
+      });
+      expect(paymentsRepository.refund).not.toHaveBeenCalled();
+      expect(ordersService.markRefunded).not.toHaveBeenCalled();
     });
   });
 });

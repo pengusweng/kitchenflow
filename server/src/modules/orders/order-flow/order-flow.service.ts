@@ -8,7 +8,10 @@ import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
 import { KitchenTicketService } from '../../kitchen/kitchen-ticket/kitchen-ticket.service';
 import { isPlatformChannel } from '../../billing/payments/payment-rules';
-import { CreatePaymentDTO } from '../../billing/payments/dto/payment.dto';
+import {
+  CreatePaymentDTO,
+  RefundPaymentDTO,
+} from '../../billing/payments/dto/payment.dto';
 import { ApplyDiscountDTO } from '../../billing/discounts/dto/apply-discount.dto';
 
 @Injectable()
@@ -118,6 +121,15 @@ export class OrderFlowService {
   async pay(orderId: string, actorId: string, dto: CreatePaymentDTO) {
     return this.prisma.$transaction(async (tx) => {
       return this.payment.recordPayment(dto, orderId, actorId, tx);
+    });
+  }
+
+  /** Validates the order exists and refunds its payment, all or nothing. */
+  async refund(orderId: string, actorId: string, dto: RefundPaymentDTO) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.ordersService.findOne(orderId, tx);
+
+      return this.payment.refund(orderId, actorId, dto, tx);
     });
   }
 

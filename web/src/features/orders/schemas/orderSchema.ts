@@ -4,6 +4,7 @@ export const orderChannelSchema = z.enum(["DINE_IN", "TAKEAWAY", "GRABFOOD", "FO
 export const orderStatusSchema = z.enum(["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"]);
 export const paymentStatusSchema = z.enum(["UNPAID", "PAID", "REFUNDED"]);
 export const paymentMethodSchema = z.enum(["CASH", "E_WALLET", "CARD", "PLATFORM_SETTLED"]);
+export const discountTypeSchema = z.enum(["SENIOR_CITIZEN", "PWD"]);
 
 // IDs are Postgres uuid columns; z.guid() accepts any UUID shape (seeded IDs aren't always v4).
 const id = z.guid();
@@ -87,12 +88,24 @@ export const orderDetailSchema = z.object({
 export const orderPaymentSchema = z.object({
   payment_method: paymentMethodSchema,
   payment_reference: z.string().nullable(),
+  /** What the customer paid: the order total, after any discount. */
+  amount: money,
+  /** The order's senior or PWD discount, or null without one. */
+  discount: z
+    .object({
+      discount_type: discountTypeSchema,
+      holder_name: z.string(),
+      vat_exempt_amount: money,
+      discount_amount: money,
+    })
+    .nullable(),
 });
 
 export type OrderChannel = z.infer<typeof orderChannelSchema>;
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+export type DiscountType = z.infer<typeof discountTypeSchema>;
 export type OrderPaymentRecord = z.infer<typeof orderPaymentSchema>;
 export type OrderSummaryRecord = z.infer<typeof orderSummarySchema>;
 export type OrdersPage = z.infer<typeof ordersPageSchema>;

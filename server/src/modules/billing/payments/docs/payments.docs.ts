@@ -22,6 +22,23 @@ const paymentExample = {
   created_at: '2026-11-27T04:15:00.000Z',
 };
 
+// Reads add the order's senior or PWD discount, or null when it has none.
+const paymentReadExample = {
+  ...paymentExample,
+  amount: '178.57',
+  amount_tendered: '200.00',
+  discount: {
+    discount_type: 'SENIOR_CITIZEN',
+    holder_name: 'Juan Dela Cruz',
+    vat_exempt_amount: '26.79',
+    discount_amount: '44.64',
+    applied_at: '2026-11-27T04:10:00.000Z',
+  },
+};
+
+const DISCOUNT_NOTE =
+  "Each payment carries its order's discount (type, holder name, VAT exemption, discount amount and applied_at), or discount: null when the order has none. The amount is already the discounted total.";
+
 const idParam = (description: string) =>
   ApiParam({ name: 'id', format: 'uuid', description });
 
@@ -56,12 +73,47 @@ export function CreatePaymentDocs() {
   );
 }
 
+export function RefundPaymentDocs() {
+  return applyDecorators(
+    ApiOperation({
+      summary:
+        "Record a full refund for an order's payment (supervisors and superadmins).",
+      description:
+        'Records a full refund on the order payment with a required refund_reason and marks the order payment_status as REFUNDED in one transaction. Returns 404 ORDER_NOT_FOUND or PAYMENT_NOT_FOUND if missing, and 409 ORDER_ALREADY_REFUNDED if already refunded.',
+    }),
+    ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
+    ApiResponse({
+      status: 200,
+      description: 'The refunded payment.',
+      content: {
+        'application/json': {
+          example: {
+            ...paymentExample,
+            refunded_by_id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+            refund_reason: 'Wrong order served.',
+            refunded_at: '2026-11-30T15:00:00.000Z',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Order or payment not found.',
+    }),
+    ApiResponse({
+      status: 409,
+      description: 'Order payment is already refunded.',
+    }),
+  );
+}
+
 export function FindAllPaymentsDocs() {
   return applyDecorators(
     ApiOperation({
       summary: 'List payments (supervisors and superadmins).',
       description:
-        'Supports page, limit, payment_method, order_channel, received_by_id, from and to (Asia/Manila paid dates), search (reference, order code or receiver), sortBy and sortOrder. Without sortBy the most recent payments come first. meta.summary totals every matching payment, across all pages, overall and by method.',
+        'Supports page, limit, payment_method, order_channel, received_by_id, from and to (Asia/Manila paid dates), search (reference, order code or receiver), sortBy and sortOrder. Without sortBy the most recent payments come first. meta.summary totals every matching payment, across all pages, overall and by method. ' +
+        DISCOUNT_NOTE,
     }),
     ApiResponse({
       status: 200,
@@ -73,16 +125,16 @@ export function FindAllPaymentsDocs() {
             populated: {
               summary: 'One matching payment',
               value: {
-                data: [paymentExample],
+                data: [paymentReadExample],
                 meta: {
                   page: 1,
                   limit: 10,
                   total: 1,
                   totalPages: 1,
                   summary: {
-                    amount: '250.00',
+                    amount: '178.57',
                     by_method: [
-                      { payment_method: 'CASH', count: 1, amount: '250.00' },
+                      { payment_method: 'CASH', count: 1, amount: '178.57' },
                     ],
                   },
                 },
@@ -112,12 +164,13 @@ export function FindPaymentByOrderDocs() {
   return applyDecorators(
     ApiOperation({
       summary: "Get an order's payment (supervisors and superadmins).",
+      description: DISCOUNT_NOTE,
     }),
     idParam('Order UUID.'),
     ApiResponse({
       status: 200,
       description: 'The payment for the order.',
-      content: { 'application/json': { example: paymentExample } },
+      content: { 'application/json': { example: paymentReadExample } },
     }),
     ApiResponse({
       status: 404,
@@ -128,12 +181,15 @@ export function FindPaymentByOrderDocs() {
 
 export function FindOnePaymentDocs() {
   return applyDecorators(
-    ApiOperation({ summary: 'Get a payment (supervisors and superadmins).' }),
+    ApiOperation({
+      summary: 'Get a payment (supervisors and superadmins).',
+      description: DISCOUNT_NOTE,
+    }),
     idParam('Payment UUID.'),
     ApiResponse({
       status: 200,
       description: 'The payment.',
-      content: { 'application/json': { example: paymentExample } },
+      content: { 'application/json': { example: paymentReadExample } },
     }),
     ApiResponse({ status: 404, description: 'Payment not found.' }),
   );
