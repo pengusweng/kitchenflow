@@ -148,7 +148,7 @@ export default function CreateStaffModal({ open, onOpenChange, onCreated }: Crea
                         onBlur={field.handleBlur}
                         aria-invalid={Boolean(error)}
                         aria-describedby={fieldMessageId("create-role", Boolean(error))}
-                        className={`h-12 w-full cursor-pointer appearance-none rounded-lg border border-input bg-field pr-11 pl-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 ${
+                        className={`h-12 w-full cursor-pointer appearance-none rounded-lg border border-control bg-field pr-11 pl-3 text-base outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 ${
                           field.state.value ? "text-ink" : "text-ink-muted"
                         }`}
                       >

@@ -18,6 +18,8 @@
   --color-field: var(--field);
   --color-surface-hover: var(--surface-hover);
   --color-hairline: var(--hairline);
+  /* Outline of a form control: text boxes, selects, switches. ≥3:1 against field and page (WCAG 1.4.11). */
+  --color-control: var(--control);
   --color-rail: var(--rail);
   --color-rail-line: var(--rail-line);
   --color-rail-muted: var(--rail-muted);
@@ -145,6 +147,7 @@
   --field: #ffffff;
   --surface-hover: #f6efe8;
   --hairline: #e3d8cc;
+  --control: #76849a;
   /* The navy rail is the same in both themes; only the page moves around it. */
   --rail: rgb(25, 41, 62);
   --rail-line: #30445a;
@@ -188,6 +191,7 @@
   --field: oklch(0.23 0.03 255);
   --surface-hover: oklch(1 0 0 / 0.07);
   --hairline: oklch(1 0 0 / 0.1);
+  --control: oklch(0.6 0.03 255);
   --rail-pill: oklch(0.9 0.022 75);
   --rail-pill-ink: oklch(0.22 0.035 255);
 }

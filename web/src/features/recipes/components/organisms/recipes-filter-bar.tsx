@@ -18,7 +18,8 @@ type RecipesFilterBarProps = {
   brands: MenuBrand[];
   brand: string | undefined;
   onBrandChange: (brand: string | undefined) => void;
-  resultCount: number;
+  /** Announced to screen readers; the table footer shows it on screen. Undefined after a failed load. */
+  resultCount?: number;
   /** Shown when any filter is set. */
   onClear?: () => void;
 };
@@ -61,13 +62,13 @@ export default function RecipesFilterBar({
             <button
               type="button"
               onClick={onClear}
-              className="cursor-pointer rounded-md px-1 text-sm font-semibold whitespace-nowrap text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary/40 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+              className="cursor-pointer rounded-md px-1 text-sm font-semibold whitespace-nowrap text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
             >
               Clear filters
             </button>
           ) : null}
-          <p aria-live="polite" className="text-sm whitespace-nowrap text-ink-muted tabular-nums">
-            {resultCount} {resultCount === 1 ? "recipe" : "recipes"}
+          <p aria-live="polite" className="sr-only">
+            {resultCount === undefined ? "" : `${resultCount} ${resultCount === 1 ? "recipe" : "recipes"}`}
           </p>
         </div>
       </div>

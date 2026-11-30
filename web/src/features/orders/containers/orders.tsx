@@ -5,6 +5,7 @@ import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 import { replaceSearchParams } from "@/src/lib/search-params";
 import OrderDetailModal from "../components/organisms/order-detail-modal";
 import OrdersFilterBar from "../components/organisms/orders-filter-bar";
@@ -19,24 +20,16 @@ import {
   type OrderSummary,
   type PaymentStatus,
 } from "../utils/orders";
+import LoadError from "@/src/components/ui/molecules/load-error";
 
 const VALID_STATUS = new Set<OrderStatusFilter>(["all", "DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"]);
 const VALID_PAYMENT = new Set<PaymentStatus>(["PAID", "UNPAID", "REFUNDED"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-const NO_COUNTS: Record<OrderStatusFilter, number> = {
-  all: 0,
-  DRAFT: 0,
-  CONFIRMED: 0,
-  PREPARING: 0,
-  COMPLETED: 0,
-  CANCELLED: 0,
-};
-
 export default function OrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const search = useDebouncedValue(query.trim());
   const today = useTodayInManila();
 
@@ -44,12 +37,18 @@ export default function OrdersPage() {
   const status: OrderStatusFilter = rawStatus && VALID_STATUS.has(rawStatus as OrderStatusFilter) ? (rawStatus as OrderStatusFilter) : "all";
   const rawPayment = searchParams.get("payment")?.toUpperCase();
   const payment: PaymentStatus | undefined = rawPayment && VALID_PAYMENT.has(rawPayment as PaymentStatus) ? (rawPayment as PaymentStatus) : undefined;
+  // Like Payments: no dates in the URL means today; ?dates=all is the explicit "every day".
+  const allDates = searchParams.get("dates") === "all";
   const fromParam = searchParams.get("from");
   const toParam = searchParams.get("to");
-  const dates: { from?: string; to?: string } = {
+  const explicit = {
     ...(fromParam && DATE_RE.test(fromParam) ? { from: fromParam } : {}),
     ...(toParam && DATE_RE.test(toParam) ? { to: toParam } : {}),
   };
+  const hasExplicit = Boolean(explicit.from || explicit.to);
+  const dates: { from?: string; to?: string } =
+    hasExplicit || allDates ? explicit : today ? { from: today, to: today } : {};
+  const datesReady = hasExplicit || allDates || today !== undefined;
 
   function setStatus(next: OrderStatusFilter) {
     replaceSearchParams(searchParams, (params) => {
@@ -67,10 +66,12 @@ export default function OrdersPage() {
 
   function setDates(next: { from?: string; to?: string }) {
     replaceSearchParams(searchParams, (params) => {
+      params.delete("from");
+      params.delete("to");
+      params.delete("dates");
       if (next.from) params.set("from", next.from);
-      else params.delete("from");
       if (next.to) params.set("to", next.to);
-      else params.delete("to");
+      if (!next.from && !next.to) params.set("dates", "all");
     });
   }
 
@@ -84,13 +85,14 @@ export default function OrdersPage() {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useOrders({
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useOrders({
     page,
     status: status === "all" ? undefined : status,
     search,
     payment,
     from: dates.from,
     to: dates.to,
+    enabled: datesReady,
   });
   const detail = useOrder(viewing, modalOpen);
   const viewingPayment = useOrderPayment(viewing, modalOpen);
@@ -98,11 +100,15 @@ export default function OrdersPage() {
   const orders = data?.data.map(toOrderSummary) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const filtered = Boolean(query.trim() || payment || dates.from || dates.to || status !== "all");
+  const filtered = Boolean(query.trim() || payment || status !== "all");
+  const changed = filtered || hasExplicit || allDates;
 
-  let emptyMessage = "No orders match these filters.";
-  if (error) emptyMessage = error.message;
-  else if (!filtered) emptyMessage = "No orders yet.";
+  let emptyMessage: React.ReactNode = filtered
+    ? "No orders match these filters."
+    : !hasExplicit && !allDates
+      ? "No orders yet today."
+      : "No orders in this period.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -118,21 +124,15 @@ export default function OrdersPage() {
         maxDate={today}
         status={status}
         onStatusChange={setStatus}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
         onClear={
-          filtered
+          changed
             ? () => {
                 setQuery("");
                 replaceSearchParams(searchParams, (params) => {
-                  params.delete("payment");
-                  params.delete("from");
-                  params.delete("to");
-                  params.delete("status");
+                  for (const key of ["q", "payment", "from", "to", "dates", "status"]) params.delete(key);
                 });
-                setPayment(undefined);
-                setDates({});
-                setStatus("all");
               }
             : undefined
         }
@@ -144,7 +144,7 @@ export default function OrdersPage() {
           setViewing(order);
           setModalOpen(true);
         }}
-        loading={isPending}
+        loading={isPending && !error}
         refreshing={isPlaceholderData}
         skeletonRows={orders.length || ORDERS_PAGE_SIZE}
         emptyMessage={emptyMessage}

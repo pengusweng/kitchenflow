@@ -14,7 +14,7 @@ type StaffTableProps = {
   loading?: boolean;
   refreshing?: boolean;
   skeletonRows?: number;
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   footer?: ReactNode;
 };
 
@@ -31,6 +31,7 @@ export default function StaffTable({
 }: StaffTableProps) {
   return (
     <DataTable
+      label="Staff accounts"
       columnCount={COLUMN_COUNT}
       loading={loading}
       refreshing={refreshing}

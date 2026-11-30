@@ -223,6 +223,8 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
         </>
       ) : (
         <>
+          {/* What needs doing comes before the brand roll call. */}
+          {kitchenSection}
           <BrandOperationsSection
             mode="operations"
             rows={data.brandOperations}
@@ -232,7 +234,6 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
             menuError={data.unavailableItems.isError}
             onRetry={data.refreshAll}
           />
-          {kitchenSection}
         </>
       )}
     </div>

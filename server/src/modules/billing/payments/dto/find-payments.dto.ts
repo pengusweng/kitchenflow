@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { PaymentMethod } from '@prisma/client';
+import { OrderChannel, PaymentMethod } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
@@ -36,7 +36,7 @@ export class FindPaymentsDTO extends PaginationDTO {
     maxLength: 100,
     example: 'juan GC-1234',
     description:
-      "Case-insensitive partial match on payment_reference and the receiver's username, first_name, and last_name. Each space-separated term must match at least one of those fields.",
+      "Case-insensitive partial match on payment_reference, the order's order_code, and the receiver's username, first_name, and last_name. Each space-separated term must match at least one of those fields.",
   })
   search?: string;
 
@@ -49,6 +49,17 @@ export class FindPaymentsDTO extends PaginationDTO {
     description: 'Only return payments made with this method.',
   })
   payment_method?: PaymentMethod;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsEnum(OrderChannel, {
+    message: `order_channel must be one of: ${Object.values(OrderChannel).join(', ')}.`,
+  })
+  @ApiPropertyOptional({
+    enum: OrderChannel,
+    description:
+      'Only return payments for orders placed on this channel, e.g. GRABFOOD to separate GrabFood from foodpanda settlements.',
+  })
+  order_channel?: OrderChannel;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsUUID('all', { message: 'received_by_id must be a valid UUID.' })

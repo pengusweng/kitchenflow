@@ -119,7 +119,8 @@ export class PaymentsService {
       `Listing all payments: skip=${skip}, take=${limit}, filters=${JSON.stringify(filters)}`,
     );
 
-    const { payments, total } = await this.paymentsRepository.findAll(dto);
+    const { payments, total, byMethod } =
+      await this.paymentsRepository.findAll(dto);
 
     this.logger.log(
       `Listed payments with filters=${JSON.stringify(filters)}, returned=${payments.length}, total=${total}`,
@@ -132,6 +133,14 @@ export class PaymentsService {
         limit: limit,
         total,
         totalPages: Math.ceil(total / dto.limit),
+        // Across every page of the filter, so supervisors can reconcile the drawer.
+        summary: {
+          amount: byMethod.reduce(
+            (sum, group) => sum.plus(group.amount),
+            new Prisma.Decimal(0),
+          ),
+          by_method: byMethod,
+        },
       },
     };
   }

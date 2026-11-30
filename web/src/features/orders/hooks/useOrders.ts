@@ -4,11 +4,13 @@ import { ORDERS_PAGE_SIZE, toOrderPayment, type OrderSummary } from "../utils/or
 
 // One request per page. The previous page stays in `data` (isPlaceholderData)
 // until the requested one arrives, so counts and totals don't blank out.
-export function useOrders({ page, ...filters }: OrderListFilters & { page: number }) {
+// `enabled` waits for the default date range, which needs the client's clock.
+export function useOrders({ page, enabled = true, ...filters }: OrderListFilters & { page: number; enabled?: boolean }) {
   return useQuery({
     queryKey: ["orders", { ...filters, page, limit: ORDERS_PAGE_SIZE }],
     queryFn: () => getOrders({ ...filters, page, limit: ORDERS_PAGE_SIZE }),
     placeholderData: keepPreviousData,
+    enabled,
     retry: false,
   });
 }

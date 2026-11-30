@@ -28,6 +28,9 @@ export default function OrderSkeletonRow({ index }: { index: number }) {
       <TableCell className="hidden px-4 py-3 md:table-cell">
         <SkeletonBar className="w-12" />
       </TableCell>
+      <TableCell className="px-3 py-3 md:px-4">
+        <SkeletonBar className="ml-auto w-16" />
+      </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
         <span className="ml-auto block h-8 w-16 rounded-md bg-ink/8" />
       </TableCell>

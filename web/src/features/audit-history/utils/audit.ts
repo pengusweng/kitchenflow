@@ -31,6 +31,8 @@ export type AuditEntry = {
   entity: string;
   entityType: string;
   entityId: string | null;
+  /** What was touched, in words: "Spicy Bulgogi Bowl", "Juan Dela Cruz", "GC-00104". Null when the log can't say. */
+  target: string | null;
   outcome: AuditOutcome;
   reason: { code: string; text: string } | null;
   /** "created" lists every recorded field; "updated" only the ones that changed. */
@@ -208,6 +210,14 @@ function formatValue(field: string, value: unknown): string | null {
   return JSON.stringify(value);
 }
 
+/** Names the record from its own snapshot, so the list can say which one without opening it. */
+function targetOf(before: AuditSnapshot | null, after: AuditSnapshot | null): string | null {
+  const snap = { ...before, ...after };
+  const text = (key: string) => (typeof snap[key] === "string" && snap[key] ? (snap[key] as string) : null);
+  const person = [text("first_name"), text("last_name")].filter(Boolean).join(" ");
+  return text("name") ?? (person || null) ?? text("order_code") ?? text("username") ?? text("code");
+}
+
 function toChanges(before: AuditSnapshot | null, after: AuditSnapshot | null): Pick<AuditEntry, "changeKind" | "changes"> {
   if (!before && !after) return { changeKind: null, changes: [] };
   const fields = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
@@ -241,6 +251,7 @@ export function toAuditEntry(log: AuditLog): AuditEntry {
     entity: ENTITY_LABEL[log.entity_type] ?? humanize(log.entity_type),
     entityType: log.entity_type,
     entityId: log.entity_id,
+    target: targetOf(log.before_data, log.after_data),
     outcome: OUTCOME[log.outcome],
     reason: log.reason ? { code: log.reason, text: reasonText(log.reason) } : null,
     ...toChanges(log.before_data, log.after_data),

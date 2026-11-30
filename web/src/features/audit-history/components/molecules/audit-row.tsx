@@ -20,7 +20,10 @@ export default function AuditRow({ entry, onView }: AuditRowProps) {
           </time>
           {/* Narrow screens drop the Actor and Action columns; both ride along here instead. */}
           <span className={`font-semibold md:hidden ${entry.actor ? "text-ink" : "text-ink-muted"}`}>{actor}</span>
-          <span className="text-ink-muted md:hidden">{entry.action}</span>
+          <span className="text-ink-muted md:hidden">
+            {entry.action}
+            {entry.target ? <span className="text-ink"> · {entry.target}</span> : null}
+          </span>
         </div>
       </TableCell>
       <TableCell
@@ -29,13 +32,17 @@ export default function AuditRow({ entry, onView }: AuditRowProps) {
         {actor}
       </TableCell>
       <TableCell className={`hidden px-4 py-3 text-ink-muted md:table-cell xl:whitespace-normal ${CLUSTER}`}>
-        {entry.action}
+        <span className="flex flex-col gap-0.5">
+          {entry.action}
+          {/* Which record, so finding "who changed the bulgogi price" doesn't mean opening every row. */}
+          {entry.target ? <span className="text-ink">{entry.target}</span> : null}
+        </span>
       </TableCell>
       <TableCell className="px-3 py-3 md:px-4">
         <OutcomeBadge outcome={entry.outcome} />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 text-right md:pr-2 md:pl-4">
-        <ViewButton label={`View ${entry.action} by ${actor}`} onClick={() => onView?.(entry)} />
+        <ViewButton label={`View ${entry.action}${entry.target ? ` of ${entry.target}` : ""} by ${actor}`} onClick={() => onView?.(entry)} />
       </TableCell>
     </TableRow>
   );

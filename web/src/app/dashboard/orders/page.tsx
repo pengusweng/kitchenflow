@@ -1,11 +1,17 @@
-import { Suspense } from "react";
+import RequireRole from "@/src/features/auth/components/require-role";
+import { ORDER_ROLES } from "@/src/features/auth/utils/webRoles";
 import OrdersPage from "@/src/features/orders/containers/orders";
 
-// Orders reads initial filter parameters from the URL (?from, ?to, ?payment, ?brand, ?status).
+// Reads ?from, ?to, ?payment, ?status from the URL.
 export default function Orders() {
   return (
-    <Suspense fallback={null}>
+    <RequireRole
+      roles={ORDER_ROLES}
+      title="Orders"
+      heading="Only supervisors and superadmins can view orders"
+      body="Ask a supervisor if you need the details of an order."
+    >
       <OrdersPage />
-    </Suspense>
+    </RequireRole>
   );
 }

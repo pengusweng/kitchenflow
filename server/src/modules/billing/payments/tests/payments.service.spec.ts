@@ -101,7 +101,9 @@ describe('PaymentsService', () => {
           }),
       ),
       findOne: jest.fn(),
-      findAll: jest.fn().mockResolvedValue({ payments: [], total: 0 }),
+      findAll: jest
+        .fn()
+        .mockResolvedValue({ payments: [], total: 0, byMethod: [] }),
     };
     ordersService = {
       findOne: jest.fn().mockResolvedValue(order()),
@@ -417,6 +419,7 @@ describe('PaymentsService', () => {
       paymentsRepository.findAll.mockResolvedValue({
         payments: page,
         total: 25,
+        byMethod: [],
       });
       const dto = query({
         page: 2,
@@ -424,7 +427,7 @@ describe('PaymentsService', () => {
         payment_method: PaymentMethod.CASH,
       });
 
-      await expect(service.findAll(dto)).resolves.toEqual({
+      await expect(service.findAll(dto)).resolves.toMatchObject({
         data: page,
         meta: { page: 2, limit: 10, total: 25, totalPages: 3 },
       });
@@ -432,10 +435,39 @@ describe('PaymentsService', () => {
     });
 
     it('UT-PAY-010: returns an empty page when nothing matches', async () => {
-      await expect(service.findAll(query())).resolves.toEqual({
+      const result = await service.findAll(query());
+
+      expect(result).toMatchObject({
         data: [],
         meta: { page: 1, limit: 10, total: 0, totalPages: 0 },
       });
+      expect(result.meta.summary.amount.toFixed(2)).toBe('0.00');
+      expect(result.meta.summary.by_method).toEqual([]);
+    });
+
+    it('UT-PAY-024: totals every matching payment by method, not just the page', async () => {
+      const byMethod = [
+        {
+          payment_method: PaymentMethod.CARD,
+          count: 2,
+          amount: new Prisma.Decimal('1469.00'),
+        },
+        {
+          payment_method: PaymentMethod.CASH,
+          count: 9,
+          amount: new Prisma.Decimal('6213.25'),
+        },
+      ];
+      paymentsRepository.findAll.mockResolvedValue({
+        payments: [{ payment_id: 'payment-0' }],
+        total: 11,
+        byMethod,
+      });
+
+      const { meta } = await service.findAll(query({ page: 1, limit: 1 }));
+
+      expect(meta.summary.amount.toFixed(2)).toBe('7682.25');
+      expect(meta.summary.by_method).toEqual(byMethod);
     });
 
     it('UT-PAY-011: rejects a from date after the to date without querying', async () => {

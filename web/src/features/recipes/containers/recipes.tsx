@@ -15,6 +15,8 @@ import RecipesTable from "../components/organisms/recipes-table";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
 import { useRecipes } from "../hooks/useRecipes";
 import { RECIPES_PAGE_SIZE, toRecipe, type RecipeSort, type RecipeStatusFilter } from "../utils/recipes";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 // Every brand by default, most recently updated first. Picking a brand narrows
 // the table and the URL keeps it (?brand=GC), as on the menu page. Search,
@@ -30,7 +32,7 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
   const status: RecipeStatusFilter | undefined =
     statusParam === "all" ? undefined : statusParam === "inactive" ? "inactive" : "active";
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [sort, setSort] = useState<RecipeSort>(null);
   const search = useDebouncedValue(query.trim());
 
@@ -76,8 +78,11 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
   const totalPages = Math.max(1, recipes.data?.meta.totalPages ?? 1);
 
   const filtered = Boolean(query.trim() || brand || status !== "active");
-  let emptyMessage = filtered ? "No recipes match these filters." : "No recipes yet.";
-  if (recipes.error) emptyMessage = recipes.error.message;
+  let emptyMessage: React.ReactNode = filtered ? "No recipes match these filters." : "No recipes yet.";
+  if (recipes.error)
+    emptyMessage = (
+      <LoadError message={recipes.error.message} onRetry={() => recipes.refetch()} retrying={recipes.isRefetching} />
+    );
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -103,7 +108,7 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
         brands={brands.brands}
         brand={brand}
         onBrandChange={setBrand}
-        resultCount={total}
+        resultCount={recipes.error ? undefined : total}
         onClear={
           filtered
             ? () => {

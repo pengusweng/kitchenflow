@@ -183,7 +183,7 @@ describe('Payments HTTP endpoints', () => {
 
   it('IT-PAY-007: Given filters, When payments are listed, Then pass the parsed query to the service', async () => {
     const response = await send(
-      `?page=2&limit=5&payment_method=CARD&received_by_id=${callerId}` +
+      `?page=2&limit=5&payment_method=PLATFORM_SETTLED&order_channel=GRABFOOD&received_by_id=${callerId}` +
         '&from=2026-11-01&to=2026-11-27&search=%20juan%20&sortBy=amount&sortOrder=desc',
       'GET',
     );
@@ -193,7 +193,8 @@ describe('Payments HTTP endpoints', () => {
       expect.objectContaining({
         page: 2,
         limit: 5,
-        payment_method: 'CARD',
+        payment_method: 'PLATFORM_SETTLED',
+        order_channel: 'GRABFOOD',
         received_by_id: callerId,
         from: '2026-11-01',
         to: '2026-11-27',
@@ -206,6 +207,7 @@ describe('Payments HTTP endpoints', () => {
 
   it.each([
     'payment_method=CHEQUE',
+    'order_channel=UBER_EATS',
     'received_by_id=not-a-uuid',
     'from=2026-13-01',
     'to=11/27/2026',

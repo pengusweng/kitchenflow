@@ -26,6 +26,7 @@ export default function ModifiersTable({
 }: ModifiersTableProps) {
   return (
     <DataTable
+      label="Modifiers"
       columnCount={COLUMN_COUNT}
       loading={loading}
       refreshing={refreshing}

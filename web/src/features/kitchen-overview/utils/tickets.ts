@@ -158,12 +158,16 @@ export function timesWord(n: number) {
   return TIMES[n - 1] ?? `${n} times`;
 }
 
-/** One line on how QC has gone, for the button that opens the full history. Attempts first one first. */
-export function qcSummary(attempts: QcAttempt[]) {
-  const failed = attempts.filter((attempt) => attempt.status === "FAILED").length;
+/**
+ * One line on how QC has gone, for the button that opens the full history. Attempts first one first.
+ * `failureCount` is the ticket's own tally: when no attempts came back it still says QC sent the ticket
+ * back, so the line never contradicts a "rework" or "recheck" flag.
+ */
+export function qcSummary(attempts: QcAttempt[], failureCount = 0) {
+  const failed = Math.max(attempts.filter((attempt) => attempt.status === "FAILED").length, attempts.length ? 0 : failureCount);
   const last = attempts.at(-1);
   const checks = `${attempts.length} ${attempts.length === 1 ? "check" : "checks"}`;
-  if (!last) return "Not checked yet";
+  if (!last) return failed ? `Failed QC ${timesWord(failed)}` : "Not checked yet";
   if (last.status === "IN_PROGRESS") return failed ? `Being rechecked · failed ${timesWord(failed)}` : "Being checked";
   if (last.status === "PASSED")
     return failed ? `Passed on check ${last.number} · failed ${timesWord(failed)}` : "Passed first time";

@@ -7,7 +7,8 @@ type BrandFilterProps = {
   /** Brand code; undefined means every brand. */
   value: string | undefined;
   onChange: (brand: string | undefined) => void;
-  counts: MenuCounts["brands"];
+  /** Undefined while loading or after a failed load. */
+  counts?: MenuCounts["brands"];
 };
 
 // Brand is the page's main axis, so every brand is one tap away instead of
@@ -23,13 +24,12 @@ export default function BrandFilter({ brands, value, onChange, counts }: BrandFi
   return (
     <div role="group" aria-label="Filter by brand" className="isolate flex flex-wrap gap-2">
       {chips.map((chip) => {
-        const count = counts[chip.key] ?? { total: 0, unavailable: 0 };
+        const count = counts ? (counts[chip.key] ?? { total: 0, unavailable: 0 }) : undefined;
         return (
           <FilterChip
             key={chip.key}
             label={chip.label}
-            count={count.total}
-            flag={count.unavailable > 0 ? `${count.unavailable} off` : undefined}
+            count={count?.total}
             selected={value === chip.code}
             onClick={() => onChange(chip.code)}
             pillId={pillId}

@@ -11,7 +11,7 @@ type AuditTableProps = {
   loading?: boolean;
   refreshing?: boolean;
   skeletonRows?: number;
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   footer?: ReactNode;
 };
 
@@ -26,6 +26,7 @@ export default function AuditTable({
 }: AuditTableProps) {
   return (
     <DataTable
+      label="Audit entries"
       columnCount={COLUMN_COUNT}
       loading={loading}
       refreshing={refreshing}

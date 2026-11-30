@@ -199,3 +199,9 @@ Feature: Payment creation rules
     Given an unpaid order with a subtotal of 350 pesos and a discounted total of 250 pesos
     When the customer tenders 250 pesos in cash
     Then a payment of 250 pesos is saved and the order is marked PAID
+
+  @UT-PAY-024
+  Scenario: Total the matching payments by method
+    Given 11 payments match the filters, 9 cash totalling 6213.25 pesos and 2 card totalling 1469 pesos
+    When a page of one payment is listed
+    Then the summary totals 7682.25 pesos and lists each method's count and amount

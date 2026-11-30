@@ -14,11 +14,12 @@ import EditBrandModal from "../components/organisms/edit-brand-modal";
 import { BRANDS_PAGE_SIZE, useBrands } from "../hooks/useBrands";
 import { useDeactivateBrand } from "../hooks/useDeactivateBrand";
 import { toBrand, type Brand, type BrandStatusFilter } from "../utils/brands";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
-const NO_COUNTS: Record<BrandStatusFilter, number> = { all: 0, active: 0, inactive: 0 };
 
 export default function BrandsPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [status, setStatus] = useState<BrandStatusFilter>("all");
   const search = useDebouncedValue(query.trim());
   const [creating, setCreating] = useState(false);
@@ -37,14 +38,14 @@ export default function BrandsPage() {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useBrands({ status, search, page });
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useBrands({ status, search, page });
 
   const brands = data?.data.map(toBrand) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
 
-  let emptyMessage = "No brands match these filters.";
-  if (error) emptyMessage = error.message;
+  let emptyMessage: React.ReactNode = "No brands match these filters.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
   else if (meta?.counts.all === 0 && !search) emptyMessage = "No brands yet.";
 
   return (
@@ -62,8 +63,8 @@ export default function BrandsPage() {
         onQueryChange={setQuery}
         status={status}
         onStatusChange={setStatus}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
       />
 
       <BrandsTable

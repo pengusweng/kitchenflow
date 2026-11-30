@@ -35,6 +35,7 @@ export default function RecipesTable({
 }: RecipesTableProps) {
   return (
     <DataTable
+      label="Recipes"
       columnCount={columnCount(showBrand)}
       loading={loading}
       refreshing={refreshing}

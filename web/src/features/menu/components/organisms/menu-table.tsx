@@ -31,6 +31,7 @@ export default function MenuTable({
 }: MenuTableProps) {
   return (
     <DataTable
+      label="Menu items"
       columnCount={columnCount(showBrand)}
       loading={loading}
       refreshing={refreshing}

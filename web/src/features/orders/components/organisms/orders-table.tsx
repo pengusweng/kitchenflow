@@ -11,7 +11,7 @@ type OrdersTableProps = {
   loading?: boolean;
   refreshing?: boolean;
   skeletonRows?: number;
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   footer?: ReactNode;
 };
 
@@ -26,6 +26,7 @@ export default function OrdersTable({
 }: OrdersTableProps) {
   return (
     <DataTable
+      label="Orders"
       columnCount={COLUMN_COUNT}
       loading={loading}
       refreshing={refreshing}
@@ -41,6 +42,7 @@ export default function OrdersTable({
           <DataTableHead className={`${CLUSTER} hidden md:table-cell ${COL.channel}`}>Channel</DataTableHead>
           <DataTableHead className={`w-px ${COL.status}`}>Status</DataTableHead>
           <DataTableHead className={`hidden w-px md:table-cell ${COL.payment}`}>Payment</DataTableHead>
+          <DataTableHead className={`w-px text-right ${COL.total}`}>Total</DataTableHead>
           <DataTableHead className={`w-px ${COL.view}`}>
             <span className="sr-only">Actions</span>
           </DataTableHead>

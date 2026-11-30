@@ -33,6 +33,8 @@ import {
   type MenuItem,
 } from "../utils/menu";
 import { menuActionError } from "../utils/menu-errors";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 /** The API counts brands by id; the brand chips go by code. */
 function toCounts(meta: MenuPageData["meta"] | undefined, brands: MenuBrand[]): MenuCounts {
@@ -64,7 +66,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const availability: AvailabilityFilter =
     availabilityParam === "available" || availabilityParam === "unavailable" ? availabilityParam : "all";
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [active, setActive] = useState<ActiveFilter | undefined>("active");
   const search = useDebouncedValue(query.trim());
 
@@ -161,8 +163,9 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   }
 
   const filtered = Boolean(query.trim() || brand || availability !== "all" || active !== "active");
-  let emptyMessage = filtered ? "No menu items match these filters." : "No menu items yet.";
-  if (menu.error) emptyMessage = menu.error.message;
+  let emptyMessage: React.ReactNode = filtered ? "No menu items match these filters." : "No menu items yet.";
+  if (menu.error)
+    emptyMessage = <LoadError message={menu.error.message} onRetry={() => menu.refetch()} retrying={menu.isRefetching} />;
 
   let detailError: string | null = availabilityError;
   if (setItemActive.error)
@@ -190,8 +193,8 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         onBrandChange={setBrand}
         availability={availability}
         onAvailabilityChange={setAvailability}
-        counts={counts}
-        resultCount={total}
+        counts={menu.error || !menu.data ? undefined : counts}
+        resultCount={menu.error ? undefined : total}
         onClear={
           filtered
             ? () => {

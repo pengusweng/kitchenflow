@@ -22,6 +22,8 @@ const orderFields = {
   status: orderStatusSchema,
   payment_status: paymentStatusSchema,
   table_reference: z.string().nullable(),
+  /** Amount due after any discount. */
+  total: money,
   external_order_reference: z.string().nullable(),
   notes: z.string().nullable(),
   cancellation_reason: z.string().nullable(),

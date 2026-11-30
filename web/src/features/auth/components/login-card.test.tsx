@@ -28,7 +28,7 @@ test("shows the API's invalid-credentials error without navigating", async () =>
 
   await user.type(screen.getByLabelText("Username"), "manager");
   await user.type(screen.getByLabelText("Password", { exact: true }), "wrong-password");
-  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Invalid username or password.");
   expect(onSuccess).not.toHaveBeenCalled();
@@ -45,7 +45,7 @@ test("keeps the superadmin on the PIN step after an incorrect PIN", async () => 
 
   await user.type(screen.getByLabelText("Username"), "admin");
   await user.type(screen.getByLabelText("Password", { exact: true }), "qa-password");
-  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
 
   const pin = await screen.findByLabelText("4-digit PIN");
   await user.type(pin, "1234");
@@ -58,7 +58,7 @@ test("keeps the superadmin on the PIN step after an incorrect PIN", async () => 
 async function reachPinSetup(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Username"), "admin");
   await user.type(screen.getByLabelText("Password", { exact: true }), "qa-password");
-  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  await user.click(screen.getByRole("button", { name: "Sign in" }));
   return screen.findByRole("heading", { name: "Set up your PIN" });
 }
 

@@ -8,13 +8,14 @@ import AuditDetailModal from "../components/organisms/audit-detail-modal";
 import AuditFilterBar from "../components/organisms/audit-filter-bar";
 import AuditTable from "../components/organisms/audit-table";
 import { useAuditLogs } from "../hooks/useAuditLogs";
-import type { AuditOutcomeCounts, AuditOutcomeFilter } from "../schemas/auditLogSchema";
+import type { AuditOutcomeFilter } from "../schemas/auditLogSchema";
 import { AUDIT_PAGE_SIZE, todayInManila, toAuditEntry, type AuditEntry } from "../utils/audit";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
-const NO_COUNTS: AuditOutcomeCounts = { all: 0, SUCCESS: 0, DENIED: 0, FAILED: 0 };
 
 export default function AuditHistoryPage() {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [outcome, setOutcome] = useState<AuditOutcomeFilter>("all");
   const [action, setAction] = useState<string | undefined>();
   const [dates, setDates] = useState<{ from?: string; to?: string }>({});
@@ -30,7 +31,7 @@ export default function AuditHistoryPage() {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useAuditLogs({
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useAuditLogs({
     page,
     outcome,
     action,
@@ -44,9 +45,8 @@ export default function AuditHistoryPage() {
   const total = meta?.total ?? 0;
   const filtered = Boolean(query.trim() || action || dates.from || dates.to || outcome !== "all");
 
-  let emptyMessage = "No entries match these filters.";
-  if (error) emptyMessage = error.message;
-  else if (!filtered) emptyMessage = "No audit entries yet.";
+  let emptyMessage: React.ReactNode = filtered ? "No entries match these filters." : "No audit entries yet.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -62,8 +62,8 @@ export default function AuditHistoryPage() {
         maxDate={todayInManila()}
         outcome={outcome}
         onOutcomeChange={setOutcome}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
         onClear={
           filtered
             ? () => {

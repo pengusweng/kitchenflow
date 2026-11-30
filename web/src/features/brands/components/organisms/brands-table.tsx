@@ -11,7 +11,7 @@ type BrandsTableProps = {
   loading?: boolean;
   refreshing?: boolean;
   skeletonRows?: number;
-  emptyMessage?: string;
+  emptyMessage?: ReactNode;
   footer?: ReactNode;
 };
 
@@ -26,6 +26,7 @@ export default function BrandsTable({
 }: BrandsTableProps) {
   return (
     <DataTable
+      label="Brands"
       columnCount={COLUMN_COUNT}
       loading={loading}
       refreshing={refreshing}

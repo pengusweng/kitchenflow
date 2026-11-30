@@ -16,6 +16,8 @@ import { useCreateModifier, useSetModifierActive, useUpdateModifier } from "../h
 import { useModifier, useModifiers } from "../hooks/useModifiers";
 import { modifierStatusError } from "../utils/modifier-errors";
 import { MODIFIER_PAGE_SIZE, toModifier, toModifierUses, type Modifier, type StatusFilter } from "../utils/modifiers";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 // The shared catalog of add-ons ("Extra rice", "Oat milk"). Each menu item
 // picks which ones it offers and at what price; this page owns what they're
@@ -24,7 +26,7 @@ import { MODIFIER_PAGE_SIZE, toModifier, toModifierUses, type Modifier, type Sta
 export default function ModifiersPage() {
   const brands = useRecipeBrands();
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [status, setStatus] = useState<StatusFilter | undefined>("active");
   const [brand, setBrand] = useState<string | undefined>();
   const search = useDebouncedValue(query.trim());
@@ -83,8 +85,11 @@ export default function ModifiersPage() {
   }
 
   const filtered = Boolean(query.trim() || brand || status !== "active");
-  let emptyMessage = filtered ? "No modifiers match these filters." : "No modifiers yet.";
-  if (modifiers.error) emptyMessage = modifiers.error.message;
+  let emptyMessage: React.ReactNode = filtered ? "No modifiers match these filters." : "No modifiers yet.";
+  if (modifiers.error)
+    emptyMessage = (
+      <LoadError message={modifiers.error.message} onRetry={() => modifiers.refetch()} retrying={modifiers.isRefetching} />
+    );
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -104,7 +109,7 @@ export default function ModifiersPage() {
         brands={brands.brands}
         brand={brand}
         onBrandChange={setBrand}
-        resultCount={total}
+        resultCount={modifiers.error ? undefined : total}
         onClear={
           filtered
             ? () => {
