@@ -13,8 +13,6 @@ import 'package:mobile/shared/widgets/wave_accents.dart';
 class FakeOrderEntryRepository implements OrderEntryRepository {
   @override
   Future<Map<String, dynamic>> createOrder({
-    required String brandId,
-    required String orderId,
     required MenuChannel channel,
     required List<CartLine> lines,
     String? reference,
@@ -22,10 +20,10 @@ class FakeOrderEntryRepository implements OrderEntryRepository {
     String? notes,
   }) async {
     return {
-      'order_id': orderId,
+      'order_id': 'ORD-2026-1105-017',
       'order_code': 'ORD-2026-1105-017',
       'order_number': 17,
-      'brand_id': brandId,
+      'brand_id': 'brand-gc',
       'order_channel': channel.apiValue,
       'table_reference': reference,
       'status': 'DRAFT',
@@ -34,8 +32,20 @@ class FakeOrderEntryRepository implements OrderEntryRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> getOrder(String orderId) async {
+    return {
+      'order_id': orderId,
+      'order_code': 'ORD-2026-1105-017',
+      'order_number': 17,
+      'brand_id': 'brand-gc',
+      'status': 'CONFIRMED',
+      'payment_status': 'UNPAID',
+      'kitchen_tickets_order': {'ticket_number': 'T-017', 'status': 'QUEUED'},
+    };
+  }
+
+  @override
   Future<Map<String, dynamic>> confirmOrder({
-    required String brandId,
     required String orderId,
     String? paymentMethod,
     String? paymentStatus,
@@ -45,7 +55,7 @@ class FakeOrderEntryRepository implements OrderEntryRepository {
       'order_id': orderId,
       'order_code': 'ORD-2026-1105-017',
       'order_number': 17,
-      'brand_id': brandId,
+      'brand_id': 'brand-gc',
       'status': 'CONFIRMED',
       'payment_status': paymentStatus ?? 'UNPAID',
       'kitchen_tickets_order': {'ticket_number': 'T-017', 'status': 'QUEUED'},
@@ -53,26 +63,9 @@ class FakeOrderEntryRepository implements OrderEntryRepository {
   }
 
   @override
-  Future<Map<String, dynamic>> verifyOrder({
-    required String brandId,
-    required String orderId,
-    String? paymentMethod,
-    String? paymentStatus,
-    String? paymentReference,
-  }) async {
-    return {
-      'order_id': orderId,
-      'valid': true,
-      'payment_method': paymentMethod,
-      'payment_status': paymentStatus,
-    };
-  }
-
-  @override
   Future<Map<String, dynamic>> cancelDraftOrder({
-    required String brandId,
     required String orderId,
-    required String cancellationReason,
+    String? cancellationReason,
   }) async {
     return {
       'order_id': orderId,

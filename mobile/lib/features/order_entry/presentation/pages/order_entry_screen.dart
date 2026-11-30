@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
-import 'package:mobile/features/auth/providers/auth_profile_provider.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
@@ -39,7 +38,6 @@ class OrderEntryScreen extends ConsumerStatefulWidget {
 }
 
 class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
-  late final String _orderId = generateOrderId();
   bool _isSending = false;
 
   void _goBackToMenu() {
@@ -52,16 +50,6 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
       Navigator.maybeOf(context)?.maybePop();
     }
   }
-
-  Future<String> _resolveBrandId() async {
-    final activeId = ref.read(activeBrandProvider).id;
-    if (_isUuid(activeId)) return activeId;
-    return ref.read(authenticatedBrandIdProvider.future);
-  }
-
-  static bool _isUuid(String value) => RegExp(
-    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-  ).hasMatch(value);
 
   String _extractErrorMessage(Object error) {
     if (error is DioException) {
@@ -149,12 +137,9 @@ class _OrderEntryScreenState extends ConsumerState<OrderEntryScreen> {
 
     setState(() => _isSending = true);
     try {
-      final brandId = await _resolveBrandId();
       final created = await ref
           .read(orderEntryRepositoryProvider)
           .createOrder(
-            brandId: brandId,
-            orderId: _orderId,
             channel: channel,
             lines: lines,
             reference: reference,

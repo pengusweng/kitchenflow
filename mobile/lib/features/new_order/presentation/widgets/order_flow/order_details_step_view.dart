@@ -136,8 +136,6 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
       }
 
       final activeBrand = ref.read(activeBrandProvider);
-      final allBrands = ref.read(assignedBrandsProvider);
-      final brandId = resolveActiveBrandId(activeBrand, allBrands);
       final storeRef = channel.isPlatform
           ? formatStoreReference(
               brandName: activeBrand.name,
@@ -145,25 +143,14 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
             )
           : null;
 
-      final orderId = ref
-          .read(clientOrderIdProvider.notifier)
-          .forRequest(
-            brandId: brandId,
-            channel: channel,
-            lines: lines,
-            reference: text,
-            merchantStoreReference: storeRef,
-          );
       final previousDraft = ref.read(activeOrderDraftProvider);
-      if (previousDraft != null && previousDraft.orderId != orderId) {
+      if (previousDraft != null) {
         ref.read(activeOrderDraftProvider.notifier).clear();
       }
 
       final created = await ref
           .read(orderEntryRepositoryProvider)
           .createOrder(
-            brandId: brandId,
-            orderId: orderId,
             channel: channel,
             lines: lines,
             reference: text,

@@ -66,6 +66,11 @@ enum UserRole {
       this == UserRole.supervisor ||
       this == UserRole.kitchenHead;
 
+  /// Whether this role is authorized to cancel orders.
+  /// Only supervisors and superadmins may cancel; cashiers receive a 403.
+  bool get canCancelOrder =>
+      this == UserRole.superadmin || this == UserRole.supervisor;
+
   /// Whether this role operates in read-only mode on the kitchen board,
   /// with the exception of quality control (QC) checks and handover.
   bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;
