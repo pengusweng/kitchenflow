@@ -1,230 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'recent_order_helpers.dart';
+import 'recent_order_item.dart';
 
-/// Active tab on the Recent Orders screen: Open or Closed.
-/// The Open tab is default and first.
-enum RecentOrderTab {
-  open('Open'),
-  closed('Closed');
-
-  const RecentOrderTab(this.label);
-  final String label;
-}
-
-/// Parses a decimal currency value (String or num, in pesos) into integer centavos.
-int parsePesoToCentavos(Object? raw) {
-  if (raw == null) return 0;
-  if (raw is int) return raw * 100;
-  if (raw is double) return (raw * 100).round();
-  if (raw is String) {
-    final parsed = double.tryParse(raw.trim());
-    if (parsed != null) return (parsed * 100).round();
-  }
-  return 0;
-}
-
-/// Maps backend `OrderChannel` enum values to POS display labels.
-String formatOrderChannel(String? rawChannel) {
-  return switch (rawChannel?.trim().toUpperCase()) {
-    'DINE_IN' || 'DINE-IN' || 'DINEIN' || 'DINE IN' => 'Dine In',
-    'TAKEAWAY' || 'TAKE_AWAY' || 'TAKE AWAY' => 'Takeaway',
-    'GRABFOOD' || 'GRAB_FOOD' || 'GRAB FOOD' => 'GrabFood',
-    'FOODPANDA' || 'FOOD_PANDA' || 'FOOD PANDA' => 'foodpanda',
-    _ =>
-      (rawChannel != null && rawChannel.trim().isNotEmpty)
-          ? rawChannel.trim()
-          : 'Takeaway',
-  };
-}
-
-/// Maps POS channel filter labels to backend `OrderChannel` enum values.
-String? toApiOrderChannel(String? channelLabel) {
-  return switch (channelLabel?.trim().toLowerCase()) {
-    'dine in' || 'dine-in' || 'dine_in' => 'DINE_IN',
-    'takeaway' => 'TAKEAWAY',
-    'grabfood' => 'GRABFOOD',
-    'foodpanda' => 'FOODPANDA',
-    _ => null,
-  };
-}
-
-/// Determines which tab an order belongs to from backend `status`,
-/// optional kitchen ticket `status`, and `payment_status`.
-RecentOrderTab resolveOrderTab({
-  required String orderStatus,
-  required String paymentStatus,
-  String? ticketStatus,
-}) {
-  final normalizedOrder = orderStatus.trim().toUpperCase();
-  final normalizedTicket = ticketStatus?.trim().toUpperCase();
-
-  if (normalizedOrder == 'COMPLETED' ||
-      normalizedOrder == 'CANCELLED' ||
-      normalizedTicket == 'HANDED_OVER' ||
-      normalizedTicket == 'CANCELLED') {
-    return RecentOrderTab.closed;
-  }
-
-  return RecentOrderTab.open;
-}
-
-/// Builds a human-readable status label from backend order and kitchen ticket statuses.
-String buildOrderStatusLabel({
-  required String orderStatus,
-  String? ticketStatus,
-}) {
-  final normalizedOrder = orderStatus.trim().toUpperCase();
-  final normalizedTicket = ticketStatus?.trim().toUpperCase();
-
-  if (normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED') {
-    return 'Cancelled';
-  }
-  if (normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER') {
-    return 'Completed';
-  }
-  if (normalizedTicket == 'READY') {
-    return 'Ready for handover';
-  }
-  if (normalizedTicket == 'FOR_CHECKING' || normalizedTicket == 'CHECKING') {
-    return 'Quality check';
-  }
-  if (normalizedTicket == 'REWORKING') {
-    return 'Reworking in kitchen';
-  }
-  if (normalizedOrder == 'PREPARING' || normalizedTicket == 'PREPARING') {
-    return 'Preparing in kitchen';
-  }
-  if (normalizedTicket == 'ACKNOWLEDGED') {
-    return 'Acknowledged by kitchen';
-  }
-  if (normalizedOrder == 'CONFIRMED' || normalizedTicket == 'QUEUED') {
-    return 'Confirmed';
-  }
-  if (normalizedOrder == 'DRAFT') {
-    return 'Draft';
-  }
-  return orderStatus;
-}
-
-/// Builds the subtitle reference (`table_reference`, `external_order_reference`, or channel fallback).
-String buildTableOrPickup({
-  required String channelLabel,
-  String? tableReference,
-  String? externalOrderReference,
-}) {
-  final table = tableReference?.trim() ?? '';
-  if (table.isNotEmpty) {
-    return table.toLowerCase().startsWith('table') ? table : 'Table $table';
-  }
-  final external = externalOrderReference?.trim() ?? '';
-  if (external.isNotEmpty) {
-    return external.toLowerCase().startsWith('order')
-        ? external
-        : 'Order #$external';
-  }
-  if (channelLabel.toLowerCase() == 'takeaway') {
-    return 'Pick Up';
-  }
-  return channelLabel;
-}
-
-/// A line item inside a recent order, mapped from backend `OrderItemResponseDTO`.
-@immutable
-class RecentOrderItem {
-  const RecentOrderItem({
-    this.id,
-    this.menuItemId,
-    required this.name,
-    required this.quantity,
-    required this.unitPriceCentavos,
-    this.modifierPriceCentavos = 0,
-    this.modifiers = const [],
-    this.notes = const [],
-  });
-
-  factory RecentOrderItem.fromApiJson(Map<String, dynamic> json) {
-    final rawModifiers =
-        json['order_item_modifiers_order_item'] ?? json['modifiers'];
-    final modifierNames = <String>[];
-    var modifierCentavos = 0;
-
-    if (rawModifiers is List) {
-      for (final entry in rawModifiers) {
-        if (entry is Map) {
-          final modName = (entry['modifier_name'] ?? entry['name'])
-              ?.toString()
-              .trim();
-          final addPrice = parsePesoToCentavos(
-            entry['additional_price'] ?? entry['price'],
-          );
-          modifierCentavos += addPrice;
-          if (modName != null && modName.isNotEmpty) {
-            modifierNames.add(modName);
-          }
-        } else if (entry is String && entry.trim().isNotEmpty) {
-          modifierNames.add(entry.trim());
-        }
-      }
-    }
-
-    final rawNotes = json['notes'];
-    final parsedNotes = <String>[];
-    if (rawNotes is String && rawNotes.trim().isNotEmpty) {
-      parsedNotes.add(rawNotes.trim());
-    } else if (rawNotes is List) {
-      for (final n in rawNotes) {
-        if (n != null && n.toString().trim().isNotEmpty) {
-          parsedNotes.add(n.toString().trim());
-        }
-      }
-    }
-
-    return RecentOrderItem(
-      id: json['order_item_id']?.toString(),
-      menuItemId: json['menu_item_id']?.toString(),
-      name: (json['item_name'] ?? json['name'])?.toString() ?? '',
-      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
-      unitPriceCentavos: parsePesoToCentavos(json['unit_price']),
-      modifierPriceCentavos: modifierCentavos,
-      modifiers: modifierNames,
-      notes: parsedNotes,
-    );
-  }
-
-  final String? id;
-  final String? menuItemId;
-  final String name;
-  final int quantity;
-  final int unitPriceCentavos;
-  final int modifierPriceCentavos;
-  final List<String> modifiers;
-  final List<String> notes;
-
-  int get totalCentavos =>
-      (unitPriceCentavos + modifierPriceCentavos) * quantity;
-
-  RecentOrderItem copyWith({
-    String? id,
-    String? menuItemId,
-    String? name,
-    int? quantity,
-    int? unitPriceCentavos,
-    int? modifierPriceCentavos,
-    List<String>? modifiers,
-    List<String>? notes,
-  }) {
-    return RecentOrderItem(
-      id: id ?? this.id,
-      menuItemId: menuItemId ?? this.menuItemId,
-      name: name ?? this.name,
-      quantity: quantity ?? this.quantity,
-      unitPriceCentavos: unitPriceCentavos ?? this.unitPriceCentavos,
-      modifierPriceCentavos:
-          modifierPriceCentavos ?? this.modifierPriceCentavos,
-      modifiers: modifiers ?? this.modifiers,
-      notes: notes ?? this.notes,
-    );
-  }
-}
+export 'recent_order_helpers.dart';
+export 'recent_order_item.dart';
 
 /// A recent order record mapped from backend `OrderResponseDTO` / `OrderSummaryResponseDTO`.
 @immutable
@@ -244,6 +23,7 @@ class RecentOrder {
     this.paymentStatus = 'UNPAID',
     this.notes,
     this.cancellationReason,
+    this.confirmedAt,
     required this.createdAt,
     required this.items,
     this.hasLoadedDetails = true,
@@ -322,6 +102,13 @@ class RecentOrder {
         (createdAtRaw != null ? DateTime.tryParse(createdAtRaw) : null) ??
         DateTime.now();
 
+    final confirmedAtRaw =
+        json['confirmed_at']?.toString() ??
+        json['confirmedAt']?.toString() ??
+        json['order_confirmed_at']?.toString();
+    final confirmedAt =
+        confirmedAtRaw != null ? DateTime.tryParse(confirmedAtRaw) : null;
+
     final rawNotes = json['notes']?.toString().trim();
     final rawCancelReason = json['cancellation_reason']?.toString().trim();
 
@@ -343,6 +130,7 @@ class RecentOrder {
           (rawCancelReason != null && rawCancelReason.isNotEmpty)
           ? rawCancelReason
           : null,
+      confirmedAt: confirmedAt,
       createdAt: createdAt,
       items: parsedItems,
       hasLoadedDetails: hasItemsKey,
@@ -363,6 +151,7 @@ class RecentOrder {
   final String paymentStatus;
   final String? notes;
   final String? cancellationReason;
+  final DateTime? confirmedAt;
   final DateTime createdAt;
   final List<RecentOrderItem> items;
   final bool hasLoadedDetails;
@@ -374,6 +163,8 @@ class RecentOrder {
   bool get isDraft =>
       orderStatus.trim().toUpperCase() == 'DRAFT' ||
       statusLabel.trim().toUpperCase() == 'DRAFT';
+  bool get isConfirmed =>
+      orderStatus.trim().toUpperCase() == 'CONFIRMED' || confirmedAt != null;
 
   RecentOrder copyWith({
     String? id,
@@ -390,6 +181,7 @@ class RecentOrder {
     String? paymentStatus,
     String? notes,
     String? cancellationReason,
+    DateTime? confirmedAt,
     DateTime? createdAt,
     List<RecentOrderItem>? items,
     bool? hasLoadedDetails,
@@ -409,6 +201,7 @@ class RecentOrder {
       paymentStatus: paymentStatus ?? this.paymentStatus,
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,
+      confirmedAt: confirmedAt ?? this.confirmedAt,
       createdAt: createdAt ?? this.createdAt,
       items: items ?? this.items,
       hasLoadedDetails: hasLoadedDetails ?? this.hasLoadedDetails,

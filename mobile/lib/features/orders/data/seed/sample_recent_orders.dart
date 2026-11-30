@@ -206,6 +206,7 @@ List<RecentOrder> createSampleRecentOrders() {
       totalCentavos: 3350,
       paymentStatus: 'UNPAID',
       createdAt: now.subtract(const Duration(minutes: 12)),
+      confirmedAt: now.subtract(const Duration(minutes: 11)),
       items: const [
         RecentOrderItem(
           name: 'Crispy Chicken Sandwich Deluxe',

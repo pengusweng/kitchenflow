@@ -103,7 +103,9 @@ class RecentOrderCard extends StatelessWidget {
                         ),
                         const SizedBox(height: KkfcSpace.s4),
                         Text(
-                          order.statusLabel,
+                          order.confirmedAt != null
+                              ? '${order.statusLabel} · ${formatTime(order.confirmedAt!)}'
+                              : order.statusLabel,
                           style: const TextStyle(
                             fontFamily: KkfcFonts.ibmPlexSans,
                             fontSize: KkfcTextSizes.textSm,

@@ -3,6 +3,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'recent_order_items_list.dart';
 
 /// Detail pane for Recent Orders, strictly aligned with the backend Orders API:
 /// - Hero summary (Order code, grand total, table/pickup/platform reference)
@@ -99,7 +100,7 @@ class RecentOrderDetailPane extends StatelessWidget {
                   const SizedBox(height: KkfcSpace.s20),
 
                   // Line Items Breakdown
-                  _buildItemsList(ord),
+                  RecentOrderItemsList(items: ord.items),
 
                   const SizedBox(height: KkfcSpace.s24),
 
@@ -256,6 +257,30 @@ class RecentOrderDetailPane extends StatelessWidget {
               ),
             ],
           ),
+          if (order.confirmedAt != null) ...[
+            const SizedBox(height: KkfcSpace.s12),
+            Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_outline,
+                  size: 16.0,
+                  color: KkfcColors.ink3,
+                ),
+                const SizedBox(width: KkfcSpace.s8),
+                Expanded(
+                  child: Text(
+                    'Confirmed at ${formatConfirmedAt(order.confirmedAt!)}',
+                    style: const TextStyle(
+                      fontFamily: KkfcFonts.ibmPlexSans,
+                      fontSize: KkfcTextSizes.textSm,
+                      fontWeight: FontWeight.w500,
+                      color: KkfcColors.ink2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (order.notes != null && order.notes!.isNotEmpty) ...[
             const SizedBox(height: KkfcSpace.s12),
             Text(
@@ -283,88 +308,6 @@ class RecentOrderDetailPane extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-
-  Widget _buildItemsList(RecentOrder order) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < order.items.length; i++) ...[
-          if (i > 0) const SizedBox(height: KkfcSpace.s16),
-          _buildItemRow(order.items[i]),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildItemRow(RecentOrderItem item) {
-    final unitFormatted = formatPeso(item.unitPriceCentavos);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Name and Quantity x Price
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                item.name,
-                style: const TextStyle(
-                  fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: KkfcTextSizes.textBase,
-                  fontWeight: FontWeight.w600,
-                  color: KkfcColors.ink,
-                ),
-              ),
-            ),
-            const SizedBox(width: KkfcSpace.s12),
-            Text(
-              '${item.quantity} × $unitFormatted',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textBase,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink,
-              ),
-            ),
-          ],
-        ),
-
-        // Modifiers (e.g. - Medium, - Sweet Potato Fries)
-        for (final mod in item.modifiers) ...[
-          const SizedBox(height: KkfcSpace.s2),
-          Padding(
-            padding: const EdgeInsets.only(left: KkfcSpace.s12),
-            child: Text(
-              '- $mod',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ),
-        ],
-
-        // Notes / Instructions (e.g. * No Lettuce, * Plus Tomato)
-        for (final note in item.notes) ...[
-          const SizedBox(height: KkfcSpace.s2),
-          Padding(
-            padding: const EdgeInsets.only(left: KkfcSpace.s12),
-            child: Text(
-              '* $note',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ),
-        ],
-      ],
     );
   }
 

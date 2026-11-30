@@ -1,0 +1,139 @@
+import 'package:flutter/foundation.dart';
+import 'recent_order_helpers.dart';
+
+/// A single item line inside a [RecentOrder].
+@immutable
+class RecentOrderItem {
+  const RecentOrderItem({
+    this.id = '',
+    this.menuItemId = '',
+    required this.name,
+    required this.quantity,
+    required this.unitPriceCentavos,
+    this.modifierPriceCentavos = 0,
+    this.modifiers = const [],
+    this.notes = const [],
+  });
+
+  factory RecentOrderItem.fromApiJson(Map<String, dynamic> json) {
+    final id =
+        json['order_item_id']?.toString() ??
+        json['id']?.toString() ??
+        json['line_id']?.toString() ??
+        '';
+    final menuItemId =
+        json['menu_item_id']?.toString() ??
+        json['menuItemId']?.toString() ??
+        '';
+
+    final menuItemMap = json['menu_item'];
+    final name =
+        json['name']?.toString() ??
+        json['item_name']?.toString() ??
+        (menuItemMap is Map ? menuItemMap['name']?.toString() : null) ??
+        'Item';
+
+    final quantity = (json['quantity'] as num?)?.toInt() ?? 1;
+
+    final unitPriceCentavos = parsePesoToCentavos(
+      json['unit_price'] ??
+          json['price'] ??
+          (menuItemMap is Map ? menuItemMap['base_price'] : null),
+    );
+
+    final parsedModifiers = <String>[];
+    var parsedModifierPriceCentavos = 0;
+
+    final rawModifiers =
+        json['order_item_modifiers_order_item'] ??
+        json['order_item_modifiers'] ??
+        json['modifiers'] ??
+        json['selected_modifiers'];
+
+    if (rawModifiers is List) {
+      for (final rawMod in rawModifiers) {
+        if (rawMod is Map) {
+          final modMap = Map<String, dynamic>.from(rawMod);
+          final modifierDetail = modMap['modifier'];
+          final modName =
+              modMap['name']?.toString() ??
+              modMap['modifier_name']?.toString() ??
+              (modifierDetail is Map ? modifierDetail['name']?.toString() : null);
+
+          final modPrice = parsePesoToCentavos(
+            modMap['additional_price'] ??
+                modMap['price'] ??
+                (modifierDetail is Map
+                    ? modifierDetail['additional_price']
+                    : null),
+          );
+
+          if (modName != null && modName.trim().isNotEmpty) {
+            parsedModifiers.add(modName.trim());
+          }
+          parsedModifierPriceCentavos += modPrice;
+        } else if (rawMod is String && rawMod.trim().isNotEmpty) {
+          parsedModifiers.add(rawMod.trim());
+        }
+      }
+    }
+
+    final parsedNotes = <String>[];
+    final rawNotes = json['notes'] ?? json['special_instructions'];
+    if (rawNotes is List) {
+      for (final n in rawNotes) {
+        if (n != null && n.toString().trim().isNotEmpty) {
+          parsedNotes.add(n.toString().trim());
+        }
+      }
+    } else if (rawNotes is String && rawNotes.trim().isNotEmpty) {
+      parsedNotes.add(rawNotes.trim());
+    }
+
+    return RecentOrderItem(
+      id: id,
+      menuItemId: menuItemId,
+      name: name,
+      quantity: quantity,
+      unitPriceCentavos: unitPriceCentavos,
+      modifierPriceCentavos: parsedModifierPriceCentavos,
+      modifiers: parsedModifiers,
+      notes: parsedNotes,
+    );
+  }
+
+  final String id;
+  final String menuItemId;
+  final String name;
+  final int quantity;
+  final int unitPriceCentavos;
+  final int modifierPriceCentavos;
+  final List<String> modifiers;
+  final List<String> notes;
+
+  int get totalCentavos =>
+      (unitPriceCentavos + modifierPriceCentavos) * quantity;
+
+  RecentOrderItem copyWith({
+    String? id,
+    String? menuItemId,
+    String? name,
+    int? quantity,
+    int? unitPriceCentavos,
+    int? modifierPriceCentavos,
+    List<String>? modifiers,
+    List<String>? notes,
+  }) {
+    return RecentOrderItem(
+      id: id ?? this.id,
+      menuItemId: menuItemId ?? this.menuItemId,
+      name: name ?? this.name,
+      quantity: quantity ?? this.quantity,
+      unitPriceCentavos: unitPriceCentavos ?? this.unitPriceCentavos,
+      modifierPriceCentavos:
+          modifierPriceCentavos ?? this.modifierPriceCentavos,
+      modifiers: modifiers ?? this.modifiers,
+      notes: notes ?? this.notes,
+    );
+  }
+}
