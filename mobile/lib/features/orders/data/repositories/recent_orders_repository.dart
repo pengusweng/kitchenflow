@@ -15,8 +15,7 @@ class RecentOrdersException implements Exception {
 
 /// Repository for fetching recent orders from the backend Orders API:
 /// - `GET /orders` (`AllOrdersController.findAll`)
-/// - `GET /brands/:brandId/orders` (`OrdersController.findAll`)
-/// - `GET /brands/:brandId/orders/:orderId` (`OrdersController.findOne`)
+/// - `GET /orders/:orderId` (`OrdersController.findOne`)
 class RecentOrdersRepository {
   RecentOrdersRepository(this._dio);
 
@@ -27,8 +26,7 @@ class RecentOrdersRepository {
   );
 
   /// Fetches recent orders across brands from `GET /orders`, enriching summary
-  /// rows with full line items and kitchen ticket data from
-  /// `GET /brands/:brandId/orders` (or `GET /brands/:brandId/orders/:orderId`).
+  /// rows with full line items and kitchen ticket data from `GET /orders/:orderId`.
   Future<List<RecentOrder>> fetchRecentOrders({
     String? brandId,
     int page = 1,
@@ -80,9 +78,9 @@ class RecentOrdersRepository {
     }
   }
 
-  /// Fetches full brand-scoped orders from `GET /brands/:brandId/orders`.
+  /// Fetches orders from `GET /orders`, passing filters as query parameters.
   Future<List<RecentOrder>> fetchBrandOrders({
-    required String brandId,
+    String? brandId,
     int page = 1,
     int limit = 50,
     String? status,
@@ -91,10 +89,12 @@ class RecentOrdersRepository {
   }) async {
     try {
       final response = await _dio.get<Object?>(
-        '/brands/$brandId/orders',
+        '/orders',
         queryParameters: <String, dynamic>{
           'page': page,
           'limit': limit,
+          if (brandId != null && brandId.trim().isNotEmpty)
+            'brand_id': brandId.trim(),
           if (status != null && status.trim().isNotEmpty)
             'status': status.trim(),
           if (orderChannel != null && orderChannel.trim().isNotEmpty)
@@ -118,14 +118,14 @@ class RecentOrdersRepository {
   }
 
   /// Fetches a single order with its line items, modifiers, and kitchen ticket
-  /// from `GET /brands/:brandId/orders/:orderId`.
+  /// from `GET /orders/:orderId`.
   Future<RecentOrder> fetchOrderDetail({
-    required String brandId,
+    String? brandId,
     required String orderId,
   }) async {
     try {
       final response = await _dio.get<Object?>(
-        '/brands/$brandId/orders/$orderId',
+        '/orders/$orderId',
       );
       final data = response.data;
       if (data is Map<String, dynamic>) {

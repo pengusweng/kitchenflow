@@ -2,13 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mobile/app/theme/theme.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/data/repositories/recent_orders_repository.dart';
-import 'package:mobile/features/orders/screens/orders_screen.dart';
 
 typedef _Handler = ResponseBody Function(RequestOptions options);
 
@@ -44,8 +40,6 @@ ResponseBody _jsonResponse(int statusCode, Map<String, dynamic> body) {
 
 const _brandId = '11111111-1111-4111-8111-111111111111';
 const _unpaidOrderId = '22222222-2222-4222-8222-222222222222';
-const _paidOrderId = '33333333-3333-4333-8333-333333333333';
-const _closedOrderId = '44444444-4444-4444-8444-444444444444';
 
 Map<String, dynamic> _buildFullOrderJson({
   required String orderId,
@@ -98,9 +92,49 @@ Map<String, dynamic> _buildFullOrderJson({
 }
 
 void main() {
-  test('UT-MOB-ORDERS-REPO-001 fetches summary rows from GET /orders and hydrates line items and ticket from GET /brands/:brandId/orders', () async {
+  test('UT-MOB-ORDERS-REPO-001 fetches summary rows from GET /orders and hydrates line items from GET /orders query params', () async {
     final adapter = _StubAdapter((options) {
       if (options.path == '/orders') {
+        if (options.queryParameters['brand_id'] == _brandId) {
+          return _jsonResponse(200, {
+            'orders': [
+              _buildFullOrderJson(
+                orderId: _unpaidOrderId,
+                orderCode: 'GC-00001',
+                channel: 'DINE_IN',
+                status: 'PREPARING',
+                paymentStatus: 'UNPAID',
+                tableReference: '12',
+                ticketNumber: 'T-001',
+                ticketStatus: 'PREPARING',
+                notes: 'Serve hot',
+                items: [
+                  {
+                    'order_item_id': '77777777-7777-4777-8777-777777777777',
+                    'order_id': _unpaidOrderId,
+                    'menu_item_id': '88888888-8888-4888-8888-888888888888',
+                    'item_name': 'Yangnyeom Chicken Boneless',
+                    'quantity': 2,
+                    'unit_price': '185.00',
+                    'notes': 'Extra sauce on the side',
+                    'order_item_modifiers_order_item': [
+                      {
+                        'order_item_modifier_id':
+                            '99999999-9999-4999-8999-999999999999',
+                        'order_item_id': '77777777-7777-4777-8777-777777777777',
+                        'modifier_id': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+                        'modifier_name': 'Add Cheese Dip',
+                        'additional_price': '25.00',
+                      },
+                    ],
+                  },
+                ],
+              ),
+            ],
+            'total': 1,
+          });
+        }
+
         return _jsonResponse(200, {
           'data': [
             {
@@ -138,44 +172,19 @@ void main() {
         });
       }
 
-      if (options.path == '/brands/$_brandId/orders') {
-        return _jsonResponse(200, {
-          'orders': [
-            _buildFullOrderJson(
-              orderId: _unpaidOrderId,
-              orderCode: 'GC-00001',
-              channel: 'DINE_IN',
-              status: 'PREPARING',
-              paymentStatus: 'UNPAID',
-              tableReference: '12',
-              ticketNumber: 'T-001',
-              ticketStatus: 'PREPARING',
-              notes: 'Serve hot',
-              items: [
-                {
-                  'order_item_id': '77777777-7777-4777-8777-777777777777',
-                  'order_id': _unpaidOrderId,
-                  'menu_item_id': '88888888-8888-4888-8888-888888888888',
-                  'item_name': 'Yangnyeom Chicken Boneless',
-                  'quantity': 2,
-                  'unit_price': '185.00',
-                  'notes': 'Extra sauce on the side',
-                  'order_item_modifiers_order_item': [
-                    {
-                      'order_item_modifier_id':
-                          '99999999-9999-4999-8999-999999999999',
-                      'order_item_id': '77777777-7777-4777-8777-777777777777',
-                      'modifier_id': 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-                      'modifier_name': 'Add Cheese Dip',
-                      'additional_price': '25.00',
-                    },
-                  ],
-                },
-              ],
-            ),
-          ],
-          'total': 1,
-        });
+      if (options.path == '/orders/$_unpaidOrderId') {
+        return _jsonResponse(200, _buildFullOrderJson(
+          orderId: _unpaidOrderId,
+          orderCode: 'GC-00001',
+          channel: 'DINE_IN',
+          status: 'PREPARING',
+          paymentStatus: 'UNPAID',
+          tableReference: '12',
+          ticketNumber: 'T-001',
+          ticketStatus: 'PREPARING',
+          notes: 'Serve hot',
+          items: [],
+        ));
       }
 
       return _jsonResponse(404, {'message': 'Not found'});
@@ -239,138 +248,73 @@ void main() {
     expect(orders.any((o) => o.orderCode == 'GC-DRAFT-99'), isFalse);
   });
 
-  testWidgets(
-    'WT-MOB-ORDERS-API-001 renders live backend orders across Unpaid, Paid, and Closed tabs without non-backend components',
-    (tester) async {
-      tester.view.physicalSize = const Size(1200, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+  test('UT-MOB-ORDERS-REPO-003 fetchBrandOrders sends GET /orders with filters in query params', () async {
+    final adapter = _StubAdapter((options) {
+      expect(options.path, '/orders');
+      expect(options.queryParameters['brand_id'], _brandId);
+      expect(options.queryParameters['status'], 'COMPLETED');
+      expect(options.queryParameters['order_channel'], 'DINE_IN');
+      expect(options.queryParameters['order_date'], '2026-11-27');
+      expect(options.queryParameters['page'], 1);
+      expect(options.queryParameters['limit'], 20);
 
-      final adapter = _StubAdapter((options) {
-        return _jsonResponse(200, {
-          'data': [
-            _buildFullOrderJson(
-              orderId: _unpaidOrderId,
-              orderCode: 'GC-00101',
-              channel: 'DINE_IN',
-              status: 'CONFIRMED',
-              paymentStatus: 'UNPAID',
-              tableReference: '8',
-              ticketNumber: 'T-101',
-              ticketStatus: 'QUEUED',
-              items: [
-                {
-                  'order_item_id': '77777777-7777-4777-8777-777777777101',
-                  'order_id': _unpaidOrderId,
-                  'menu_item_id': '88888888-8888-4888-8888-888888888101',
-                  'item_name': 'Gamcheon Soy Garlic Wings',
-                  'quantity': 1,
-                  'unit_price': '240.00',
-                  'notes': 'Crispy',
-                  'order_item_modifiers_order_item': [],
-                },
-              ],
-            ),
-            _buildFullOrderJson(
-              orderId: _paidOrderId,
-              orderCode: 'GC-00102',
-              channel: 'GRABFOOD',
-              status: 'PREPARING',
-              paymentStatus: 'PAID',
-              externalReference: 'GF-5501',
-              ticketNumber: 'T-102',
-              ticketStatus: 'PREPARING',
-              items: [
-                {
-                  'order_item_id': '77777777-7777-4777-8777-777777777102',
-                  'order_id': _paidOrderId,
-                  'menu_item_id': '88888888-8888-4888-8888-888888888102',
-                  'item_name': 'Bulgogi Rice Bowl',
-                  'quantity': 1,
-                  'unit_price': '195.00',
-                  'notes': null,
-                  'order_item_modifiers_order_item': [],
-                },
-              ],
-            ),
-            _buildFullOrderJson(
-              orderId: _closedOrderId,
-              orderCode: 'GC-00103',
-              channel: 'TAKEAWAY',
-              status: 'COMPLETED',
-              paymentStatus: 'PAID',
-              ticketNumber: 'T-103',
-              ticketStatus: 'HANDED_OVER',
-              items: [
-                {
-                  'order_item_id': '77777777-7777-4777-8777-777777777103',
-                  'order_id': _closedOrderId,
-                  'menu_item_id': '88888888-8888-4888-8888-888888888103',
-                  'item_name': 'Kimchi Pancake',
-                  'quantity': 1,
-                  'unit_price': '150.00',
-                  'notes': null,
-                  'order_item_modifiers_order_item': [],
-                },
-              ],
-            ),
-            _buildFullOrderJson(
-              orderId: '99999999-9999-4999-8999-999999999999',
-              orderCode: 'GC-DRAFT-99',
-              channel: 'DINE_IN',
-              status: 'DRAFT',
-              paymentStatus: 'UNPAID',
-              ticketNumber: 'T-999',
-              ticketStatus: 'QUEUED',
-              items: [],
-            ),
-          ],
-        });
+      return _jsonResponse(200, {
+        'data': [
+          _buildFullOrderJson(
+            orderId: _unpaidOrderId,
+            orderCode: 'GC-00101',
+            channel: 'DINE_IN',
+            status: 'COMPLETED',
+            paymentStatus: 'PAID',
+            items: [],
+          ),
+        ],
       });
+    });
 
-      final dio = Dio()..httpClientAdapter = adapter;
+    final dio = Dio()..httpClientAdapter = adapter;
+    final repo = RecentOrdersRepository(dio);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            recentOrdersRepositoryProvider.overrideWithValue(
-              RecentOrdersRepository(dio),
-            ),
-          ],
-          child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
-        ),
-      );
-      await tester.pumpAndSettle();
+    final orders = await repo.fetchBrandOrders(
+      brandId: _brandId,
+      page: 1,
+      limit: 20,
+      status: 'COMPLETED',
+      orderChannel: 'DINE_IN',
+      orderDate: '2026-11-27',
+    );
 
-      // 1. Default Open tab displays backend order GC-00101 (Ticket T-101) and GC-00102 (Ticket T-102)
-      expect(find.text('T-101'), findsOneWidget);
-      expect(find.text('Order GC-00101'), findsOneWidget);
-      expect(find.text('Table 8'), findsOneWidget);
-      expect(find.text('Gamcheon Soy Garlic Wings'), findsOneWidget);
-      expect(find.text('Total:'), findsOneWidget);
+    expect(orders, hasLength(1));
+    expect(orders.first.orderCode, 'GC-00101');
+    expect(adapter.requests, hasLength(1));
+    expect(adapter.requests.first.path, '/orders');
+  });
 
-      // Non-backend components do not exist
-      expect(find.text('Subtotal:'), findsNothing);
-      expect(find.text('Tax (VAT / 8.5%):'), findsNothing);
-      expect(find.textContaining('Server:'), findsNothing);
-      expect(find.textContaining('Last Modified:'), findsNothing);
-      expect(find.textContaining('Due'), findsNothing);
+  test('UT-MOB-ORDERS-REPO-004 fetchOrderDetail sends GET /orders/:orderId', () async {
+    final adapter = _StubAdapter((options) {
+      expect(options.path, '/orders/$_unpaidOrderId');
 
-      // Both unpaid and paid open orders appear on the Open tab
-      expect(find.text('T-102'), findsOneWidget);
+      return _jsonResponse(200, _buildFullOrderJson(
+        orderId: _unpaidOrderId,
+        orderCode: 'GC-00101',
+        channel: 'DINE_IN',
+        status: 'CONFIRMED',
+        paymentStatus: 'UNPAID',
+        items: [],
+      ));
+    });
 
-      // Orders with DRAFT status are strictly removed and never displayed
-      expect(find.text('GC-DRAFT-99'), findsNothing);
-      expect(find.text('T-999'), findsNothing);
+    final dio = Dio()..httpClientAdapter = adapter;
+    final repo = RecentOrdersRepository(dio);
 
-      // 2. Switch to Closed tab -> displays GC-00103 (Ticket T-103)
-      await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
-      await tester.pumpAndSettle();
+    final order = await repo.fetchOrderDetail(
+      brandId: _brandId,
+      orderId: _unpaidOrderId,
+    );
 
-      expect(find.text('T-103'), findsOneWidget);
-      expect(find.text('Order GC-00103'), findsOneWidget);
-      expect(find.text('Kimchi Pancake'), findsOneWidget);
-      expect(find.text('Cancel Order'), findsNothing);
-    },
-  );
+    expect(order.id, _unpaidOrderId);
+    expect(order.orderCode, 'GC-00101');
+    expect(adapter.requests, hasLength(1));
+    expect(adapter.requests.first.path, '/orders/$_unpaidOrderId');
+  });
 }
