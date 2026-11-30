@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { PaymentsRepository, PaymentUniqueKey } from './payments.repository';
 import { assertExists } from '../../../shared/assertions/assert-exists';
-import { CreatePaymentDTO } from './dto/payment.dto';
+import { CreatePaymentDTO, RefundPaymentDTO } from './dto/payment.dto';
 import {
   Order,
   OrderChannel,
@@ -93,11 +93,13 @@ export class PaymentsService {
     );
   }
 
-  async findOne(key: PaymentUniqueKey) {
+  async findOne(key: PaymentUniqueKey, tx?: Prisma.TransactionClient) {
     const id = 'payment_id' in key ? key.payment_id : key.order_id;
     this.logger.debug(`Finding payment by ${JSON.stringify(key)}`);
 
-    const payment = await this.paymentsRepository.findOne(key);
+    const payment = tx
+      ? await this.paymentsRepository.findOne(key, tx)
+      : await this.paymentsRepository.findOne(key);
     assertExists(payment, 'Payment', id, this.logger);
 
     this.logger.log(
@@ -105,6 +107,40 @@ export class PaymentsService {
     );
 
     return payment;
+  }
+
+  async refund(
+    orderId: string,
+    actorId: string,
+    dto: RefundPaymentDTO,
+    tx: Prisma.TransactionClient,
+  ) {
+    const payment = await this.findOne({ order_id: orderId }, tx);
+
+    if (payment.refunded_at !== null) {
+      this.logger.warn(`Order ${orderId} is already refunded.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_REFUNDED',
+        message: 'Order is already refunded.',
+      });
+    }
+
+    const refundedPayment = await this.paymentsRepository.refund(
+      orderId,
+      payment.payment_id,
+      actorId,
+      dto.refund_reason,
+      tx,
+    );
+
+    await this.ordersService.markRefunded(orderId, tx);
+
+    this.logger.log(
+      `Refunded payment for order ${refundedPayment.order_id} performed by ${actorId} on ${refundedPayment.refunded_at?.toISOString() ?? ''}`,
+    );
+
+    return refundedPayment;
   }
 
   async findAll(dto: FindPaymentsDTO) {

@@ -215,3 +215,27 @@ Feature: Payment creation rules
     Given one listed payment whose order has a discount and one whose order has none
     When payments are listed
     Then each payment carries its discount or null, without the raw order or receiver
+
+  @UT-PAY-026
+  Scenario: Guard payment refund writes against already refunded rows
+    Given a payment ID, order ID, actor ID and refund reason
+    When the repository records the refund
+    Then it updates the payment only where refunded_at and refunded_by_id are null
+
+  @UT-PAY-027
+  Scenario: Refund a payment and mark the order refunded in the caller's transaction
+    Given a paid order with an unrefunded payment and an open transaction
+    When the payment is refunded inside that transaction
+    Then the service records the refund and marks the order REFUNDED in that same transaction
+
+  @UT-PAY-028
+  Scenario: Reject refunding an order with no payment
+    Given an order with no payment record
+    When a refund is requested
+    Then the service returns PAYMENT_NOT_FOUND without writing a refund or updating the order
+
+  @UT-PAY-029
+  Scenario: Reject refunding an already refunded payment
+    Given an order whose payment already has a refunded_at timestamp
+    When a refund is requested
+    Then the service returns ORDER_ALREADY_REFUNDED without writing a refund or updating the order

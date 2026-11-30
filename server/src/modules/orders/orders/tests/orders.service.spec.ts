@@ -29,6 +29,7 @@ describe('OrdersService', () => {
     updateStatus: jest.Mock;
     cancelDraft: jest.Mock;
     markPaid: jest.Mock;
+    markRefunded: jest.Mock;
     setTotals: jest.Mock;
   };
   let service: OrdersService;
@@ -84,6 +85,9 @@ describe('OrdersService', () => {
       markPaid: jest
         .fn()
         .mockResolvedValue(order({ payment_status: PaymentStatus.PAID })),
+      markRefunded: jest
+        .fn()
+        .mockResolvedValue(order({ payment_status: PaymentStatus.REFUNDED })),
       setTotals: jest.fn().mockResolvedValue(
         order({
           subtotal: new Prisma.Decimal('560.00'),
@@ -389,6 +393,13 @@ describe('OrdersService', () => {
         payment_status: PaymentStatus.PAID,
       });
       expect(repository.markPaid).toHaveBeenCalledWith(orderId, tx);
+    });
+
+    it('UT-ORD-035: marks the order REFUNDED in the given transaction', async () => {
+      await expect(service.markRefunded(orderId, tx)).resolves.toMatchObject({
+        payment_status: PaymentStatus.REFUNDED,
+      });
+      expect(repository.markRefunded).toHaveBeenCalledWith(orderId, tx);
     });
 
     it('UT-ORD-019: saves the subtotal and total in the given transaction', async () => {

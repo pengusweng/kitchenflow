@@ -159,6 +159,12 @@ Feature: Order drafts, state changes and line pricing
     When today's unpaid orders are listed
     Then only confirmed, unpaid orders dated December 1 are returned, oldest first
 
+  @UT-ORD-035
+  Scenario: Mark an order refunded in the given transaction
+    Given a paid order and an open transaction
+    When the service marks the order refunded
+    Then the repository updates the order to REFUNDED in that same transaction
+
   # Jest: server/src/modules/orders/order-items/tests/order-items.service.spec.ts
 
   @UT-ORD-026

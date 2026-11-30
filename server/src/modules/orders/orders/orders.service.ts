@@ -289,6 +289,20 @@ export class OrdersService {
   }
 
   /**
+   * Payments checks the payment is refundable before calling this; the guarded
+   * update only stops a second refund that raced past those checks.
+   */
+  async markRefunded(orderId: string, tx: Prisma.TransactionClient) {
+    this.logger.debug(`Marking order ${orderId} as refunded`);
+
+    const refundedOrder = await this.repository.markRefunded(orderId, tx);
+
+    this.logger.log(`Order ${orderId} marked as refunded.`);
+
+    return refundedOrder;
+  }
+
+  /**
    * Create sets the subtotal and total; a discount sets only the total.
    * The guarded update refuses once the order is paid.
    */
