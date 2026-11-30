@@ -210,6 +210,30 @@ export class OrdersService {
     return updated;
   }
 
+  /**
+   * Rejects an order that is already cancelled or completed. Order-flow calls
+   * this before touching the ticket, so the error names the order's state.
+   */
+  assertCancellable(order: { order_id: string; status: OrderStatus }) {
+    if (order.status === OrderStatus.CANCELLED) {
+      this.logger.warn(`Order ${order.order_id} is already cancelled.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_CANCELLED',
+        message: 'Order is already cancelled.',
+      });
+    }
+
+    if (order.status === OrderStatus.COMPLETED) {
+      this.logger.warn(`Order ${order.order_id} is already completed.`);
+
+      throw new ConflictException({
+        code: 'ORDER_ALREADY_COMPLETED',
+        message: 'Cannot cancel order. Order is already completed.',
+      });
+    }
+  }
+
   /** Cancels a confirmed or preparing order. Drafts go through cancelDraft. */
   async cancel(
     orderId: string,
@@ -221,24 +245,7 @@ export class OrdersService {
 
     const order = await this.repository.findOneById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
-
-    if (order.status === OrderStatus.CANCELLED) {
-      this.logger.warn(`Order ${orderId} is already cancelled.`);
-
-      throw new ConflictException({
-        code: 'ORDER_ALREADY_CANCELLED',
-        message: 'Order is already cancelled.',
-      });
-    }
-
-    if (order.status === OrderStatus.COMPLETED) {
-      this.logger.warn(`Order ${orderId} is already completed.`);
-
-      throw new ConflictException({
-        code: 'ORDER_ALREADY_COMPLETED',
-        message: 'Cannot cancel order. Order is already completed.',
-      });
-    }
+    this.assertCancellable(order);
 
     if (order.status === OrderStatus.DRAFT) {
       this.logger.warn(`Order ${orderId} is a draft; use cancelDraft.`);
@@ -310,6 +317,7 @@ export class OrdersService {
 
     const order = await this.repository.findOneById(orderId, tx);
     assertExists(order, 'Order', orderId, this.logger);
+    this.assertCancellable(order);
 
     if (order.status !== OrderStatus.DRAFT) {
       this.logger.warn(

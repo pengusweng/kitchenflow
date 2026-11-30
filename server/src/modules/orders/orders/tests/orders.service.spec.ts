@@ -364,19 +364,19 @@ describe('OrdersService', () => {
     });
 
     it.each([
-      OrderStatus.CONFIRMED,
-      OrderStatus.PREPARING,
-      OrderStatus.COMPLETED,
-      OrderStatus.CANCELLED,
+      [OrderStatus.CONFIRMED, 'ORDER_NOT_DRAFT'],
+      [OrderStatus.PREPARING, 'ORDER_NOT_DRAFT'],
+      [OrderStatus.COMPLETED, 'ORDER_ALREADY_COMPLETED'],
+      [OrderStatus.CANCELLED, 'ORDER_ALREADY_CANCELLED'],
     ])(
-      'UT-ORD-017: cancelDraft rejects a %s order as ORDER_NOT_DRAFT without writing',
-      async (status) => {
+      'UT-ORD-017: cancelDraft rejects a %s order as %s without writing',
+      async (status, code) => {
         repository.findOneById.mockResolvedValue(order({ status }));
         const result = service.cancelDraft(orderId, actorId, tx);
 
         await expect(result).rejects.toBeInstanceOf(ConflictException);
         await expect(result).rejects.toMatchObject({
-          response: { code: 'ORDER_NOT_DRAFT' },
+          response: { code },
         });
         expectNoStatusWrite();
       },

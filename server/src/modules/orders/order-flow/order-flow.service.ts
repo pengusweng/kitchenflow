@@ -56,6 +56,9 @@ export class OrderFlowService {
   async cancel(orderId: string, actorId: string, dto: CancelOrderDTO) {
     const cancelledOrder = await this.prisma.$transaction(async (tx) => {
       const order = await this.ordersService.findOne(orderId, tx);
+      // before the ticket, so a finished order is reported as cancelled or
+      // completed rather than by its ticket's status
+      this.ordersService.assertCancellable(order);
       const ticket = order.kitchen_tickets_order;
 
       if (!ticket) {

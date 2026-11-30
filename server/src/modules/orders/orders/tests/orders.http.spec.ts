@@ -670,6 +670,9 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
         cancellation_reason: 'Different reason',
       });
       expect(retry.status).toBe(409);
+      expect(await json(retry)).toMatchObject({
+        code: 'ORDER_ALREADY_CANCELLED',
+      });
       expect(await savedOrder(original.order_id)).toEqual(saved);
     },
   );
@@ -681,6 +684,7 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       ticketStatus: 'QUEUED',
       body: {},
       status: 400,
+      code: 'CANCELLATION_REASON_REQUIRED',
     },
     {
       name: 'a handed-over ticket',
@@ -688,17 +692,19 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       ticketStatus: 'HANDED_OVER',
       body: { cancellation_reason: 'Customer request' },
       status: 409,
+      code: 'KITCHEN_TICKET_INVALID_STATUS',
     },
     {
       name: 'a completed order',
       orderStatus: 'COMPLETED',
-      ticketStatus: 'READY',
+      ticketStatus: 'HANDED_OVER',
       body: { cancellation_reason: 'Customer request' },
       status: 409,
+      code: 'ORDER_ALREADY_COMPLETED',
     },
   ] as const)(
-    'IT-KFUL-002: rejects cancelling $name without changing either record',
-    async ({ orderStatus, ticketStatus, body, status }) => {
+    'IT-KFUL-002: rejects cancelling $name as $code without changing either record',
+    async ({ orderStatus, ticketStatus, body, status, code }) => {
       const original = await confirmedOrder();
       await prisma.order.update({
         where: { order_id: original.order_id },
@@ -710,7 +716,9 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       });
       const before = await savedOrder(original.order_id);
 
-      expect((await cancel(original.order_id, body)).status).toBe(status);
+      const response = await cancel(original.order_id, body);
+      expect(response.status).toBe(status);
+      expect(await json(response)).toMatchObject({ code });
       expect(await savedOrder(original.order_id)).toEqual(before);
     },
   );
@@ -748,7 +756,11 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     });
     const saved = await savedOrder(order.order_id);
 
-    expect((await cancel(order.order_id)).status).toBe(409);
+    const retry = await cancel(order.order_id);
+    expect(retry.status).toBe(409);
+    expect(await json(retry)).toMatchObject({
+      code: 'ORDER_ALREADY_CANCELLED',
+    });
     expect(await savedOrder(order.order_id)).toEqual(saved);
   });
 

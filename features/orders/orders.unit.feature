@@ -109,7 +109,7 @@ Feature: Order drafts, state changes and line pricing
   Scenario: Reject cancelling a non-draft as a draft
     Given an order that is not a draft
     When it is cancelled as a draft
-    Then the service returns ORDER_NOT_DRAFT without writing
+    Then the service returns ORDER_ALREADY_CANCELLED or ORDER_ALREADY_COMPLETED for a finished order, otherwise ORDER_NOT_DRAFT, without writing
 
   @UT-ORD-018
   Scenario: Mark an order paid

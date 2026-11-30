@@ -333,8 +333,7 @@ expect_field "  the ticket is handed over" handedOverTicket.status HANDED_OVER
 call POST "/kitchen-fulfillment/$TICKET_ID/hand-over" staff
 expect "a second handover is rejected" 409
 call POST "/orders/$ORDER_ID/cancel" supervisor '{"cancellation_reason":"Too late"}'
-# The handed-over ticket is checked before the order, so this names the ticket.
-expect "a completed order cannot be cancelled" 409 KITCHEN_TICKET_INVALID_STATUS
+expect "a completed order cannot be cancelled" 409 ORDER_ALREADY_COMPLETED
 
 # ---------------------------------------------------------------- cancel
 
@@ -348,7 +347,7 @@ call POST "/orders/$DRAFT_ID/cancel" supervisor '{}'
 expect "a supervisor cancels a draft without a reason" 200
 expect_field "  it is cancelled" status CANCELLED
 call POST "/orders/$DRAFT_ID/cancel" supervisor '{}'
-expect "a second cancel is rejected" 409 ORDER_NOT_DRAFT
+expect "a second cancel is rejected" 409 ORDER_ALREADY_CANCELLED
 call POST "/orders/$DRAFT_ID/confirm" cashier
 expect "a cancelled order cannot be confirmed" 409 ORDER_NOT_CONFIRMABLE
 
