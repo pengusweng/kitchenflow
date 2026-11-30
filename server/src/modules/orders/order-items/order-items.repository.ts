@@ -45,28 +45,4 @@ export class OrderItemsRepository {
       await tx.orderItemModifier.createMany({ data: modifiers });
     }
   }
-
-  updateItem(
-    id: string,
-    data: Prisma.OrderItemUncheckedUpdateInput,
-    tx: Prisma.TransactionClient,
-  ) {
-    return tx.orderItem.update({ where: { order_item_id: id }, data });
-  }
-
-  updateModifier(
-    id: string,
-    modifier: Prisma.OrderItemModifierUncheckedCreateWithoutOrder_itemInput,
-    tx: Prisma.TransactionClient,
-  ) {
-    return tx.orderItemModifier.update({
-      where: {
-        order_item_id_modifier_id: {
-          order_item_id: id,
-          modifier_id: modifier.modifier_id,
-        },
-      },
-      data: modifier,
-    });
-  }
 }

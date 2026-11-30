@@ -163,18 +163,6 @@ export class OrdersRepository {
 
   // ---------- Update ----------
 
-  update(
-    orderId: string,
-    data: Prisma.OrderUncheckedUpdateInput,
-    tx: Prisma.TransactionClient,
-  ) {
-    return tx.order.update({
-      where: { order_id: orderId },
-      data,
-      include: includeOrder,
-    });
-  }
-
   async updateStatus(
     orderId: string,
     newStatus: OrderStatus,
@@ -198,23 +186,6 @@ export class OrdersRepository {
         modified_at: new Date(),
       },
       include: includeOrder,
-    });
-  }
-
-  async updatePaymentStatus(
-    orderId: string,
-    newStatus: PaymentStatus,
-    expectedStatus: OrderStatus,
-    tx: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    return tx.order.update({
-      where: {
-        order_id: orderId,
-        status: expectedStatus,
-      },
-      data: {
-        payment_status: newStatus,
-      },
     });
   }
 

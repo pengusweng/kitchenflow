@@ -6,6 +6,6 @@ import { OrderItemsService } from './order-items.service';
 @Module({
   imports: [MenuItemsModule],
   providers: [OrderItemsService, OrderItemsRepository],
-  exports: [OrderItemsService, OrderItemsRepository],
+  exports: [OrderItemsService],
 })
 export class OrderItemsModule {}

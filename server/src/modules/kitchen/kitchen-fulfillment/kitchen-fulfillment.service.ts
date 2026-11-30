@@ -1,6 +1,4 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { OrderItemsRepository } from '../../orders/order-items/order-items.repository';
-import { OrderItemsService } from '../../orders/order-items/order-items.service';
 import { OrdersService } from '../../orders/orders/orders.service';
 import { UsersRepository } from '../../users/users.repository';
 import { UsersService } from '../../users/users.service';
@@ -32,8 +30,6 @@ export class KitchenFulfillmentService {
     private readonly usersService: UsersService,
     private readonly usersRepository: UsersRepository,
     private readonly ordersService: OrdersService,
-    private readonly orderItemsService: OrderItemsService,
-    private readonly orderItemsRepository: OrderItemsRepository,
   ) {}
 
   async acknowledge(kitchenTicketId: string) {

@@ -10,7 +10,6 @@ import {
   OrderResponseDTO,
   OrdersPageResponseDTO,
   UnpaidOrdersPageResponseDTO,
-  VerifyOrderResponseDTO,
   CreateOrderConflictResponseDTO,
 } from '../dto/order-response.dto';
 
@@ -74,27 +73,6 @@ export function CreateOrderDocs() {
       type: CreateOrderConflictResponseDTO,
       description:
         'DUPLICATE_PLATFORM_ORDER blocks a second draft and includes the existing_order. ORDER_ID_CONFLICT rejects a changed payload. ORDER_RETRY_REQUIRED means retry the same UUID and payload.',
-    }),
-  );
-}
-
-export function VerifyOrderDocs() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Validate a draft without saving',
-      description:
-        'Returns current catalog prices and recipe IDs; does not reserve prices or stock. Only drafts can be verified. Send no body.',
-    }),
-    ApiParam({
-      name: 'orderId',
-      format: 'uuid',
-      description: 'Order UUID.',
-    }),
-    ApiResponse({
-      status: 200,
-      type: VerifyOrderResponseDTO,
-      description:
-        'Returns current catalog prices and recipe IDs; does not reserve prices or stock. Only drafts can be verified.',
     }),
   );
 }
