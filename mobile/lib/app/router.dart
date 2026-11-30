@@ -64,6 +64,13 @@ final routerProvider = Provider<GoRouter>((ref) {
             state.matchedLocation == AppRoutes.kitchenTickets) {
           return AppRoutes.menu;
         }
+
+        // Only supervisors and superadmins may access the cancel order screen.
+        if (state.matchedLocation == AppRoutes.cancelOrder &&
+            role != null &&
+            !role.canCancelOrder) {
+          return AppRoutes.menu;
+        }
       }
 
       return null;

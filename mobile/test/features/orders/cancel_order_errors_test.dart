@@ -58,7 +58,7 @@ void main() {
 
   group('CancelOrderScreen - 403 Role Permissions', () {
     testWidgets(
-      'Cashiers see 403 error message and have cancel button disabled',
+      'WT-MOB-CANCEL-ERR-001 Cashiers see 403 error message and have cancel button disabled',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied('Not allowed', statusCode: 403),
@@ -78,7 +78,7 @@ void main() {
     );
 
     testWidgets(
-      'Kitchen roles see 403 error message and have cancel button disabled',
+      'WT-MOB-CANCEL-ERR-002 Kitchen roles see 403 error message and have cancel button disabled',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied('Not allowed', statusCode: 403),
@@ -103,7 +103,7 @@ void main() {
     );
 
     testWidgets(
-      'Supervisors and superadmins have cancel button enabled by default',
+      'WT-MOB-CANCEL-ERR-003 Supervisors and superadmins have cancel button enabled by default',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied('Not allowed', statusCode: 403),
@@ -129,7 +129,7 @@ void main() {
 
   group('CancelOrderScreen - 409 Conflict Errors', () {
     testWidgets(
-      'Displays "Order is already cancelled." for 409 ORDER_ALREADY_CANCELLED',
+      'WT-MOB-CANCEL-ERR-004 Displays "Order is already cancelled." for 409 ORDER_ALREADY_CANCELLED',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied(
@@ -150,7 +150,7 @@ void main() {
     );
 
     testWidgets(
-      'Maps raw ORDER_ALREADY_CANCELLED to readable message',
+      'WT-MOB-CANCEL-ERR-005 Maps raw ORDER_ALREADY_CANCELLED to readable message',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied(
@@ -171,7 +171,7 @@ void main() {
     );
 
     testWidgets(
-      'Displays "Cannot cancel order. Order is already completed." for 409 ORDER_ALREADY_COMPLETED',
+      'WT-MOB-CANCEL-ERR-006 Displays "Cannot cancel order. Order is already completed." for 409 ORDER_ALREADY_COMPLETED',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied(
@@ -195,7 +195,7 @@ void main() {
     );
 
     testWidgets(
-      'Displays ticket handed over message for 409 KITCHEN_TICKET_INVALID_STATUS',
+      'WT-MOB-CANCEL-ERR-007 Displays ticket handed over message for 409 KITCHEN_TICKET_INVALID_STATUS',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied(
@@ -221,7 +221,7 @@ void main() {
     );
 
     testWidgets(
-      'Maps raw KITCHEN_TICKET_INVALID_STATUS to ticket handed over message',
+      'WT-MOB-CANCEL-ERR-008 Maps raw KITCHEN_TICKET_INVALID_STATUS to ticket handed over message',
       (tester) async {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied(

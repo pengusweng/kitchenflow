@@ -36,21 +36,21 @@ ResponseBody _json(Object? body, {int status = 200}) => ResponseBody.fromString(
 
 void main() {
   group('Kitchen Board Cancellation Permissions', () {
-    test('KITCHEN_HEAD and KITCHEN_STAFF cannot cancel tickets', () {
+    test('UT-MOB-KITCHEN-CANCEL-001 KITCHEN_HEAD and KITCHEN_STAFF cannot cancel tickets', () {
       expect(UserRole.kitchenHead.canCancelTicket, isFalse);
       expect(UserRole.kitchenStaff.canCancelTicket, isFalse);
       expect(UserRole.cashierStaff.canCancelTicket, isFalse);
       expect(UserRole.manager.canCancelTicket, isFalse);
     });
 
-    test('SUPERVISOR and SUPERADMIN are authorized to cancel tickets', () {
+    test('UT-MOB-KITCHEN-CANCEL-002 SUPERVISOR and SUPERADMIN are authorized to cancel tickets', () {
       expect(UserRole.supervisor.canCancelTicket, isTrue);
       expect(UserRole.superadmin.canCancelTicket, isTrue);
     });
   });
 
   group('KitchenHandoverApi Endpoints', () {
-    test('cancelTicket posts to /orders/:orderId/cancel with cancellation_reason', () async {
+    test('UT-MOB-KITCHEN-CANCEL-003 cancelTicket posts to /orders/:orderId/cancel with cancellation_reason', () async {
       const orderId = '00000000-0000-4000-8000-000000000088';
       final adapter = _RecordingAdapter((_) async => _json({'status': 'CANCELLED'}));
       final dio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
@@ -83,7 +83,7 @@ void main() {
       });
     });
 
-    test('fetchOrder sends GET /orders/:orderId without brandId', () async {
+    test('UT-MOB-KITCHEN-CANCEL-004 fetchOrder sends GET /orders/:orderId without brandId', () async {
       const orderId = '00000000-0000-4000-8000-000000000088';
       final adapter = _RecordingAdapter(
         (_) async => _json({

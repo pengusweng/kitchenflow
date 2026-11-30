@@ -66,7 +66,7 @@ void main() {
   );
 
   group('OrderEntryRepository', () {
-    test('createOrder posts to /orders without order_id in body and without brandId', () async {
+    test('UT-MOB-ORDER-ENTRY-REPO-001 createOrder posts to /orders without order_id in body and without brandId', () async {
       late RequestOptions capturedOptions;
       late Map<String, dynamic> capturedBody;
 
@@ -100,7 +100,7 @@ void main() {
       expect(res['order_id'], _orderUuid);
     });
 
-    test('confirmOrder posts to /orders/:orderId/confirm without brandId', () async {
+    test('UT-MOB-ORDER-ENTRY-REPO-002 confirmOrder posts to /orders/:orderId/confirm without brandId', () async {
       late RequestOptions capturedOptions;
 
       final adapter = _FakeAdapter((options, body) async {
@@ -128,7 +128,7 @@ void main() {
       expect(res['status'], 'CONFIRMED');
     });
 
-    test('confirmOrder handles 409 ORDER_NOT_CONFIRMABLE by refetching via GET /orders/:orderId', () async {
+    test('UT-MOB-ORDER-ENTRY-REPO-003 confirmOrder handles 409 ORDER_NOT_CONFIRMABLE by refetching via GET /orders/:orderId', () async {
       var callIndex = 0;
       final adapter = _FakeAdapter((options, body) async {
         callIndex++;
@@ -163,7 +163,7 @@ void main() {
       expect(res['status'], 'CONFIRMED');
     });
 
-    test('cancelDraftOrder posts to /orders/:orderId/cancel with optional reason and without brandId', () async {
+    test('UT-MOB-ORDER-ENTRY-REPO-004 cancelDraftOrder posts to /orders/:orderId/cancel with optional reason and without brandId', () async {
       late RequestOptions capturedOptions;
       Map<String, dynamic>? capturedBody;
 
@@ -196,7 +196,7 @@ void main() {
       expect(capturedBody?['cancellation_reason'], 'Customer changed mind');
     });
 
-    test('UserRole canCancelOrder allows supervisors and superadmins but rejects cashiers', () {
+    test('UT-MOB-ORDER-ENTRY-REPO-005 UserRole canCancelOrder allows supervisors and superadmins but rejects cashiers', () {
       expect(UserRole.supervisor.canCancelOrder, isTrue);
       expect(UserRole.superadmin.canCancelOrder, isTrue);
       expect(UserRole.cashierStaff.canCancelOrder, isFalse);
@@ -204,7 +204,7 @@ void main() {
       expect(UserRole.kitchenHead.canCancelOrder, isFalse);
     });
 
-    testWidgets('ReviewOrderStepView hides Cancel order button for Cashier Staff but shows for Supervisor', (tester) async {
+    testWidgets('WT-MOB-ORDER-ENTRY-REPO-001 ReviewOrderStepView hides Cancel order button for Cashier Staff but shows for Supervisor', (tester) async {
       final sampleBrand = const AssignedBrand(id: 'brand-gc', code: 'GC', name: 'Gamcheon');
 
       // 1. Cashier role: Cancel order button is hidden
