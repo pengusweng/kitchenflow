@@ -4,26 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/features/orders/cancel/data/models/cancel_order_outcome.dart';
 
-/// Sends cancellation requests to
-/// `POST /brands/:brandId/orders/:orderId/cancel`.
+/// Sends cancellation requests to `POST /orders/:orderId/cancel`.
 ///
-/// The endpoint requires a nonblank `cancellation_reason` (max 1000
-/// characters), derives the actor from the session, and returns the saved order.
-/// Retrying an already-cancelled order returns its original cancellation.
+/// Only SUPERVISOR and SUPERADMIN roles are authorized to cancel orders.
+/// The endpoint requires a `cancellation_reason` once the order has a kitchen ticket
+/// (returns 400 CANCELLATION_REASON_REQUIRED if missing).
+/// The server returns the updated order with `kitchen_tickets_order` inside it.
 class CancelOrderRepository {
   CancelOrderRepository(this._dio);
 
   final Dio _dio;
 
   Future<CancelOrderResult> cancel({
-    required String brandId,
     required String orderId,
-    required String reason,
+    String? reason,
   }) async {
     try {
+      final trimmedReason = reason?.trim();
       final response = await _dio.post<Map<String, dynamic>>(
-        '/brands/$brandId/orders/$orderId/cancel',
-        data: {'cancellation_reason': reason.trim()},
+        '/orders/$orderId/cancel',
+        data: {
+          if (trimmedReason != null && trimmedReason.isNotEmpty)
+            'cancellation_reason': trimmedReason,
+        },
       );
 
       final body = response.data;
@@ -34,7 +37,13 @@ class CancelOrderRepository {
         );
       }
 
-      return CancelOrderAccepted(CancelOrderOutcome.fromJson(body));
+      // Response is now just the order, with kitchen_tickets_order inside it.
+      // Parse it as an order, not { order, ticket }.
+      final orderData = (body['order'] is Map<String, dynamic>)
+          ? body['order'] as Map<String, dynamic>
+          : body;
+
+      return CancelOrderAccepted(CancelOrderOutcome.fromJson(orderData));
     } on DioException catch (error) {
       final statusCode = error.response?.statusCode;
       return CancelOrderDenied(
@@ -50,9 +59,20 @@ class CancelOrderRepository {
   }
 
   String _message(DioException error) {
+    final statusCode = error.response?.statusCode;
+    if (statusCode == 403) {
+      return 'Only supervisors and superadmins may cancel orders.';
+    }
+
     final data = error.response?.data;
     if (data is Map) {
+      final code = data['code'];
       final message = data['message'];
+      if (code == 'CANCELLATION_REASON_REQUIRED' ||
+          message == 'CANCELLATION_REASON_REQUIRED' ||
+          (message is String && message.contains('CANCELLATION_REASON_REQUIRED'))) {
+        return 'A cancellation reason is required once the order has a kitchen ticket.';
+      }
       if (message is String && message.trim().isNotEmpty) return message;
       if (message is List && message.isNotEmpty) {
         return message.first.toString();
@@ -64,10 +84,11 @@ class CancelOrderRepository {
           'trying again.';
     }
 
-    return switch (error.response?.statusCode) {
+    return switch (statusCode) {
+      400 => 'A cancellation reason is required once the order has a kitchen ticket.',
       401 => 'Your session expired. Sign in again.',
-      403 => 'Your role cannot cancel this order.',
-      404 => 'Order not found for this brand.',
+      403 => 'Only supervisors and superadmins may cancel orders.',
+      404 => 'Order not found.',
       409 => 'Completed orders or handed-over tickets cannot be cancelled.',
       _ => 'The server rejected the cancellation.',
     };

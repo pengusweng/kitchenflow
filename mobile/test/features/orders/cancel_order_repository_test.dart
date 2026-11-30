@@ -73,7 +73,7 @@ const _uuid = '11111111-1111-4111-8111-111111111111';
 
 void main() {
   test(
-    'UT-MOB-CANCEL-001 posts the trimmed reason and parses the cancelled order',
+    'UT-MOB-CANCEL-001 posts the trimmed reason to /orders/:id/cancel and parses outcome',
     () async {
       final adapter = _FakeAdapter(
         (_) async => _json({
@@ -87,7 +87,6 @@ void main() {
       );
 
       final result = await _repo(adapter).cancel(
-        brandId: 'brand-1',
         orderId: _uuid,
         reason: '  Customer changed their mind.  ',
       );
@@ -105,7 +104,7 @@ void main() {
       expect(request.method, 'POST');
       expect(
         request.uri.toString(),
-        'http://localhost:3000/api/brands/brand-1/orders/$_uuid/cancel',
+        'http://localhost:3000/api/orders/$_uuid/cancel',
       );
       expect(jsonDecode(adapter.lastBody!), {
         'cancellation_reason': 'Customer changed their mind.',
@@ -127,7 +126,7 @@ void main() {
 
       final result = await _repo(
         adapter,
-      ).cancel(brandId: 'brand-1', orderId: _uuid, reason: 'Duplicate order.');
+      ).cancel(orderId: _uuid, reason: 'Duplicate order.');
 
       final outcome = (result as CancelOrderAccepted).outcome;
       expect(outcome.ticketStatus, isNull);
@@ -149,7 +148,6 @@ void main() {
       );
 
       final result = await _repo(adapter).cancel(
-        brandId: 'brand-1',
         orderId: _uuid,
         reason: 'Customer changed their mind.',
       );
@@ -179,7 +177,6 @@ void main() {
       );
 
       final result = await _repo(adapter).cancel(
-        brandId: 'brand-1',
         orderId: _uuid,
         reason: List.filled(999, 'x').join(),
       );
@@ -193,17 +190,69 @@ void main() {
     },
   );
 
-  test('UT-MOB-CANCEL-005 a missing response is retryable because the write may have landed', () async {
-    final result = await _repo(_OfflineAdapter()).cancel(
-      brandId: 'brand-1',
-      orderId: _uuid,
-      reason: 'Customer changed their mind.',
-    );
+  test(
+    'UT-MOB-CANCEL-005 a missing response is retryable because the write may have landed',
+    () async {
+      final result = await _repo(_OfflineAdapter()).cancel(
+        orderId: _uuid,
+        reason: 'Customer changed their mind.',
+      );
 
-    expect(result, isA<CancelOrderDenied>());
-    final denied = result as CancelOrderDenied;
-    expect(denied.statusCode, isNull);
-    expect(denied.retryable, isTrue);
-    expect(denied.message, contains('Could not reach the server'));
-  });
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, isNull);
+      expect(denied.retryable, isTrue);
+      expect(denied.message, contains('Could not reach the server'));
+    },
+  );
+
+  test(
+    'UT-MOB-CANCEL-006 400 CANCELLATION_REASON_REQUIRED is mapped to actionable error message',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => _json({
+          'statusCode': 400,
+          'code': 'CANCELLATION_REASON_REQUIRED',
+          'message': 'A reason is required to cancel an order with a ticket.',
+          'error': 'Bad Request',
+        }, status: 400),
+      );
+
+      final result = await _repo(adapter).cancel(orderId: _uuid);
+
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, 400);
+      expect(
+        denied.message,
+        'A cancellation reason is required once the order has a kitchen ticket.',
+      );
+    },
+  );
+
+  test(
+    'UT-MOB-CANCEL-007 403 Forbidden is mapped to role permission message',
+    () async {
+      final adapter = _FakeAdapter(
+        (_) async => _json({
+          'statusCode': 403,
+          'message': 'Forbidden resource',
+          'error': 'Forbidden',
+        }, status: 403),
+      );
+
+      final result = await _repo(adapter).cancel(
+        orderId: _uuid,
+        reason: 'Mistake',
+      );
+
+      expect(result, isA<CancelOrderDenied>());
+      final denied = result as CancelOrderDenied;
+      expect(denied.statusCode, 403);
+      expect(
+        denied.message,
+        'Only supervisors and superadmins may cancel orders.',
+      );
+    },
+  );
 }

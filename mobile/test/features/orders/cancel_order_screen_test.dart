@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/app/theme/theme.dart';
-import 'package:mobile/features/auth/providers/auth_profile_provider.dart';
+import 'package:mobile/core/models/user_role.dart';
+import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/orders/cancel/data/models/cancel_order_outcome.dart';
 import 'package:mobile/features/orders/cancel/data/repositories/cancel_order_repository.dart';
 import 'package:mobile/features/orders/cancel/presentation/pages/cancel_order_screen.dart';
@@ -14,15 +15,14 @@ class _FakeCancelRepository implements CancelOrderRepository {
   _FakeCancelRepository(this.result);
 
   CancelOrderResult result;
-  final calls = <({String brandId, String orderId, String reason})>[];
+  final calls = <({String orderId, String? reason})>[];
 
   @override
   Future<CancelOrderResult> cancel({
-    required String brandId,
     required String orderId,
-    required String reason,
+    String? reason,
   }) async {
-    calls.add((brandId: brandId, orderId: orderId, reason: reason));
+    calls.add((orderId: orderId, reason: reason));
     return result;
   }
 }
@@ -60,6 +60,7 @@ void main() {
     _FakeCancelRepository repository, {
     String orderCode = 'ORD-2026-1105-017',
     String ticketNumber = 'T-017',
+    UserRole? role = UserRole.supervisor,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -69,7 +70,7 @@ void main() {
       ProviderScope(
         overrides: [
           cancelOrderRepositoryProvider.overrideWithValue(repository),
-          authenticatedBrandIdProvider.overrideWith((ref) async => 'brand-1'),
+          initialRoleProvider.overrideWithValue(role),
         ],
         child: MaterialApp(
           theme: counterTheme,
@@ -214,7 +215,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-CANCEL-008 Live cancellation: Calls backend repository with brandId, orderId, and reason',
+    'WT-MOB-CANCEL-008 Live cancellation: Calls backend repository with orderId and reason',
     (tester) async {
       final repository = _FakeCancelRepository(
         CancelOrderAccepted(
@@ -239,7 +240,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.calls, hasLength(1));
-      expect(repository.calls.single.brandId, 'brand-1');
       expect(repository.calls.single.orderId, _liveOrderId);
       expect(repository.calls.single.reason, 'Guest changed their mind');
 
@@ -304,6 +304,29 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('back-to-menu-button')));
       await tester.pumpAndSettle();
       expect(backToMenuCalled, isTrue);
+    },
+  );
+
+  testWidgets(
+    'WT-MOB-CANCEL-015 Role authorization: Cashiers have cancel button disabled',
+    (tester) async {
+      final repository = _FakeCancelRepository(
+        CancelOrderAccepted(
+          const CancelOrderOutcome(
+            orderId: _liveOrderId,
+            status: 'CANCELLED',
+          ),
+        ),
+      );
+
+      await pumpLiveCancelOrder(tester, repository, role: UserRole.cashierStaff);
+
+      // OutlinedButton for submit cancel order has null onPressed
+      final button = tester.widget<OutlinedButton>(
+        find.byKey(const ValueKey('submit-cancel-order-button')),
+      );
+      expect(button.onPressed, isNull);
+      expect(repository.calls, isEmpty);
     },
   );
 }

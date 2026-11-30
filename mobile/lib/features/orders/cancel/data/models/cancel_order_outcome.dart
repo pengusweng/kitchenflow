@@ -1,10 +1,9 @@
 import 'package:flutter/foundation.dart';
 
-/// The saved order returned by
-/// `POST /brands/:brandId/orders/:orderId/cancel`.
+/// The saved order returned by `POST /orders/:orderId/cancel`.
 ///
 /// Only the fields the cancel screens display are parsed; the API returns the
-/// full order, including items and the kitchen ticket.
+/// full order, including items and the kitchen ticket inside [kitchen_tickets_order].
 @immutable
 class CancelOrderOutcome {
   const CancelOrderOutcome({
@@ -17,21 +16,28 @@ class CancelOrderOutcome {
   });
 
   factory CancelOrderOutcome.fromJson(Map<String, dynamic> json) {
-    final orderId = json['order_id'];
+    // The response is now just the order, with kitchen_tickets_order inside it.
+    // Parse it as an order, not { order, ticket }.
+    final order = (json['order'] is Map<String, dynamic>)
+        ? json['order'] as Map<String, dynamic>
+        : json;
+
+    final orderId = order['order_id'];
     if (orderId is! String || orderId.isEmpty) {
       throw const FormatException(
         'The cancellation response is missing order_id.',
       );
     }
 
-    final ticket = json['kitchen_tickets_order'];
-    final cancelledAt = json['cancelled_at'];
+    final ticket = order['kitchen_tickets_order'] ??
+        (json['ticket'] is Map ? json['ticket'] : null);
+    final cancelledAt = order['cancelled_at'];
 
     return CancelOrderOutcome(
       orderId: orderId,
-      status: json['status'] as String? ?? 'UNKNOWN',
-      orderCode: json['order_code'] as String?,
-      cancellationReason: json['cancellation_reason'] as String?,
+      status: order['status'] as String? ?? 'UNKNOWN',
+      orderCode: order['order_code'] as String?,
+      cancellationReason: order['cancellation_reason'] as String?,
       cancelledAt: cancelledAt is String
           ? DateTime.tryParse(cancelledAt)
           : null,
