@@ -16,28 +16,21 @@ class CancelOrderOutcome {
   });
 
   factory CancelOrderOutcome.fromJson(Map<String, dynamic> json) {
-    // The response is now just the order, with kitchen_tickets_order inside it.
-    // Parse it as an order, not { order, ticket }.
-    final order = (json['order'] is Map<String, dynamic>)
-        ? json['order'] as Map<String, dynamic>
-        : json;
-
-    final orderId = order['order_id'];
+    final orderId = json['order_id'];
     if (orderId is! String || orderId.isEmpty) {
       throw const FormatException(
         'The cancellation response is missing order_id.',
       );
     }
 
-    final ticket = order['kitchen_tickets_order'] ??
-        (json['ticket'] is Map ? json['ticket'] : null);
-    final cancelledAt = order['cancelled_at'];
+    final ticket = json['kitchen_tickets_order'];
+    final cancelledAt = json['cancelled_at'];
 
     return CancelOrderOutcome(
       orderId: orderId,
-      status: order['status'] as String? ?? 'UNKNOWN',
-      orderCode: order['order_code'] as String?,
-      cancellationReason: order['cancellation_reason'] as String?,
+      status: json['status'] as String? ?? 'UNKNOWN',
+      orderCode: json['order_code'] as String?,
+      cancellationReason: json['cancellation_reason'] as String?,
       cancelledAt: cancelledAt is String
           ? DateTime.tryParse(cancelledAt)
           : null,
