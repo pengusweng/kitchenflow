@@ -43,21 +43,24 @@ export class PaymentsService {
 
     this.assertPayable(order);
     this.assertMethodFitsChannel(dto.payment_method, order.order_channel);
-    this.assertAmountMatchesTotal(dto.amount, order.total);
+
+    // the customer always pays the order total; only the tendered amount is entered
+    const amount = order.total;
 
     if (dto.payment_method === PaymentMethod.CASH) {
-      this.validateCashPayment(dto.amount, dto.amount_tendered);
+      this.validateCashPayment(amount, dto.amount_tendered);
     } else {
       this.assertExistingPaymentReference(
         dto.payment_method,
         dto.payment_reference,
       );
 
-      this.validateExactPayment(dto.amount, dto.amount_tendered);
+      this.validateExactPayment(amount, dto.amount_tendered);
     }
 
     const payment = await this.paymentsRepository.create(
       dto,
+      amount,
       orderId,
       receivedByID,
       tx,
@@ -78,13 +81,10 @@ export class PaymentsService {
     actorId: string,
     tx: Prisma.TransactionClient,
   ) {
-    const amount = order.total.toNumber();
-
     return this.recordPayment(
       {
         payment_method: PaymentMethod.PLATFORM_SETTLED,
-        amount,
-        amount_tendered: amount,
+        amount_tendered: order.total.toNumber(),
         payment_reference: order.external_order_reference ?? undefined,
       },
       order.order_id,
@@ -196,31 +196,28 @@ export class PaymentsService {
     }
   }
 
-  // The total is the subtotal less any senior citizen or PWD discount.
-  private assertAmountMatchesTotal(amount: number, total: Prisma.Decimal) {
-    if (!total.equals(amount)) {
-      throw new BadRequestException({
-        code: 'AMOUNT_DOES_NOT_MATCH_TOTAL',
-        message: `Amount must equal the order total of ${total.toFixed(2)}.`,
-      });
-    }
-  }
+  private validateCashPayment(amount: Prisma.Decimal, amountTendered: number) {
+    if (amount.greaterThan(amountTendered)) {
+      this.logger.warn(
+        `Cash tendered ${amountTendered} is less than the total ${amount.toFixed(2)}.`,
+      );
 
-  private validateCashPayment(amount: number, amountTendered: number) {
-    if (amountTendered < amount) {
       throw new BadRequestException({
         code: 'INSUFFICIENT_AMOUNT_TENDERED',
-        message: 'Amount tendered must not be less than amount.',
+        message: `Amount tendered must cover the order total of ${amount.toFixed(2)}.`,
       });
     }
   }
 
-  private validateExactPayment(amount: number, amountTendered: number) {
-    if (amountTendered !== amount) {
+  private validateExactPayment(amount: Prisma.Decimal, amountTendered: number) {
+    if (!amount.equals(amountTendered)) {
+      this.logger.warn(
+        `Tendered ${amountTendered} does not equal the total ${amount.toFixed(2)}.`,
+      );
+
       throw new BadRequestException({
         code: 'AMOUNT_TENDERED_MISMATCH',
-        message:
-          'Amount tendered must equal amount for card, e-wallet and platform-settled payments.',
+        message: `Amount tendered must equal the order total of ${amount.toFixed(2)} for card, e-wallet and platform-settled payments.`,
       });
     }
   }

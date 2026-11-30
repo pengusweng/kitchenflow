@@ -52,6 +52,7 @@ export class PaymentsRepository {
 
   async create(
     dto: CreatePaymentDTO,
+    amount: Prisma.Decimal,
     orderId: string,
     receivedById: string,
     tx: Prisma.TransactionClient | PrismaService = this.prisma,
@@ -59,6 +60,7 @@ export class PaymentsRepository {
     const payment = await tx.payment.create({
       data: {
         ...dto,
+        amount,
         order_id: orderId,
         received_by_id: receivedById,
       },

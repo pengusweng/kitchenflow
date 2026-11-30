@@ -42,7 +42,7 @@ export function CreatePaymentDocs() {
       summary:
         'Record the payment for an order (supervisors, cashier staff and superadmins).',
       description:
-        'Cash must have amount_tendered at least amount; card, e-wallet and platform-settled payments must have them equal. The receiving user is the session user.',
+        'Send only the payment method, amount_tendered and, for card or e-wallet, payment_reference. The payment amount is always the order total. Cash must tender at least the total (400 INSUFFICIENT_AMOUNT_TENDERED); card and e-wallet must tender exactly the total (400 AMOUNT_TENDERED_MISMATCH). The receiving user is the session user.',
     }),
     ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
     ApiResponse({
