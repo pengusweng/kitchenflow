@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_order_card.dart';
+import 'package:mobile/features/orders/presentation/widgets/recent_orders_filter_bar.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_orders_skeleton.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 
@@ -14,10 +14,9 @@ import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 ///
 /// Features:
 /// - Top-left back button returning to the Menu screen
-/// - Paid / Unpaid / Closed tab bar (open tab split into paid & unpaid; no voided tab)
-/// - Search input
-/// - Channel quick-filter chips
-/// - List of recent order cards
+/// - Open / For Payment / Closed tab bar
+/// - Search input and channel quick-filter chips bar
+/// - Animated list of recent order cards with empty and loading states
 class RecentOrdersMasterPane extends ConsumerStatefulWidget {
   const RecentOrdersMasterPane({
     super.key,
@@ -37,14 +36,6 @@ class _RecentOrdersMasterPaneState
     extends ConsumerState<RecentOrdersMasterPane> {
   final _searchController = TextEditingController();
 
-  static const _channels = [
-    'All',
-    'Dine In',
-    'Takeaway',
-    'GrabFood',
-    'foodpanda',
-  ];
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -63,12 +54,12 @@ class _RecentOrdersMasterPaneState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Tab Bar (Open vs Closed) - with top-left Back button (left-aligned)
+          // 1. Tab Bar (Open / For Payment / Closed) - with top-left Back button
           Container(
             width: double.infinity,
             alignment: Alignment.centerLeft,
             color: Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: KkfcSpace.s8),
+            padding: const EdgeInsets.symmetric(horizontal: 4.0),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -78,6 +69,11 @@ class _RecentOrdersMasterPaneState
                   IconButton(
                     key: const ValueKey('recent-orders-back-button'),
                     visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36.0,
+                      minHeight: 36.0,
+                    ),
+                    padding: EdgeInsets.zero,
                     icon: const Icon(Icons.arrow_back, color: KkfcColors.ink),
                     tooltip: 'Back to menu',
                     onPressed:
@@ -90,7 +86,7 @@ class _RecentOrdersMasterPaneState
                           }
                         },
                   ),
-                  const SizedBox(width: KkfcSpace.s8),
+                  const SizedBox(width: 4.0),
                   _buildTabItem(
                     key: const Key('recent-orders-tab-open'),
                     tab: RecentOrderTab.open,
@@ -98,7 +94,15 @@ class _RecentOrdersMasterPaneState
                     count: state.countForTab(RecentOrderTab.open),
                     onTap: () => notifier.setTab(RecentOrderTab.open),
                   ),
-                  const SizedBox(width: KkfcSpace.s12),
+                  const SizedBox(width: KkfcSpace.s8),
+                  _buildTabItem(
+                    key: const Key('recent-orders-tab-for-payment'),
+                    tab: RecentOrderTab.forPayment,
+                    isSelected: state.selectedTab == RecentOrderTab.forPayment,
+                    count: state.countForTab(RecentOrderTab.forPayment),
+                    onTap: () => notifier.setTab(RecentOrderTab.forPayment),
+                  ),
+                  const SizedBox(width: KkfcSpace.s8),
                   _buildTabItem(
                     key: const Key('recent-orders-tab-closed'),
                     tab: RecentOrderTab.closed,
@@ -117,126 +121,10 @@ class _RecentOrdersMasterPaneState
             color: KkfcColors.divider,
           ),
 
-          // 2. Search Box
-          Container(
-            color: Colors.transparent,
-            padding: const EdgeInsets.fromLTRB(
-              KkfcSpace.s16,
-              KkfcSpace.s12,
-              KkfcSpace.s16,
-              KkfcSpace.s8,
-            ),
-            child: CupertinoSearchTextField(
-              controller: _searchController,
-              onChanged: notifier.setSearchQuery,
-              placeholder: 'Search by order #',
-              placeholderStyle: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textMd,
-                color: KkfcColors.ink3,
-              ),
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textMd,
-                color: KkfcColors.ink,
-              ),
-              backgroundColor: KkfcColors.surface,
-              borderRadius: BorderRadius.circular(KkfcRadius.md),
-              padding: const EdgeInsets.symmetric(
-                horizontal: KkfcSpace.s12,
-                vertical: KkfcSpace.s12,
-              ),
-              itemColor: KkfcColors.ink3,
-              itemSize: 20.0,
-            ),
-          ),
+          // 2. Search and Channel Filter Bar
+          RecentOrdersFilterBar(searchController: _searchController),
 
-          // 3. Horizontal Channel Filter Chips
-          Container(
-            width: double.infinity,
-            alignment: Alignment.centerLeft,
-            color: Colors.transparent,
-            height: 44.0,
-            padding: const EdgeInsets.symmetric(horizontal: KkfcSpace.s12),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  for (var i = 0; i < _channels.length; i++) ...[
-                    if (i > 0) const SizedBox(width: KkfcSpace.s8),
-                    Center(
-                      child: AnimatedScale(
-                        scale:
-                            state.channelFilter.toLowerCase() ==
-                                _channels[i].toLowerCase()
-                            ? 1.03
-                            : 1.0,
-                        duration: KkfcMotion.durMicro,
-                        curve: KkfcMotion.easeOut,
-                        child: FilterChip(
-                          label: AnimatedDefaultTextStyle(
-                            duration: KkfcMotion.durMicro,
-                            curve: KkfcMotion.easeOut,
-                            style: TextStyle(
-                              fontFamily: KkfcFonts.ibmPlexSans,
-                              fontSize: KkfcTextSizes.textXs,
-                              fontWeight:
-                                  state.channelFilter.toLowerCase() ==
-                                      _channels[i].toLowerCase()
-                                  ? FontWeight.w600
-                                  : FontWeight.w500,
-                              color:
-                                  state.channelFilter.toLowerCase() ==
-                                      _channels[i].toLowerCase()
-                                  ? Colors.white
-                                  : KkfcColors.ink2,
-                            ),
-                            child: Text(_channels[i]),
-                          ),
-                          selected:
-                              state.channelFilter.toLowerCase() ==
-                              _channels[i].toLowerCase(),
-                          showCheckmark: false,
-                          backgroundColor: KkfcColors.surfaceSubtle,
-                          selectedColor: KkfcColors.shell,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              KkfcRadius.pill,
-                            ),
-                            side: BorderSide(
-                              color:
-                                  state.channelFilter.toLowerCase() ==
-                                      _channels[i].toLowerCase()
-                                  ? KkfcColors.shell
-                                  : KkfcColors.border,
-                              width: 1.0,
-                            ),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KkfcSpace.s8,
-                            vertical: KkfcSpace.s2,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          onSelected: (_) =>
-                              notifier.setChannelFilter(_channels[i]),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-
-          const Divider(
-            height: 1.0,
-            thickness: KkfcBorderWidth.thin,
-            color: KkfcColors.divider,
-          ),
-
-          // 4. Order List with animated switching on tab & filter changes
+          // 3. Order List with animated switching on tab & filter changes
           Expanded(
             child: AnimatedSwitcher(
               duration: KkfcMotion.durScreen,
@@ -363,7 +251,7 @@ class _RecentOrdersMasterPaneState
         curve: KkfcMotion.easeOut,
         padding: const EdgeInsets.symmetric(
           vertical: KkfcSpace.s12,
-          horizontal: KkfcSpace.s4,
+          horizontal: 2.0,
         ),
         decoration: BoxDecoration(
           border: Border(
@@ -381,19 +269,19 @@ class _RecentOrdersMasterPaneState
               curve: KkfcMotion.easeOut,
               style: TextStyle(
                 fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: 15.0,
+                fontSize: 13.5,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected ? KkfcColors.ink : KkfcColors.ink3,
               ),
               child: Text(tab.label),
             ),
-            const SizedBox(width: KkfcSpace.s8),
+            const SizedBox(width: 4.0),
             AnimatedContainer(
               duration: KkfcMotion.durMicro,
               curve: KkfcMotion.easeOut,
               padding: const EdgeInsets.symmetric(
-                horizontal: 6.0,
-                vertical: 2.0,
+                horizontal: 5.0,
+                vertical: 1.5,
               ),
               decoration: BoxDecoration(
                 color: isSelected ? KkfcColors.shell : KkfcColors.surfaceSubtle,
@@ -408,7 +296,7 @@ class _RecentOrdersMasterPaneState
                 curve: KkfcMotion.easeOut,
                 style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: 11.0,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w600,
                   color: isSelected ? Colors.white : KkfcColors.ink3,
                 ),

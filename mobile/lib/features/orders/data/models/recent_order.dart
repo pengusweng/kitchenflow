@@ -186,12 +186,28 @@ class RecentOrder {
   bool get isOpen => tab == RecentOrderTab.open;
   bool get isPaid => paymentStatus.trim().toUpperCase() == 'PAID';
   bool get isUnpaid => paymentStatus.trim().toUpperCase() != 'PAID';
-  bool get isClosed => tab == RecentOrderTab.closed;
+  bool get isClosed => isEligibleForClosed;
+  bool get isCancelled =>
+      orderStatus.trim().toUpperCase() == 'CANCELLED' ||
+      statusLabel.trim().toUpperCase() == 'CANCELLED';
+  bool get isRefunded => paymentStatus.trim().toUpperCase() == 'REFUNDED';
   bool get isDraft =>
       orderStatus.trim().toUpperCase() == 'DRAFT' ||
       statusLabel.trim().toUpperCase() == 'DRAFT';
   bool get isConfirmed =>
       orderStatus.trim().toUpperCase() == 'CONFIRMED' || confirmedAt != null;
+  bool get isCompleted =>
+      orderStatus.trim().toUpperCase() == 'COMPLETED' ||
+      statusLabel.trim().toUpperCase() == 'COMPLETED';
+
+  /// Whether this order belongs in the "For Payment" tab.
+  /// Per business requirement: FOR PAYMENT should only show COMPLETED orders that are UNPAID.
+  /// There must NOT be any paid orders in the For Payment tab.
+  bool get isEligibleForPayment => isCompleted && isUnpaid;
+
+  /// Whether this order belongs in the "Closed" tab.
+  /// Per business requirement: The close tab should only show paid completed and unpaid/paid cancelled orders.
+  bool get isEligibleForClosed => (isCompleted && isPaid) || isCancelled;
 
   RecentOrder copyWith({
     String? id,

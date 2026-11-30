@@ -24,7 +24,7 @@ class RecentOrderMetadataCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              // Left: Status
+              // Left: Status & Payment Badge
               Expanded(
                 child: Row(
                   children: [
@@ -34,7 +34,7 @@ class RecentOrderMetadataCard extends StatelessWidget {
                       color: KkfcColors.ink3,
                     ),
                     const SizedBox(width: KkfcSpace.s8),
-                    Expanded(
+                    Flexible(
                       child: Text(
                         order.statusLabel,
                         style: const TextStyle(
@@ -45,6 +45,8 @@ class RecentOrderMetadataCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(width: KkfcSpace.s8),
+                    _buildPaymentBadge(order.isPaid),
                   ],
                 ),
               ),
@@ -126,6 +128,50 @@ class RecentOrderMetadataCard extends StatelessWidget {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentBadge(bool isPaid) {
+    final bgColor = isPaid ? KkfcColors.successBg : KkfcColors.warningBg;
+    final borderColor =
+        isPaid ? KkfcColors.successBorder : KkfcColors.warningBorder;
+    final textColor = isPaid ? KkfcColors.success : KkfcColors.warning;
+    final label = isPaid ? 'Paid' : 'Unpaid';
+
+    return Container(
+      key: ValueKey('detail-payment-badge-${label.toLowerCase()}'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8.0,
+        vertical: 2.0,
+      ),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(KkfcRadius.pill),
+        border: Border.all(color: borderColor, width: 1.0),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6.0,
+            height: 6.0,
+            decoration: BoxDecoration(
+              color: textColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 4.0),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: 11.0,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
         ],
       ),
     );

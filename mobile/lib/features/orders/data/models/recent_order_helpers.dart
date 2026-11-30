@@ -1,7 +1,8 @@
-/// Active tab on the Recent Orders screen: Open or Closed.
+/// Active tab on the Recent Orders screen: Open, For Payment, or Closed.
 /// The Open tab is default and first.
 enum RecentOrderTab {
   open('Open'),
+  forPayment('For Payment'),
   closed('Closed');
 
   const RecentOrderTab(this.label);
@@ -47,6 +48,7 @@ String? toApiOrderChannel(String? channelLabel) {
 
 /// Determines which tab an order belongs to from backend `status`,
 /// optional kitchen ticket `status`, and `payment_status`.
+/// The Closed tab only shows paid completed and unpaid/paid cancelled orders.
 RecentOrderTab resolveOrderTab({
   required String orderStatus,
   required String paymentStatus,
@@ -54,12 +56,21 @@ RecentOrderTab resolveOrderTab({
 }) {
   final normalizedOrder = orderStatus.trim().toUpperCase();
   final normalizedTicket = ticketStatus?.trim().toUpperCase();
+  final isPaid = paymentStatus.trim().toUpperCase() == 'PAID';
 
-  if (normalizedOrder == 'COMPLETED' ||
-      normalizedOrder == 'CANCELLED' ||
-      normalizedTicket == 'HANDED_OVER' ||
-      normalizedTicket == 'CANCELLED') {
+  final isCancelled =
+      normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED';
+  final isCompleted =
+      normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER';
+
+  // The Closed tab should only show paid completed and unpaid/paid cancelled orders
+  if (isCancelled || (isCompleted && isPaid)) {
     return RecentOrderTab.closed;
+  }
+
+  // Unpaid completed orders belong in For Payment
+  if (isCompleted && !isPaid) {
+    return RecentOrderTab.forPayment;
   }
 
   return RecentOrderTab.open;
