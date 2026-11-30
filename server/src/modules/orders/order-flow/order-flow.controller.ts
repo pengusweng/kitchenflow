@@ -27,8 +27,14 @@ import {
   OrdersDocs,
 } from '../orders/docs/orders.docs';
 import { CancelOrderDTO } from '../orders/dto/order.dto';
-import { CreatePaymentDocs } from '../../billing/payments/docs/payments.docs';
-import { CreatePaymentDTO } from '../../billing/payments/dto/payment.dto';
+import {
+  CreatePaymentDocs,
+  RefundPaymentDocs,
+} from '../../billing/payments/docs/payments.docs';
+import {
+  CreatePaymentDTO,
+  RefundPaymentDTO,
+} from '../../billing/payments/dto/payment.dto';
 import { ApplyDiscountDocs } from '../../billing/discounts/docs/discounts.docs';
 import { ApplyDiscountDTO } from '../../billing/discounts/dto/apply-discount.dto';
 import { CreateOrderRequestDTO } from './dto/create-order-request.dto';
@@ -101,6 +107,24 @@ export class OrderFlowController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.orderFlow.pay(orderId, req.session.user.user_id, dto);
+  }
+
+  @RefundPaymentDocs()
+  @Post(':orderId/refund')
+  @Roles(UserRole.SUPERVISOR, UserRole.SUPERADMIN)
+  @Audit({
+    action: 'PAYMENT_REFUNDED',
+    snapshot: 'update',
+    entity: 'orders',
+    id: fromParam('orderId'),
+  })
+  @HttpCode(200)
+  refund(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: RefundPaymentDTO,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.orderFlow.refund(orderId, req.session.user.user_id, dto);
   }
 
   @ApplyDiscountDocs()

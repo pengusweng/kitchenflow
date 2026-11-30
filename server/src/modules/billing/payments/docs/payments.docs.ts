@@ -71,6 +71,40 @@ export function CreatePaymentDocs() {
   );
 }
 
+export function RefundPaymentDocs() {
+  return applyDecorators(
+    ApiOperation({
+      summary:
+        "Record a full refund for an order's payment (supervisors and superadmins).",
+      description:
+        'Records a full refund on the order payment with a required refund_reason and marks the order payment_status as REFUNDED in one transaction. Returns 404 ORDER_NOT_FOUND or PAYMENT_NOT_FOUND if missing, and 409 ORDER_ALREADY_REFUNDED if already refunded.',
+    }),
+    ApiParam({ name: 'orderId', format: 'uuid', description: 'Order UUID.' }),
+    ApiResponse({
+      status: 200,
+      description: 'The refunded payment.',
+      content: {
+        'application/json': {
+          example: {
+            ...paymentExample,
+            refunded_by_id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d',
+            refund_reason: 'Wrong order served.',
+            refunded_at: '2026-11-30T15:00:00.000Z',
+          },
+        },
+      },
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Order or payment not found.',
+    }),
+    ApiResponse({
+      status: 409,
+      description: 'Order payment is already refunded.',
+    }),
+  );
+}
+
 export function FindAllPaymentsDocs() {
   return applyDecorators(
     ApiOperation({
