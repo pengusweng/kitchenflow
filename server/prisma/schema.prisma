@@ -161,6 +161,7 @@ model User {
   user_pin_credential                UserPinCredential?       @relation("UserPinCredentialUser")
   orders_created_by                  Order[]                  @relation("OrderCreatedBy")
   orders_cancelled_by                Order[]                  @relation("OrderCancelledBy")
+  orders_refunded_by                 Order[]                  @relation("OrderRefundedBy")
   payments_received_by               Payment[]                @relation("PaymentReceivedBy")
   order_discounts_applied_by         OrderDiscount[]          @relation("OrderDiscountAppliedBy")
   kitchen_tickets_preparer           KitchenTicket[]          @relation("KitchenTicketPreparer")
@@ -238,6 +239,10 @@ model Order {
   cancelled_by_id          String?       @db.Uuid
   cancellation_reason      String?       @db.VarChar(1000)
   cancelled_at             DateTime?     @db.Timestamp(6)
+  /// Full refunds only, recorded by a supervisor; payment_status is REFUNDED
+  refunded_by_id           String?       @db.Uuid
+  refund_reason            String?       @db.VarChar(1000)
+  refunded_at              DateTime?     @db.Timestamp(6)
   confirmed_at             DateTime?     @db.Timestamp(6)
   completed_at             DateTime?     @db.Timestamp(6)
   created_at               DateTime      @default(now()) @db.Timestamp(6)
@@ -245,6 +250,7 @@ model Order {
 
   created_by            User           @relation("OrderCreatedBy", fields: [created_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   cancelled_by          User?          @relation("OrderCancelledBy", fields: [cancelled_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
+  refunded_by           User?          @relation("OrderRefundedBy", fields: [refunded_by_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction)
   order_items_order     OrderItem[]    @relation("OrderItemOrder")
   kitchen_tickets_order KitchenTicket? @relation("KitchenTicketOrder")
   payment_order         Payment?       @relation("PaymentOrder")
