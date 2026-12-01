@@ -469,5 +469,69 @@ void main() {
         expect(tester.widget<ElevatedButton>(applyBtn).enabled, isTrue);
       },
     );
+
+    testWidgets(
+      'WT-MOB-CHECKOUT-DISCOUNT-006 shows Discount button in Card and E-Wallet modes and updates exact charge',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Switch to Card mode -> Discount button is visible
+        await tester.tap(find.byKey(const ValueKey('checkout-method-card')));
+        await tester.pumpAndSettle();
+        final discountBtn = find.byKey(
+          const ValueKey('checkout-discount-button'),
+        );
+        expect(discountBtn, findsOneWidget);
+
+        // Apply Senior Citizen discount from Card mode
+        await tester.tap(discountBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-option-senior_citizen')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-id-input')),
+            matching: find.byType(TextField),
+          ),
+          '2026001234',
+        );
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-holder-input')),
+            matching: find.byType(TextField),
+          ),
+          'Juan Dela Cruz',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-apply-button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Card exact charge updates to ₱80.00
+        expect(find.text('Charge ₱80.00'), findsOneWidget);
+        expect(find.text('SC Discount'), findsOneWidget);
+
+        // Switch to E-Wallet mode -> Discount button remains available with SC Discount
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-method-e_wallet')),
+        );
+        await tester.pumpAndSettle();
+        expect(discountBtn, findsOneWidget);
+        expect(find.text('SC Discount'), findsOneWidget);
+        expect(find.text('Charge ₱80.00'), findsOneWidget);
+      },
+    );
   });
 }

@@ -347,6 +347,33 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
                       )
                     : null,
               ),
+              const SizedBox(height: KkfcSpace.s16),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Senior / PWD Discount',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textSm,
+                        fontWeight: FontWeight.w500,
+                        color: KkfcColors.ink2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: KkfcSpace.s12),
+                  _buildDiscountChip(
+                    discountApplied: state.hasDiscount,
+                    isPersisted: state.isDiscountPersisted,
+                    appliedType: state.appliedDiscountType,
+                    enabled:
+                        !state.isDiscountPersisted &&
+                        !state.isProcessing &&
+                        !state.isSuccessful,
+                    onTap: () => _openDiscountDialog(state, notifier),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
