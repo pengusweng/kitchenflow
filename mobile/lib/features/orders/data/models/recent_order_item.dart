@@ -7,6 +7,9 @@ class RecentOrderItem {
   const RecentOrderItem({
     this.id = '',
     this.menuItemId = '',
+    this.brandId,
+    this.brandCode,
+    this.brandName,
     required this.name,
     required this.quantity,
     required this.unitPriceCentavos,
@@ -27,6 +30,21 @@ class RecentOrderItem {
         '';
 
     final menuItemMap = json['menu_item'];
+    final rawBrand =
+        json['brand'] ?? (menuItemMap is Map ? menuItemMap['brand'] : null);
+    final brandMap = rawBrand is Map
+        ? Map<String, dynamic>.from(rawBrand)
+        : null;
+    final brandId =
+        json['brand_id']?.toString() ??
+        (menuItemMap is Map ? menuItemMap['brand_id']?.toString() : null) ??
+        brandMap?['brand_id']?.toString() ??
+        brandMap?['id']?.toString();
+    final brandCode =
+        json['brand_code']?.toString() ?? brandMap?['code']?.toString();
+    final brandName =
+        json['brand_name']?.toString() ?? brandMap?['name']?.toString();
+
     final rawName =
         json['item_name']?.toString() ??
         json['name']?.toString() ??
@@ -98,6 +116,11 @@ class RecentOrderItem {
     return RecentOrderItem(
       id: id,
       menuItemId: menuItemId,
+      brandId: brandId?.trim().isNotEmpty == true ? brandId!.trim() : null,
+      brandCode:
+          brandCode?.trim().isNotEmpty == true ? brandCode!.trim() : null,
+      brandName:
+          brandName?.trim().isNotEmpty == true ? brandName!.trim() : null,
       name: name,
       quantity: quantity,
       unitPriceCentavos: unitPriceCentavos,
@@ -109,6 +132,9 @@ class RecentOrderItem {
 
   final String id;
   final String menuItemId;
+  final String? brandId;
+  final String? brandCode;
+  final String? brandName;
   final String name;
   final int quantity;
   final int unitPriceCentavos;
@@ -122,6 +148,9 @@ class RecentOrderItem {
   RecentOrderItem copyWith({
     String? id,
     String? menuItemId,
+    String? brandId,
+    String? brandCode,
+    String? brandName,
     String? name,
     int? quantity,
     int? unitPriceCentavos,
@@ -132,6 +161,9 @@ class RecentOrderItem {
     return RecentOrderItem(
       id: id ?? this.id,
       menuItemId: menuItemId ?? this.menuItemId,
+      brandId: brandId ?? this.brandId,
+      brandCode: brandCode ?? this.brandCode,
+      brandName: brandName ?? this.brandName,
       name: name ?? this.name,
       quantity: quantity ?? this.quantity,
       unitPriceCentavos: unitPriceCentavos ?? this.unitPriceCentavos,

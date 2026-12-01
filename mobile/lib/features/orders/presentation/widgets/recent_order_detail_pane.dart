@@ -1,26 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'recent_order_items_list.dart';
 import 'recent_order_metadata_card.dart';
 
 /// Detail pane for Recent Orders, strictly aligned with the backend Orders API:
 /// - Hero summary (Order code, grand total, table/pickup/platform reference)
 /// - Metadata bar (Operational status, Channel, plus optional order notes / cancellation reason)
-/// - Line item breakdown with indented modifiers and special notes
-/// - Financial total breakdown (Total)
-class RecentOrderDetailPane extends StatelessWidget {
+/// - Line item breakdown grouped by brand with indented modifiers and special notes
+/// - Pinned financial total breakdown and Proceed to Payment CTA
+class RecentOrderDetailPane extends ConsumerWidget {
   const RecentOrderDetailPane({super.key, required this.order, this.onBack});
 
   final RecentOrder? order;
   final VoidCallback? onBack;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final brandLookup =
+        ref.watch(menuItemBrandLookupProvider).asData?.value ??
+        MenuItemBrandLookup.empty;
     if (order == null) {
       return Container(
         color: KkfcColors.surface,
@@ -129,63 +134,91 @@ class RecentOrderDetailPane extends StatelessWidget {
                       ),
                     ),
                   ] else ...[
-                    RecentOrderItemsList(items: ord.items),
-                  ],
-
-                  const SizedBox(height: KkfcSpace.s24),
-
-                  const Divider(
-                    height: 1.0,
-                    thickness: KkfcBorderWidth.thin,
-                    color: KkfcColors.divider,
-                  ),
-
-                  const SizedBox(height: KkfcSpace.s20),
-
-                  // Financial Total Breakdown
-                  _buildFinancialSummary(ord),
-
-                  // Collect Payment CTA if order is unpaid and active
-                  if (ord.isUnpaid && !ord.isCancelled) ...[
-                    const SizedBox(height: KkfcSpace.s24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        key: const ValueKey('order-detail-checkout-button'),
-                        onPressed: () {
-                          context.push(AppRoutes.checkout, extra: ord);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: KkfcColors.action,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            vertical: KkfcSpace.s16,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(KkfcRadius.md),
-                          ),
-                          elevation: 2.0,
-                        ),
-                        icon: const Icon(
-                          Icons.point_of_sale_outlined,
-                          size: 20.0,
-                        ),
-                        label: Text(
-                          'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
-                          style: const TextStyle(
-                            fontFamily: KkfcFonts.ibmPlexSans,
-                            fontSize: KkfcTextSizes.textBase,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                    RecentOrderItemsList(
+                      items: ord.items,
+                      brandLookup: brandLookup,
+                      fallbackBrandName: ord.brandName,
                     ),
                   ],
                 ],
               ),
             ),
           ),
+
+          // 3. Pinned Bottom Footer (Financial Summary + Proceed to Payment CTA)
+          _buildPinnedFooter(context, ord),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPinnedFooter(BuildContext context, RecentOrder ord) {
+    return Container(
+      key: const ValueKey('order-detail-pinned-footer'),
+      decoration: const BoxDecoration(
+        color: KkfcColors.surfaceSubtle,
+        border: Border(
+          top: BorderSide(
+            color: KkfcColors.divider,
+            width: KkfcBorderWidth.thin,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KkfcSpace.s24,
+            KkfcSpace.s20,
+            KkfcSpace.s24,
+            KkfcSpace.s24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Financial Total Breakdown
+              _buildFinancialSummary(ord),
+
+              // Collect Payment CTA if order is unpaid and active
+              if (ord.isUnpaid && !ord.isCancelled) ...[
+                const SizedBox(height: KkfcSpace.s16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const ValueKey('order-detail-checkout-button'),
+                    onPressed: () {
+                      context.push(AppRoutes.checkout, extra: ord);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KkfcColors.action,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KkfcSpace.s16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(KkfcRadius.md),
+                      ),
+                      elevation: 2.0,
+                    ),
+                    icon: const Icon(
+                      Icons.point_of_sale_outlined,
+                      size: 20.0,
+                    ),
+                    label: Text(
+                      'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+                      style: const TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }
