@@ -28,7 +28,7 @@ class CheckoutKeypadPane extends ConsumerWidget {
     final notifier = ref.read(checkoutProvider(order).notifier);
 
     return Container(
-      color: KkfcColors.canvas,
+      color: Colors.transparent,
       padding: const EdgeInsets.symmetric(
         horizontal: KkfcSpace.s24,
         vertical: KkfcSpace.s20,

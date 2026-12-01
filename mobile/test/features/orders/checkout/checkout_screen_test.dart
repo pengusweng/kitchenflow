@@ -7,6 +7,7 @@ import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_ke
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_receipt_pane.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_order_detail_pane.dart';
+import 'package:mobile/shared/widgets/wave_accents.dart';
 
 RecentOrder _buildTestOrder() {
   return RecentOrder(
@@ -77,6 +78,10 @@ void main() {
         expect(find.byKey(const ValueKey('checkout-order-title')), findsOneWidget);
         expect(find.text('Order 1001-16329 >'), findsOneWidget);
         expect(find.text('Pick Up'), findsWidgets);
+
+        // Verify wave accents on background and navy header
+        expect(find.byType(KkfcCanvasWaves), findsOneWidget);
+        expect(find.byType(KkfcHeaderWaves), findsOneWidget);
 
         // Verify print and receipt icons are removed from the receipt header
         expect(

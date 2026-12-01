@@ -10,6 +10,7 @@ import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_re
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
+import 'package:mobile/shared/widgets/wave_accents.dart';
 
 /// Checkout and tender screen matching commercial POS terminals.
 ///
@@ -109,9 +110,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                     vertical: KkfcSpace.s8,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
+                    color: KkfcColors.successBg,
                     borderRadius: BorderRadius.circular(KkfcRadius.sm),
-                    border: Border.all(color: const Color(0xFF81C784)),
+                    border: Border.all(color: KkfcColors.successBorder),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -121,7 +122,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                         style: TextStyle(
                           fontFamily: KkfcFonts.ibmPlexSans,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2E7D32),
+                          color: KkfcColors.success,
                         ),
                       ),
                       Text(
@@ -130,7 +131,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                           fontFamily: KkfcFonts.ibmPlexSans,
                           fontWeight: FontWeight.w700,
                           fontSize: KkfcTextSizes.textBase,
-                          color: Color(0xFF2E7D32),
+                          color: KkfcColors.success,
                         ),
                       ),
                     ],
@@ -181,78 +182,86 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     return Scaffold(
       backgroundColor: KkfcColors.canvas,
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Tablet / desktop widescreen layout (split 2 panes)
-            if (constraints.maxWidth >= 720) {
-              return Row(
-                children: [
-                  // Left Pane: Receipt Breakdown (~380-420px width)
-                  SizedBox(
-                    width: constraints.maxWidth * 0.38 > 420.0
-                        ? 420.0
-                        : (constraints.maxWidth * 0.38 < 360.0
-                            ? 360.0
-                            : constraints.maxWidth * 0.38),
-                    child: CheckoutReceiptPane(
-                      order: _effectiveOrder,
-                      onBack: _handleBack,
-                    ),
-                  ),
+        child: Stack(
+          children: [
+            // Background wave accents across the screen
+            const Positioned.fill(child: KkfcCanvasWaves()),
 
-                  // Subtle divider
-                  const VerticalDivider(
-                    width: 1.0,
-                    thickness: 1.0,
-                    color: KkfcColors.border,
-                  ),
-
-                  // Right Pane: Keypad & Tender Controls
-                  Expanded(
-                    child: CheckoutKeypadPane(
-                      order: _effectiveOrder,
-                      onPaymentSuccess: _handlePaymentSuccess,
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            // Mobile narrow screen layout (Tabbed or toggleable)
-            return Column(
-              children: [
-                Material(
-                  color: KkfcColors.surface,
-                  child: TabBar(
-                    controller: _tabController,
-                    indicatorColor: KkfcColors.action,
-                    indicatorWeight: 3.0,
-                    labelColor: KkfcColors.ink,
-                    unselectedLabelColor: KkfcColors.ink3,
-                    tabs: const [
-                      Tab(icon: Icon(Icons.receipt_long), text: 'Receipt'),
-                      Tab(icon: Icon(Icons.calculate), text: 'Keypad / Pay'),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
+            // Main responsive layout
+            LayoutBuilder(
+              builder: (context, constraints) {
+                // Tablet / desktop widescreen layout (split 2 panes)
+                if (constraints.maxWidth >= 720) {
+                  return Row(
                     children: [
-                      CheckoutReceiptPane(
-                        order: _effectiveOrder,
-                        onBack: _handleBack,
+                      // Left Pane: Receipt Breakdown (~380-420px width)
+                      SizedBox(
+                        width: constraints.maxWidth * 0.38 > 420.0
+                            ? 420.0
+                            : (constraints.maxWidth * 0.38 < 360.0
+                                ? 360.0
+                                : constraints.maxWidth * 0.38),
+                        child: CheckoutReceiptPane(
+                          order: _effectiveOrder,
+                          onBack: _handleBack,
+                        ),
                       ),
-                      CheckoutKeypadPane(
-                        order: _effectiveOrder,
-                        onPaymentSuccess: _handlePaymentSuccess,
+
+                      // Subtle divider
+                      const VerticalDivider(
+                        width: 1.0,
+                        thickness: 1.0,
+                        color: KkfcColors.border,
+                      ),
+
+                      // Right Pane: Keypad & Tender Controls
+                      Expanded(
+                        child: CheckoutKeypadPane(
+                          order: _effectiveOrder,
+                          onPaymentSuccess: _handlePaymentSuccess,
+                        ),
                       ),
                     ],
-                  ),
-                ),
-              ],
-            );
-          },
+                  );
+                }
+
+                // Mobile narrow screen layout (Tabbed or toggleable)
+                return Column(
+                  children: [
+                    Material(
+                      color: KkfcColors.surface,
+                      child: TabBar(
+                        controller: _tabController,
+                        indicatorColor: KkfcColors.action,
+                        indicatorWeight: 3.0,
+                        labelColor: KkfcColors.ink,
+                        unselectedLabelColor: KkfcColors.ink3,
+                        tabs: const [
+                          Tab(icon: Icon(Icons.receipt_long), text: 'Receipt'),
+                          Tab(icon: Icon(Icons.calculate), text: 'Keypad / Pay'),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: [
+                          CheckoutReceiptPane(
+                            order: _effectiveOrder,
+                            onBack: _handleBack,
+                          ),
+                          CheckoutKeypadPane(
+                            order: _effectiveOrder,
+                            onPaymentSuccess: _handlePaymentSuccess,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
