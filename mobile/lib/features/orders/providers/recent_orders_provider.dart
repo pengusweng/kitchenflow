@@ -74,17 +74,32 @@ class RecentOrdersState {
       }
 
       // 3. Search query filter
-      if (searchQuery.isNotEmpty) {
+      if (searchQuery.trim().isNotEmpty) {
         final query = searchQuery.toLowerCase().trim();
         final matchesCode = order.orderCode.toLowerCase().contains(query);
         final matchesTicket = order.ticketNumber.toLowerCase().contains(query);
         final matchesChannel = order.channel.toLowerCase().contains(query);
+        final matchesTableOrPickup = order.tableOrPickup.toLowerCase().contains(
+          query,
+        );
+        final matchesTableRef =
+            order.tableReference?.toLowerCase().contains(query) ?? false;
+        final matchesExternalRef =
+            order.externalOrderReference?.toLowerCase().contains(query) ??
+            false;
+        final matchesStoreRef =
+            order.merchantStoreReference?.toLowerCase().contains(query) ??
+            false;
         final matchesItems = order.items.any(
           (item) => item.name.toLowerCase().contains(query),
         );
         if (!matchesCode &&
             !matchesTicket &&
             !matchesChannel &&
+            !matchesTableOrPickup &&
+            !matchesTableRef &&
+            !matchesExternalRef &&
+            !matchesStoreRef &&
             !matchesItems) {
           return false;
         }

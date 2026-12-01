@@ -236,5 +236,61 @@ void main() {
         expect(state.selectedOrder?.isDraft, isNot(true));
       },
     );
+
+    testWidgets(
+      'WT-MOB-ORDERS-PAGE-008 search matches table number, external order reference, and merchant store reference',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Search by table number ("Table 5")
+        await tester.enterText(find.byType(EditableText).first, 'Table 5');
+        await tester.pumpAndSettle();
+        expect(find.text('#1001-16330'), findsOneWidget);
+        expect(find.text('#1001-16331'), findsNothing);
+        expect(find.text('#1001-16332'), findsNothing);
+
+        // Search by external GrabFood reference ("GF-8841")
+        await tester.enterText(find.byType(EditableText).first, 'GF-8841');
+        await tester.pumpAndSettle();
+        expect(find.text('#1001-16332'), findsOneWidget);
+        expect(find.text('#1001-16330'), findsNothing);
+
+        // Unit check for API-parsed table_reference, external_order_reference, and merchant_store_reference
+        final apiOrder = RecentOrder.fromApiJson({
+          'order_id': 'ord-ref-1',
+          'order_code': 'ORD-00999',
+          'order_channel': 'GRABFOOD',
+          'status': 'CONFIRMED',
+          'payment_status': 'PAID',
+          'external_order_reference': 'EXT-777',
+          'merchant_store_reference': 'STORE-MANILA-01',
+          'created_at': '2026-12-01T10:00:00.000Z',
+          'order_items_order': <Object>[],
+        });
+        expect(apiOrder.externalOrderReference, 'EXT-777');
+        expect(apiOrder.merchantStoreReference, 'STORE-MANILA-01');
+
+        final byStoreRef = RecentOrdersState(
+          orders: [apiOrder],
+          searchQuery: 'store-manila-01',
+        );
+        expect(byStoreRef.filteredOrders, hasLength(1));
+
+        final byExternalRef = RecentOrdersState(
+          orders: [apiOrder],
+          searchQuery: 'ext-777',
+        );
+        expect(byExternalRef.filteredOrders, hasLength(1));
+      },
+    );
   });
 }

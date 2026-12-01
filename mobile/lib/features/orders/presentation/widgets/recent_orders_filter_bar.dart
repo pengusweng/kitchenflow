@@ -57,7 +57,7 @@ class _RecentOrdersFilterBarState extends ConsumerState<RecentOrdersFilterBar> {
           child: CupertinoSearchTextField(
             controller: _effectiveController,
             onChanged: notifier.setSearchQuery,
-            placeholder: 'Search by order #',
+            placeholder: 'Search order #, table, or reference',
             placeholderStyle: const TextStyle(
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: KkfcTextSizes.textMd,

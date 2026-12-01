@@ -17,6 +17,9 @@ class RecentOrder {
     required this.ticketNumber,
     required this.channel,
     required this.tableOrPickup,
+    this.tableReference,
+    this.externalOrderReference,
+    this.merchantStoreReference,
     required this.tab,
     this.orderStatus = 'CONFIRMED',
     this.ticketStatus,
@@ -52,10 +55,13 @@ class RecentOrder {
         json['channel']?.toString() ??
         json['orderChannel']?.toString();
     final channelLabel = formatOrderChannel(rawChannel);
+    final rawTableRef = json['table_reference']?.toString().trim();
+    final rawExternalRef = json['external_order_reference']?.toString().trim();
+    final rawStoreRef = json['merchant_store_reference']?.toString().trim();
     final tableOrPickup = buildTableOrPickup(
       channelLabel: channelLabel,
-      tableReference: json['table_reference']?.toString(),
-      externalOrderReference: json['external_order_reference']?.toString(),
+      tableReference: rawTableRef,
+      externalOrderReference: rawExternalRef,
     );
 
     final orderStatus = json['status']?.toString() ?? 'CONFIRMED';
@@ -182,6 +188,16 @@ class RecentOrder {
       ticketNumber: ticketNumber,
       channel: channelLabel,
       tableOrPickup: tableOrPickup,
+      tableReference: (rawTableRef != null && rawTableRef.isNotEmpty)
+          ? rawTableRef
+          : null,
+      externalOrderReference:
+          (rawExternalRef != null && rawExternalRef.isNotEmpty)
+          ? rawExternalRef
+          : null,
+      merchantStoreReference: (rawStoreRef != null && rawStoreRef.isNotEmpty)
+          ? rawStoreRef
+          : null,
       tab: tab,
       orderStatus: orderStatus,
       ticketStatus: ticketStatus,
@@ -215,6 +231,9 @@ class RecentOrder {
   final String ticketNumber;
   final String channel;
   final String tableOrPickup;
+  final String? tableReference;
+  final String? externalOrderReference;
+  final String? merchantStoreReference;
   final RecentOrderTab tab;
   final String orderStatus;
   final String? ticketStatus;
@@ -362,6 +381,9 @@ class RecentOrder {
     String? ticketNumber,
     String? channel,
     String? tableOrPickup,
+    String? tableReference,
+    String? externalOrderReference,
+    String? merchantStoreReference,
     RecentOrderTab? tab,
     String? orderStatus,
     String? ticketStatus,
@@ -389,6 +411,11 @@ class RecentOrder {
       ticketNumber: ticketNumber ?? this.ticketNumber,
       channel: channel ?? this.channel,
       tableOrPickup: tableOrPickup ?? this.tableOrPickup,
+      tableReference: tableReference ?? this.tableReference,
+      externalOrderReference:
+          externalOrderReference ?? this.externalOrderReference,
+      merchantStoreReference:
+          merchantStoreReference ?? this.merchantStoreReference,
       tab: tab ?? this.tab,
       orderStatus: orderStatus ?? this.orderStatus,
       ticketStatus: ticketStatus ?? this.ticketStatus,

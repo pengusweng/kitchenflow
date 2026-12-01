@@ -148,21 +148,6 @@ class KitchenHandoverApi {
     }
   }
 
-  Future<void> cancelTicket({
-    String? brandId,
-    required String orderId,
-    required String reason,
-  }) async {
-    try {
-      await dio.post<Object?>(
-        endpoint('/orders/$orderId/cancel'),
-        data: {'cancellation_reason': reason.trim()},
-      );
-    } on DioException catch (error) {
-      throw _wrap(error);
-    }
-  }
-
   Future<Map<String, dynamic>?> fetchOrder({
     String? brandId,
     required String orderId,

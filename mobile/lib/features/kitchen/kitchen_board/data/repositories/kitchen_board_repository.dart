@@ -236,16 +236,6 @@ class KitchenBoardRepository {
     imgKeys: imgKeys,
   );
 
-  Future<void> cancelTicket({
-    required String brandId,
-    required String orderId,
-    required String reason,
-  }) => _handover.cancelTicket(
-    brandId: brandId,
-    orderId: orderId,
-    reason: reason,
-  );
-
   Future<Map<String, dynamic>?> fetchOrder({
     required String brandId,
     required String orderId,
