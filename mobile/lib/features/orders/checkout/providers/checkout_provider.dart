@@ -4,6 +4,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
+/// Discount types supported by `POST /orders/:orderId/discount`.
+enum CheckoutDiscountType {
+  seniorCitizen(
+    apiValue: 'SENIOR_CITIZEN',
+    label: 'Senior Citizen',
+    subtitle: '12% VAT Exempt + 20% Off',
+    idHint: 'e.g. OSCA-2026-001234',
+  ),
+  pwd(
+    apiValue: 'PWD',
+    label: 'PWD',
+    subtitle: '12% VAT Exempt + 20% Off',
+    idHint: 'e.g. PWD-2026-001234',
+  );
+
+  const CheckoutDiscountType({
+    required this.apiValue,
+    required this.label,
+    required this.subtitle,
+    required this.idHint,
+  });
+
+  final String apiValue;
+  final String label;
+  final String subtitle;
+  final String idHint;
+}
+
+/// Preview / offline calculation matching backend `seniorDiscount` rules:
+/// VAT (12%) comes off subtotal first, then 20% off the VAT-exclusive amount.
+({int vatExemptCentavos, int discountCentavos, int totalCentavos})
+calculateStatutoryDiscount(int subtotalCentavos) {
+  final vatExclusive = (subtotalCentavos / 1.12).round();
+  final vatExempt = subtotalCentavos - vatExclusive;
+  final discount = (vatExclusive * 0.20).round();
+  final total = vatExclusive - discount;
+  return (
+    vatExemptCentavos: vatExempt,
+    discountCentavos: discount,
+    totalCentavos: total,
+  );
+}
+
 @immutable
 class CheckoutState {
   const CheckoutState({
@@ -12,9 +55,12 @@ class CheckoutState {
     this.selectedPaymentMethod = 'CASH',
     this.paymentReference,
     this.isProcessing = false,
+    this.isApplyingDiscount = false,
     this.isSuccessful = false,
     this.errorMessage,
     this.changeGivenCentavos,
+    this.vatExemptCentavos,
+    this.appliedDiscountType,
   });
 
   final RecentOrder order;
@@ -22,9 +68,18 @@ class CheckoutState {
   final String selectedPaymentMethod;
   final String? paymentReference;
   final bool isProcessing;
+  final bool isApplyingDiscount;
   final bool isSuccessful;
   final String? errorMessage;
   final int? changeGivenCentavos;
+  final int? vatExemptCentavos;
+  final CheckoutDiscountType? appliedDiscountType;
+
+  /// Whether a discount is already applied to this order.
+  bool get hasDiscount =>
+      appliedDiscountType != null ||
+      (order.discountAmountCentavos != null &&
+          order.discountAmountCentavos! > 0);
 
   /// Parsed amount tendered in integer centavos.
   int get amountTenderedCentavos {
@@ -69,10 +124,13 @@ class CheckoutState {
     String? paymentReference,
     bool clearPaymentReference = false,
     bool? isProcessing,
+    bool? isApplyingDiscount,
     bool? isSuccessful,
     String? errorMessage,
     bool clearError = false,
     int? changeGivenCentavos,
+    int? vatExemptCentavos,
+    CheckoutDiscountType? appliedDiscountType,
   }) {
     return CheckoutState(
       order: order ?? this.order,
@@ -83,9 +141,12 @@ class CheckoutState {
           ? null
           : (paymentReference ?? this.paymentReference),
       isProcessing: isProcessing ?? this.isProcessing,
+      isApplyingDiscount: isApplyingDiscount ?? this.isApplyingDiscount,
       isSuccessful: isSuccessful ?? this.isSuccessful,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       changeGivenCentavos: changeGivenCentavos ?? this.changeGivenCentavos,
+      vatExemptCentavos: vatExemptCentavos ?? this.vatExemptCentavos,
+      appliedDiscountType: appliedDiscountType ?? this.appliedDiscountType,
     );
   }
 }
@@ -194,6 +255,96 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     };
     if (parsed == null || parsed.isNaN || parsed.isInfinite) return null;
     return (parsed * 100).round();
+  }
+
+  /// Applies a discount via `POST /orders/:orderId/discount` and updates the
+  /// order's subtotal/discount/total in state. Returns `null` on success, or an
+  /// error message string on failure.
+  Future<String?> applyDiscount({
+    required CheckoutDiscountType discountType,
+    required String idNumber,
+    required String holderName,
+  }) async {
+    if (state.isProcessing || state.isApplyingDiscount || state.isSuccessful) {
+      return null;
+    }
+
+    final trimmedId = idNumber.trim();
+    final trimmedHolder = holderName.trim();
+    if (trimmedId.isEmpty) {
+      return 'ID number must not be blank.';
+    }
+    if (trimmedHolder.isEmpty) {
+      return 'Holder name must not be blank.';
+    }
+
+    state = state.copyWith(isApplyingDiscount: true, clearError: true);
+
+    final repo = ref.read(checkoutRepositoryProvider);
+    final currentOrder = state.order;
+    final orderId = currentOrder.id;
+    final baseSubtotal =
+        currentOrder.subtotalCentavos ?? currentOrder.totalCentavos;
+
+    try {
+      int vatExemptCentavos;
+      int discountCentavos;
+      int newTotalCentavos;
+
+      // In offline / preview / demo fixtures where orderId is not a backend UUID
+      if (orderId.isEmpty ||
+          !orderId.contains('-') ||
+          orderId.startsWith('ord-')) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        final calc = calculateStatutoryDiscount(baseSubtotal);
+        vatExemptCentavos = calc.vatExemptCentavos;
+        discountCentavos = calc.discountCentavos;
+        newTotalCentavos = calc.totalCentavos;
+      } else {
+        final result = await repo.applyDiscount(
+          orderId: orderId,
+          discountType: discountType.apiValue,
+          idNumber: trimmedId,
+          holderName: trimmedHolder,
+        );
+        final fallback = calculateStatutoryDiscount(baseSubtotal);
+        vatExemptCentavos =
+            parseCentavos(
+              result['vat_exempt_amount'] ?? result['vatExemptAmount'],
+            ) ??
+            fallback.vatExemptCentavos;
+        discountCentavos =
+            parseCentavos(
+              result['discount_amount'] ?? result['discountAmount'],
+            ) ??
+            fallback.discountCentavos;
+        newTotalCentavos =
+            parseCentavos(result['total']) ?? fallback.totalCentavos;
+      }
+
+      final updatedOrder = currentOrder.copyWith(
+        subtotalCentavos: baseSubtotal,
+        discountAmountCentavos: discountCentavos,
+        totalCentavos: newTotalCentavos,
+      );
+
+      state = state.copyWith(
+        order: updatedOrder,
+        isApplyingDiscount: false,
+        vatExemptCentavos: vatExemptCentavos,
+        appliedDiscountType: discountType,
+        rawInput: state.selectedPaymentMethod != 'CASH'
+            ? (newTotalCentavos / 100).toStringAsFixed(2)
+            : state.rawInput,
+      );
+      return null;
+    } on CheckoutException catch (e) {
+      state = state.copyWith(isApplyingDiscount: false);
+      return e.message;
+    } catch (_) {
+      state = state.copyWith(isApplyingDiscount: false);
+      return 'Discount could not be applied. Please try again.';
+    }
   }
 
   Future<bool> processPayment() async {

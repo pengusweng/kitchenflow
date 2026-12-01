@@ -10,10 +10,14 @@ class CheckoutReceiptPane extends StatelessWidget {
   const CheckoutReceiptPane({
     super.key,
     required this.order,
+    this.vatExemptCentavos,
+    this.appliedDiscountLabel,
     this.onBack,
   });
 
   final RecentOrder order;
+  final int? vatExemptCentavos;
+  final String? appliedDiscountLabel;
   final VoidCallback? onBack;
 
   @override
@@ -252,12 +256,26 @@ class CheckoutReceiptPane extends StatelessWidget {
             key: const ValueKey('checkout-subtotal-text'),
           ),
 
+          // VAT Exempt Row (if applicable)
+          if (vatExemptCentavos != null && vatExemptCentavos! > 0) ...[
+            const SizedBox(height: KkfcSpace.s8),
+            _buildSummaryRow(
+              label: 'VAT Exempt (12%):',
+              amount: '-${(vatExemptCentavos! / 100).toStringAsFixed(2)}',
+              key: const ValueKey('checkout-vat-exempt-text'),
+              isDiscount: true,
+            ),
+          ],
+
           // Discount Row (if applicable)
           if (discountCentavos > 0) ...[
             const SizedBox(height: KkfcSpace.s8),
             _buildSummaryRow(
-              label: 'Discount:',
+              label: appliedDiscountLabel != null
+                  ? 'Discount ($appliedDiscountLabel):'
+                  : 'Discount:',
               amount: '-${(discountCentavos / 100).toStringAsFixed(2)}',
+              key: const ValueKey('checkout-discount-text'),
               isDiscount: true,
             ),
           ],
@@ -312,17 +330,20 @@ class CheckoutReceiptPane extends StatelessWidget {
     bool isDiscount = false,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontFamily: KkfcFonts.ibmPlexSans,
-            fontSize: KkfcTextSizes.textSm,
-            fontWeight: isBold ? FontWeight.w600 : FontWeight.w400,
-            color: isDiscount ? KkfcColors.success : KkfcColors.ink2,
+        Expanded(
+          child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textSm,
+              fontWeight: isBold ? FontWeight.w600 : FontWeight.w400,
+              color: isDiscount ? KkfcColors.success : KkfcColors.ink2,
+            ),
           ),
         ),
+        const SizedBox(width: KkfcSpace.s8),
         Text(
           amount,
           key: key,

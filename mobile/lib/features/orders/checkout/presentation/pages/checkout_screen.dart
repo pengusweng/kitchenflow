@@ -116,7 +116,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
               ),
               const SizedBox(height: KkfcSpace.s8),
               Text(
-                'Total Paid: ${formatPeso(_effectiveOrder.totalCentavos)} (${state.selectedPaymentMethod})',
+                'Total Paid: ${formatPeso(state.order.totalCentavos)} (${state.selectedPaymentMethod})',
                 style: const TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
                   color: KkfcColors.ink2,
@@ -207,6 +207,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
 
   @override
   Widget build(BuildContext context) {
+    final checkoutState = ref.watch(checkoutProvider(_effectiveOrder));
+    final displayOrder = checkoutState.order;
+
     return Scaffold(
       backgroundColor: KkfcColors.canvas,
       body: SafeArea(
@@ -230,7 +233,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                                 ? 360.0
                                 : constraints.maxWidth * 0.38),
                         child: CheckoutReceiptPane(
-                          order: _effectiveOrder,
+                          order: displayOrder,
+                          vatExemptCentavos: checkoutState.vatExemptCentavos,
+                          appliedDiscountLabel:
+                              checkoutState.appliedDiscountType?.label,
                           onBack: _handleBack,
                         ),
                       ),
@@ -278,7 +284,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                         controller: _tabController,
                         children: [
                           CheckoutReceiptPane(
-                            order: _effectiveOrder,
+                            order: displayOrder,
+                            vatExemptCentavos: checkoutState.vatExemptCentavos,
+                            appliedDiscountLabel:
+                                checkoutState.appliedDiscountType?.label,
                             onBack: _handleBack,
                           ),
                           CheckoutKeypadPane(

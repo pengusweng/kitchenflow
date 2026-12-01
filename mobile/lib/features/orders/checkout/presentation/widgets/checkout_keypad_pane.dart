@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_discount_dialog.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_numeric_keypad.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_tender_display.dart';
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
 /// Right pane of the Checkout screen providing calculator tender controls,
@@ -353,10 +355,37 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
     );
   }
 
+  Future<void> _openDiscountDialog(
+    CheckoutState state,
+    CheckoutNotifier notifier,
+  ) async {
+    final subtotalCentavos =
+        state.order.subtotalCentavos ?? state.order.totalCentavos;
+    final applied = await CheckoutDiscountDialog.show(
+      context,
+      subtotalCentavos: subtotalCentavos,
+      onApply: ({
+        required discountType,
+        required idNumber,
+        required holderName,
+      }) =>
+          notifier.applyDiscount(
+            discountType: discountType,
+            idNumber: idNumber,
+            holderName: holderName,
+          ),
+    );
+    if (applied == true && mounted) {
+      ref.invalidate(recentOrdersProvider);
+    }
+  }
+
   Widget _buildQuickDenominations(
     CheckoutState state,
     CheckoutNotifier notifier,
   ) {
+    final discountApplied = state.hasDiscount;
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
@@ -377,7 +406,78 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
             ),
             const SizedBox(width: KkfcSpace.s8),
           ],
+          // Discount button next to quick cash denominations
+          _buildDiscountChip(
+            discountApplied: discountApplied,
+            enabled: !discountApplied && !state.isProcessing && !state.isSuccessful,
+            onTap: () => _openDiscountDialog(state, notifier),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDiscountChip({
+    required bool discountApplied,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final bgColor =
+        discountApplied ? KkfcColors.successBg : KkfcColors.actionTint;
+    final borderColor =
+        discountApplied ? KkfcColors.successBorder : KkfcColors.action;
+    final fgColor =
+        discountApplied ? KkfcColors.success : KkfcColors.actionInk;
+
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(KkfcRadius.sm),
+          border: Border.all(color: borderColor, width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4.0,
+              offset: const Offset(0.0, 1.0),
+            ),
+          ],
+        ),
+        child: InkWell(
+          key: const ValueKey('checkout-discount-button'),
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(KkfcRadius.sm),
+          splashColor: KkfcColors.actionTint,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KkfcSpace.s16,
+              vertical: KkfcSpace.s8,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  discountApplied
+                      ? Icons.check_circle_outline
+                      : Icons.local_offer_outlined,
+                  size: 16.0,
+                  color: fgColor,
+                ),
+                const SizedBox(width: KkfcSpace.s4),
+                Text(
+                  discountApplied ? 'Discounted' : 'Discount',
+                  style: TextStyle(
+                    fontFamily: KkfcFonts.ibmPlexSans,
+                    fontSize: KkfcTextSizes.textSm,
+                    fontWeight: FontWeight.w600,
+                    color: fgColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

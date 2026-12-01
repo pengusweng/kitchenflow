@@ -59,4 +59,40 @@ class CheckoutRepository {
       );
     }
   }
+
+  /// Applies a Senior Citizen or PWD discount via `POST /orders/:orderId/discount`.
+  Future<Map<String, dynamic>> applyDiscount({
+    required String orderId,
+    required String discountType,
+    required String idNumber,
+    required String holderName,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/orders/$orderId/discount',
+        data: {
+          'discount_type': discountType,
+          'id_number': idNumber.trim(),
+          'holder_name': holderName.trim(),
+        },
+      );
+
+      return response.data ?? <String, dynamic>{};
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      String? errorMessage;
+      String? code;
+
+      if (data is Map<String, dynamic>) {
+        errorMessage = data['message']?.toString();
+        code = data['code']?.toString();
+      }
+
+      throw CheckoutException(
+        errorMessage ?? e.message ?? 'Discount could not be applied',
+        code: code,
+        statusCode: e.response?.statusCode,
+      );
+    }
+  }
 }
