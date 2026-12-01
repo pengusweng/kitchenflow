@@ -109,5 +109,78 @@ void main() {
         expect(find.textContaining('Confirmed ·'), findsOneWidget);
       },
     );
+
+    test('parses latest action timestamp across order and kitchen ticket fields', () {
+      final json = {
+        'order_id': 'ord-test-002',
+        'order_code': 'GC-00102',
+        'status': 'PREPARING',
+        'order_channel': 'DINE_IN',
+        'confirmed_at': '2026-11-30T10:30:00.000Z',
+        'created_at': '2026-11-30T10:25:00.000Z',
+        'modified_at': '2026-11-30T10:35:00.000Z',
+        'kitchen_tickets_order': {
+          'kitchen_ticket_id': 'kt-1',
+          'ticket_number': 'T-002',
+          'status': 'READY',
+          'acknowledged_at': '2026-11-30T10:32:00.000Z',
+          'preparation_started_at': '2026-11-30T10:35:00.000Z',
+          'ready_at': '2026-11-30T10:42:00.000Z',
+          'modified_at': '2026-11-30T10:42:00.000Z',
+        },
+        'order_items_order': <Object>[],
+      };
+
+      final order = RecentOrder.fromApiJson(json);
+      expect(order.lastActionAt, DateTime.parse('2026-11-30T10:42:00.000Z'));
+      expect(order.effectiveLastActionAt, DateTime.parse('2026-11-30T10:42:00.000Z'));
+      expect(order.lastActionPrefix, 'Ready at');
+    });
+
+    testWidgets(
+      'displays last action time and contextual prefix instead of confirmed time',
+      (tester) async {
+        final confirmedAt = DateTime(2026, 11, 30, 10, 30);
+        final voidedAt = DateTime(2026, 11, 30, 11, 15);
+        final order = RecentOrder(
+          id: 'ord-test-003',
+          orderCode: 'GC-00103',
+          ticketNumber: 'T-003',
+          channel: 'Takeaway',
+          tableOrPickup: 'Pick Up',
+          tab: RecentOrderTab.closed,
+          orderStatus: 'VOIDED',
+          ticketStatus: 'VOIDED',
+          statusLabel: 'Voided',
+          totalCentavos: 25000,
+          confirmedAt: confirmedAt,
+          lastActionAt: voidedAt,
+          createdAt: confirmedAt.subtract(const Duration(minutes: 5)),
+          items: const [],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: counterTheme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  RecentOrderCard(
+                    order: order,
+                    isSelected: false,
+                    onTap: () {},
+                  ),
+                  Expanded(child: RecentOrderDetailPane(order: order)),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Voided · 11:15 AM'), findsOneWidget);
+        expect(find.textContaining('Voided at Nov 30, 2026 · 11:15 AM'), findsOneWidget);
+      },
+    );
   });
 }

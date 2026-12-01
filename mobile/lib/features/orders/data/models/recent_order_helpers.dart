@@ -120,6 +120,58 @@ String buildOrderStatusLabel({
   return orderStatus;
 }
 
+/// Builds a contextual prefix for the last action timestamp on an order
+/// (e.g. 'Confirmed at', 'Preparing at', 'Completed at', 'Voided at').
+String buildLastActionPrefix({
+  required String orderStatus,
+  String? ticketStatus,
+  String? paymentStatus,
+  DateTime? completedAt,
+  DateTime? lastActionAt,
+}) {
+  final normalizedOrder = orderStatus.trim().toUpperCase();
+  final normalizedTicket = ticketStatus?.trim().toUpperCase();
+  final normalizedPayment = paymentStatus?.trim().toUpperCase();
+
+  if (normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED') {
+    return 'Voided at';
+  }
+  if (normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED') {
+    return 'Cancelled at';
+  }
+  if (normalizedPayment == 'REFUNDED') {
+    return 'Refunded at';
+  }
+  if (normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER') {
+    if (normalizedPayment == 'PAID' &&
+        completedAt != null &&
+        lastActionAt != null &&
+        lastActionAt.isAfter(completedAt.add(const Duration(seconds: 2)))) {
+      return 'Paid at';
+    }
+    return 'Completed at';
+  }
+  if (normalizedTicket == 'READY') {
+    return 'Ready at';
+  }
+  if (normalizedTicket == 'FOR_CHECKING' || normalizedTicket == 'CHECKING') {
+    return 'In quality check at';
+  }
+  if (normalizedTicket == 'REWORKING') {
+    return 'Reworking at';
+  }
+  if (normalizedOrder == 'PREPARING' || normalizedTicket == 'PREPARING') {
+    return 'Preparing at';
+  }
+  if (normalizedTicket == 'ACKNOWLEDGED') {
+    return 'Acknowledged at';
+  }
+  if (normalizedOrder == 'CONFIRMED' || normalizedTicket == 'QUEUED') {
+    return 'Confirmed at';
+  }
+  return 'Updated at';
+}
+
 /// Formats the subtitle showing table number, pickup, or platform reference.
 String buildTableOrPickup({
   required String channelLabel,

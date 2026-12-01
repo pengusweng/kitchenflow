@@ -30,6 +30,8 @@ class RecentOrder {
     this.notes,
     this.cancellationReason,
     this.confirmedAt,
+    this.completedAt,
+    this.lastActionAt,
     required this.createdAt,
     required this.items,
     this.hasLoadedDetails = true,
@@ -143,13 +145,31 @@ class RecentOrder {
         (createdAtRaw != null ? DateTime.tryParse(createdAtRaw) : null) ??
         DateTime.now();
 
-    final confirmedAtRaw =
-        json['confirmed_at']?.toString() ??
-        json['confirmedAt']?.toString() ??
-        json['order_confirmed_at']?.toString();
-    final confirmedAt = confirmedAtRaw != null
-        ? DateTime.tryParse(confirmedAtRaw)
-        : null;
+    final confirmedAt = _parseDateTime(
+      json['confirmed_at'] ??
+          json['confirmedAt'] ??
+          json['order_confirmed_at'],
+    );
+    final completedAt = _parseDateTime(
+      json['completed_at'] ?? json['completedAt'],
+    );
+    final lastActionAt = _latestDateTime([
+      confirmedAt,
+      completedAt,
+      _parseDateTime(json['cancelled_at'] ?? json['cancelledAt']),
+      _parseDateTime(json['voided_at'] ?? json['voidedAt']),
+      _parseDateTime(json['modified_at'] ?? json['modifiedAt']),
+      if (ticketMap is Map) ...[
+        _parseDateTime(ticketMap['acknowledged_at']),
+        _parseDateTime(ticketMap['preparation_started_at']),
+        _parseDateTime(ticketMap['ready_at']),
+        _parseDateTime(ticketMap['handed_over_at']),
+        _parseDateTime(ticketMap['cancelled_at']),
+        _parseDateTime(ticketMap['voided_at']),
+        _parseDateTime(ticketMap['modified_at']),
+      ],
+      if (discountMap is Map) _parseDateTime(discountMap['applied_at']),
+    ]);
 
     final rawNotes = json['notes']?.toString().trim();
     final rawCancelReason = json['cancellation_reason']?.toString().trim();
@@ -180,6 +200,8 @@ class RecentOrder {
           ? rawCancelReason
           : null,
       confirmedAt: confirmedAt,
+      completedAt: completedAt,
+      lastActionAt: lastActionAt,
       createdAt: createdAt,
       items: parsedItems,
       hasLoadedDetails: hasItemsKey,
@@ -206,9 +228,24 @@ class RecentOrder {
   final String? notes;
   final String? cancellationReason;
   final DateTime? confirmedAt;
+  final DateTime? completedAt;
+  final DateTime? lastActionAt;
   final DateTime createdAt;
   final List<RecentOrderItem> items;
   final bool hasLoadedDetails;
+
+  /// Timestamp of the most recent action performed on this order or its ticket,
+  /// falling back to [confirmedAt] when no later action timestamp is present.
+  DateTime? get effectiveLastActionAt => lastActionAt ?? confirmedAt;
+
+  /// Human-readable prefix describing the last action (e.g. 'Preparing at').
+  String get lastActionPrefix => buildLastActionPrefix(
+    orderStatus: orderStatus,
+    ticketStatus: ticketStatus,
+    paymentStatus: paymentStatus,
+    completedAt: completedAt,
+    lastActionAt: effectiveLastActionAt,
+  );
 
   bool get isOpen => tab == RecentOrderTab.open;
   bool get isPaid => paymentStatus.trim().toUpperCase() == 'PAID';
@@ -303,6 +340,8 @@ class RecentOrder {
     String? notes,
     String? cancellationReason,
     DateTime? confirmedAt,
+    DateTime? completedAt,
+    DateTime? lastActionAt,
     DateTime? createdAt,
     List<RecentOrderItem>? items,
     bool? hasLoadedDetails,
@@ -329,9 +368,28 @@ class RecentOrder {
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       confirmedAt: confirmedAt ?? this.confirmedAt,
+      completedAt: completedAt ?? this.completedAt,
+      lastActionAt: lastActionAt ?? this.lastActionAt,
       createdAt: createdAt ?? this.createdAt,
       items: items ?? this.items,
       hasLoadedDetails: hasLoadedDetails ?? this.hasLoadedDetails,
     );
+  }
+
+  static DateTime? _parseDateTime(Object? raw) {
+    final text = raw?.toString().trim();
+    if (text == null || text.isEmpty) return null;
+    return DateTime.tryParse(text);
+  }
+
+  static DateTime? _latestDateTime(Iterable<DateTime?> candidates) {
+    DateTime? latest;
+    for (final dt in candidates) {
+      if (dt == null) continue;
+      if (latest == null || dt.isAfter(latest)) {
+        latest = dt;
+      }
+    }
+    return latest;
   }
 }

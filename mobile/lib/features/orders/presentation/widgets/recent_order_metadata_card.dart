@@ -79,19 +79,19 @@ class RecentOrderMetadataCard extends StatelessWidget {
               ),
             ],
           ),
-          if (order.confirmedAt != null) ...[
+          if (order.effectiveLastActionAt != null) ...[
             const SizedBox(height: KkfcSpace.s12),
             Row(
               children: [
                 const Icon(
-                  Icons.check_circle_outline,
+                  Icons.update_outlined,
                   size: 16.0,
                   color: KkfcColors.ink3,
                 ),
                 const SizedBox(width: KkfcSpace.s8),
                 Expanded(
                   child: Text(
-                    'Confirmed at ${formatConfirmedAt(order.confirmedAt!)}',
+                    '${order.lastActionPrefix} ${formatConfirmedAt(order.effectiveLastActionAt!)}',
                     style: const TextStyle(
                       fontFamily: KkfcFonts.ibmPlexSans,
                       fontSize: KkfcTextSizes.textSm,
