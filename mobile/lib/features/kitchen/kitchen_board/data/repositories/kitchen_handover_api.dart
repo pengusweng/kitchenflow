@@ -149,13 +149,13 @@ class KitchenHandoverApi {
   }
 
   Future<void> cancelTicket({
-    required String brandId,
+    String? brandId,
     required String orderId,
     required String reason,
   }) async {
     try {
       await dio.post<Object?>(
-        endpoint('/kitchen-fulfillment/brands/$brandId/orders/$orderId/cancel'),
+        endpoint('/orders/$orderId/cancel'),
         data: {'cancellation_reason': reason.trim()},
       );
     } on DioException catch (error) {
@@ -164,13 +164,11 @@ class KitchenHandoverApi {
   }
 
   Future<Map<String, dynamic>?> fetchOrder({
-    required String brandId,
+    String? brandId,
     required String orderId,
   }) async {
     try {
-      final response = await dio.get<Object?>(
-        endpoint('/brands/$brandId/orders/$orderId'),
-      );
+      final response = await dio.get<Object?>(endpoint('/orders/$orderId'));
       final data = response.data;
       if (data is Map<String, dynamic>) {
         return data;

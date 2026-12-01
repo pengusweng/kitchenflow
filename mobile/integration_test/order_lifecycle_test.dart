@@ -8,30 +8,24 @@ import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/confirmation_step_view.dart';
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/order_details_step_view.dart';
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/review_order_step_view.dart';
-import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/features/order_entry/data/repositories/order_entry_repository.dart';
 
-import 'support/order_test_driver.dart';
 import 'support/kitchen_flow_driver.dart';
+import 'support/order_test_driver.dart';
 
-const _payment = {'payment_status': 'UNPAID'};
-const _platformPayment = {'payment_status': 'PAID'};
-String get _orders => '/brands/$orderBrandId/orders';
+const _orders = '/orders';
 
 Map<String, dynamic> _payload({
-  String? id,
   String channel = 'DINE_IN',
-  String? external,
   int quantity = 2,
   String? item,
 }) => {
-  'order_id': id ?? generateOrderId(),
   'order_channel': channel,
   if (channel == 'DINE_IN') 'table_reference': 'Integration table',
   if (channel == 'GRABFOOD') ...{
     'merchant_store_reference': 'integration-$orderBrandId',
-    'external_order_reference': external ?? generateOrderId(),
+    'external_order_reference': generateOrderId(),
   },
   'lines': [
     {'menu_item_id': item ?? orderItemId, 'quantity': quantity},
@@ -41,7 +35,7 @@ Map<String, dynamic> _payload({
 Future<Map<String, dynamic>> _post(
   Dio api,
   String path,
-  Map<String, dynamic> body,
+  Map<String, dynamic>? body,
   int status,
 ) async {
   final response = await api.post<Map<String, dynamic>>(path, data: body);
@@ -49,13 +43,10 @@ Future<Map<String, dynamic>> _post(
   return response.data!;
 }
 
-void _assertCode(Map<String, dynamic> order, String brandCode) {
+void _assertCode(Map<String, dynamic> order) {
   final number = order['order_number'] as int;
   expect(number, greaterThan(0));
-  expect(
-    order['order_code'],
-    '$brandCode-${number.toString().padLeft(5, '0')}',
-  );
+  expect(order['order_code'], 'ORD-${number.toString().padLeft(5, '0')}');
   expect(order['order_date'], isNotNull);
 }
 
@@ -93,7 +84,7 @@ void main() {
   );
 
   testWidgets(
-    'IT-MOB-ORD-001 UI review creates one draft; UI confirmation creates one real ticket after API verification',
+    'IT-MOB-ORD-001 UI review creates one draft and confirmation creates one kitchen ticket',
     (tester) async {
       final container = await loginForOrders(tester);
       final api = authenticatedOrderApi(container);
@@ -108,22 +99,11 @@ void main() {
       final capture = _observePosts(container.read(dioProvider), _orders);
       final draft = await _reviewDraft(tester, capture);
       expect(find.text(formatPeso(25000)), findsWidgets);
-      _assertCode(draft, container.read(activeBrandProvider).code);
+      _assertCode(draft);
       final id = draft['order_id'] as String;
-      final verified = await _post(api, '$_orders/$id/verify', _payment, 200);
-      expect(verified['valid'], true);
-      expect(verified['lines'].single['quantity'], 2);
-      expect(decimalToCentavos(verified['lines'].single['unit_price']), 12500);
-      final payload = Map<String, dynamic>.from(
-        capture.requests.single.data as Map,
-      );
-      final unchanged = await _post(api, _orders, payload, 201);
-      expect(unchanged['status'], 'DRAFT');
-      expect(
-        unchanged['kitchen_tickets_order'],
-        isNull,
-        reason: 'Verification must not create a ticket.',
-      );
+      final line = draft['order_items_order'].single;
+      expect(line['quantity'], 2);
+      expect(decimalToCentavos(line['unit_price']), 12500);
       final confirmed = await _confirmFromReview(tester, container, id);
       expect(confirmed['status'], 'CONFIRMED');
       expect(confirmed['order_code'], draft['order_code']);
@@ -131,86 +111,58 @@ void main() {
       expect(ticket['order_id'], id);
       expect(ticket['status'], 'QUEUED');
       expect(ticket['ticket_number'], matches(RegExp(r'^T-\d{3,}$')));
-      final replay = await _post(api, '$_orders/$id/confirm', {
-        'payment_status': 'PAID',
-      }, 200);
+      final conflict = await _post(api, '$_orders/$id/confirm', null, 409);
+      expect(conflict['code'], 'ORDER_NOT_CONFIRMABLE');
+      final saved = await api.get<Map<String, dynamic>>('$_orders/$id');
+      expect(saved.statusCode, 200, reason: '${saved.data}');
       expect(
-        replay['kitchen_tickets_order']['kitchen_ticket_id'],
+        saved.data!['kitchen_tickets_order']['kitchen_ticket_id'],
         ticket['kitchen_ticket_id'],
       );
-      expect(replay['payment_status'], 'UNPAID');
-      expect((await _post(api, _orders, payload, 201))['status'], 'CONFIRMED');
+      expect(saved.data!['payment_status'], 'UNPAID');
       await orderTap(tester, find.text('New order'));
       expect(container.read(cartProvider), isEmpty);
     },
   );
 
   testWidgets(
-    'IT-MOB-ORD-002 Create retries preserve identity and order codes; changed payloads conflict',
+    'IT-MOB-ORD-002 Retrying create issues a new draft with its own order identity',
     (tester) async {
-      final (api, brandCode) = await loginForOrderApi();
+      final api = await loginForOrderApi();
       final payload = _payload();
       final original = await _post(api, _orders, payload, 201);
-      final replay = await _post(api, _orders, payload, 201);
-      expect(replay['order_id'], original['order_id']);
-      expect(replay['order_code'], original['order_code']);
-      expect(
-        replay['order_items_order'].single['order_item_id'],
-        original['order_items_order'].single['order_item_id'],
-      );
-      final conflict = await _post(api, _orders, {
-        ...payload,
-        'lines': [
-          {'menu_item_id': orderItemId, 'quantity': 3},
-        ],
-      }, 409);
-      expect(conflict['code'], 'ORDER_ID_CONFLICT');
-      final next = await _post(api, _orders, _payload(), 201);
-      _assertCode(original, brandCode);
-      _assertCode(next, brandCode);
+      final next = await _post(api, _orders, payload, 201);
+      expect(next['status'], 'DRAFT');
+      expect(next['kitchen_tickets_order'], isNull);
       expect(next['order_id'], isNot(original['order_id']));
+      expect(
+        next['order_items_order'].single['order_item_id'],
+        isNot(original['order_items_order'].single['order_item_id']),
+      );
+      _assertCode(original);
+      _assertCode(next);
       if (next['order_date'] == original['order_date']) {
-        expect(next['order_number'], (original['order_number'] as int) + 1);
+        expect(next['order_number'], greaterThan(original['order_number']));
         expect(next['order_code'], isNot(original['order_code']));
-      } else {
-        expect(
-          next['order_number'],
-          1,
-          reason: 'Order numbering resets on the Manila business date.',
-        );
       }
     },
   );
 
   testWidgets(
-    'IT-MOB-ORD-003 Duplicate platform references are rejected while identical retries remain safe',
+    'IT-MOB-ORD-003 Duplicate platform orders are rejected and the original draft can be confirmed',
     (tester) async {
-      final (api, _) = await loginForOrderApi();
+      final api = await loginForOrderApi();
       final payload = _payload(channel: 'GRABFOOD');
       final original = await _post(api, _orders, payload, 201);
       expect(original['status'], 'DRAFT');
       expect(original['kitchen_tickets_order'], isNull);
-      expect(
-        (await _post(api, _orders, payload, 201))['order_id'],
-        original['order_id'],
-      );
-      final duplicate = await _post(api, _orders, {
-        ...payload,
-        'order_id': generateOrderId(),
-      }, 409);
-      expect(duplicate['code'], 'DUPLICATE_PLATFORM_ORDER');
-      expect(duplicate['existing_order']['order_id'], original['order_id']);
-      final verified = await _post(
-        api,
-        '$_orders/${original['order_id']}/verify',
-        _platformPayment,
-        200,
-      );
-      expect(verified['valid'], true);
+      final duplicate = await _post(api, _orders, payload, 409);
+      expect(duplicate['code'], 'DUPLICATE_RESOURCE');
+      expect(duplicate.containsKey('existing_order'), isFalse);
       final confirmed = await _post(
         api,
         '$_orders/${original['order_id']}/confirm',
-        _platformPayment,
+        null,
         200,
       );
       expect(confirmed['status'], 'CONFIRMED');
@@ -219,13 +171,12 @@ void main() {
   );
 
   testWidgets(
-    'IT-MOB-ORD-004 Availability is rechecked by the API and a stale cart remains intact on rejection',
+    'IT-MOB-ORD-004 Unavailable items block draft creation and the UI preserves the cart',
     (tester) async {
       final container = await loginForOrders(tester);
       final api = authenticatedOrderApi(container);
       await addOrderMenuItem(tester, orderItemId);
       final payload = _payload(quantity: 1);
-      final draft = await _post(api, _orders, payload, 201);
       final manager = orderApi();
       String? managerToken;
       var availabilityChanged = false;
@@ -242,13 +193,15 @@ void main() {
         );
         expect(changed.statusCode, 200, reason: '${changed.data}');
         availabilityChanged = true;
-        final id = draft['order_id'];
-        await _post(api, '$_orders/$id/verify', _payment, 400);
-        await _post(api, '$_orders/$id/confirm', _payment, 400);
-        final replay = await _post(api, _orders, payload, 201);
-        expect(replay['status'], 'DRAFT');
-        expect(replay['kitchen_tickets_order'], isNull);
-        await _post(api, _orders, _payload(item: unavailableOrderItemId), 400);
+        final rejected = await _post(api, _orders, payload, 400);
+        expect(rejected['code'], 'UNAVAILABLE_MENU_ITEM');
+        final unavailable = await _post(
+          api,
+          _orders,
+          _payload(item: unavailableOrderItemId),
+          400,
+        );
+        expect(unavailable['code'], 'UNAVAILABLE_MENU_ITEM');
 
         await fillOrderReference(tester, 'Availability test table');
         final capture = _observePosts(container.read(dioProvider), _orders);
@@ -302,6 +255,10 @@ Future<Map<String, dynamic>> _reviewDraft(
     'UI order review and draft creation',
   );
   expect(capture.requests, hasLength(1));
+  expect(
+    (capture.requests.single.data as Map).containsKey('order_id'),
+    isFalse,
+  );
   expect(capture.responses.single.statusCode, 201);
   final draft = capture.responses.single.data as Map<String, dynamic>;
   expect(draft['status'], 'DRAFT');
@@ -342,6 +299,7 @@ Future<Map<String, dynamic>> _confirmFromReview(
     reason: 'Repeated taps must not send multiple confirmation requests.',
   );
   expect(capture.responses.single.statusCode, 200);
+  expect(capture.requests.single.data, isNull);
   final confirmed = capture.responses.single.data as Map<String, dynamic>;
   expect(confirmed['status'], 'CONFIRMED');
   expect(

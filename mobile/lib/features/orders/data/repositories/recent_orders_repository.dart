@@ -15,8 +15,7 @@ class RecentOrdersException implements Exception {
 
 /// Repository for fetching recent orders from the backend Orders API:
 /// - `GET /orders` (`AllOrdersController.findAll`)
-/// - `GET /brands/:brandId/orders` (`OrdersController.findAll`)
-/// - `GET /brands/:brandId/orders/:orderId` (`OrdersController.findOne`)
+/// - `GET /orders/:orderId` (`OrdersController.findOne`)
 class RecentOrdersRepository {
   RecentOrdersRepository(this._dio);
 
@@ -27,8 +26,7 @@ class RecentOrdersRepository {
   );
 
   /// Fetches recent orders across brands from `GET /orders`, enriching summary
-  /// rows with full line items and kitchen ticket data from
-  /// `GET /brands/:brandId/orders` (or `GET /brands/:brandId/orders/:orderId`).
+  /// rows with full line items and kitchen ticket data from `GET /orders/:orderId`.
   Future<List<RecentOrder>> fetchRecentOrders({
     String? brandId,
     int page = 1,
@@ -80,9 +78,9 @@ class RecentOrdersRepository {
     }
   }
 
-  /// Fetches full brand-scoped orders from `GET /brands/:brandId/orders`.
+  /// Fetches orders from `GET /orders`, passing filters as query parameters.
   Future<List<RecentOrder>> fetchBrandOrders({
-    required String brandId,
+    String? brandId,
     int page = 1,
     int limit = 50,
     String? status,
@@ -91,10 +89,12 @@ class RecentOrdersRepository {
   }) async {
     try {
       final response = await _dio.get<Object?>(
-        '/brands/$brandId/orders',
+        '/orders',
         queryParameters: <String, dynamic>{
           'page': page,
           'limit': limit,
+          if (brandId != null && brandId.trim().isNotEmpty)
+            'brand_id': brandId.trim(),
           if (status != null && status.trim().isNotEmpty)
             'status': status.trim(),
           if (orderChannel != null && orderChannel.trim().isNotEmpty)
@@ -118,15 +118,13 @@ class RecentOrdersRepository {
   }
 
   /// Fetches a single order with its line items, modifiers, and kitchen ticket
-  /// from `GET /brands/:brandId/orders/:orderId`.
+  /// from `GET /orders/:orderId`.
   Future<RecentOrder> fetchOrderDetail({
-    required String brandId,
+    String? brandId,
     required String orderId,
   }) async {
     try {
-      final response = await _dio.get<Object?>(
-        '/brands/$brandId/orders/$orderId',
-      );
+      final response = await _dio.get<Object?>('/orders/$orderId');
       final data = response.data;
       if (data is Map<String, dynamic>) {
         return RecentOrder.fromApiJson(data);
@@ -148,35 +146,37 @@ class RecentOrdersRepository {
     required int limit,
   }) async {
     final needsHydration = orders
-        .where(
-          (o) =>
-              !o.hasLoadedDetails &&
-              _uuidRegex.hasMatch(o.brandId) &&
-              _uuidRegex.hasMatch(o.id),
-        )
+        .where((o) => !o.hasLoadedDetails && _uuidRegex.hasMatch(o.id))
         .toList();
 
     if (needsHydration.isEmpty) return orders;
 
-    final brandIds = {for (final o in needsHydration) o.brandId};
+    final brandIds = {
+      for (final o in needsHydration)
+        if (_uuidRegex.hasMatch(o.brandId)) o.brandId,
+    };
     final detailedById = <String, RecentOrder>{};
 
-    await Future.wait(
-      brandIds.map((bId) async {
-        try {
-          final brandOrders = await fetchBrandOrders(
-            brandId: bId,
-            page: 1,
-            limit: limit,
-          );
-          for (final bo in brandOrders) {
-            detailedById[bo.id] = bo;
+    if (brandIds.isNotEmpty) {
+      await Future.wait(
+        brandIds.map((bId) async {
+          try {
+            final brandOrders = await fetchBrandOrders(
+              brandId: bId,
+              page: 1,
+              limit: limit,
+            );
+            for (final bo in brandOrders) {
+              if (bo.hasLoadedDetails) {
+                detailedById[bo.id] = bo;
+              }
+            }
+          } catch (_) {
+            // If batch brand endpoint fails, try individual order detail below
           }
-        } catch (_) {
-          // If batch brand endpoint fails, try individual order detail below
-        }
-      }),
-    );
+        }),
+      );
+    }
 
     return Future.wait(
       orders.map((order) async {
@@ -187,11 +187,10 @@ class RecentOrdersRepository {
             brandName: order.brandName ?? cached.brandName,
           );
         }
-        if (_uuidRegex.hasMatch(order.brandId) &&
-            _uuidRegex.hasMatch(order.id)) {
+        if (_uuidRegex.hasMatch(order.id)) {
           try {
             final detail = await fetchOrderDetail(
-              brandId: order.brandId,
+              brandId: order.brandId.isNotEmpty ? order.brandId : null,
               orderId: order.id,
             );
             return detail.copyWith(

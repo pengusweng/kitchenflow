@@ -1,46 +1,81 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
+
+import 'recent_order_items_list.dart';
+import 'recent_order_metadata_card.dart';
 
 /// Detail pane for Recent Orders, strictly aligned with the backend Orders API:
 /// - Hero summary (Order code, grand total, table/pickup/platform reference)
 /// - Metadata bar (Operational status, Channel, plus optional order notes / cancellation reason)
-/// - Line item breakdown with indented modifiers and special notes
-/// - Financial total breakdown (Total)
+/// - Line item breakdown grouped by brand with indented modifiers and special notes
+/// - Pinned financial total breakdown and Proceed to Payment CTA
 class RecentOrderDetailPane extends StatelessWidget {
-  const RecentOrderDetailPane({super.key, required this.order, this.onBack});
+  const RecentOrderDetailPane({
+    super.key,
+    required this.order,
+    this.onBack,
+    this.onOpenDrawer,
+    this.showProceedToPayment,
+    this.brandLookup = MenuItemBrandLookup.empty,
+  });
 
   final RecentOrder? order;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenDrawer;
+
+  /// Controls whether the Proceed to Payment CTA is displayed.
+  /// Defaults to [RecentOrder.isEligibleForPayment] when omitted.
+  final bool? showProceedToPayment;
+
+  /// Optional lookup table for grouping order items by brand.
+  final MenuItemBrandLookup brandLookup;
 
   @override
   Widget build(BuildContext context) {
     if (order == null) {
       return Container(
         color: KkfcColors.surface,
-        child: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.receipt_long_outlined,
-                size: 56.0,
-                color: KkfcColors.ink3,
-              ),
-              SizedBox(height: KkfcSpace.s12),
-              Text(
-                'Select an order to view details',
-                style: TextStyle(
-                  fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: KkfcTextSizes.textBase,
-                  color: KkfcColors.ink3,
-                  fontWeight: FontWeight.w500,
-                ),
+        child: Column(
+          children: [
+            if (onOpenDrawer != null || onBack != null) ...[
+              _buildActionBar(context),
+              const Divider(
+                height: 1.0,
+                thickness: KkfcBorderWidth.thin,
+                color: KkfcColors.divider,
               ),
             ],
-          ),
+            const Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.receipt_long_outlined,
+                      size: 56.0,
+                      color: KkfcColors.ink3,
+                    ),
+                    SizedBox(height: KkfcSpace.s12),
+                    Text(
+                      'Select an order to view details',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        color: KkfcColors.ink3,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -63,9 +98,9 @@ class RecentOrderDetailPane extends StatelessWidget {
       ),
       child: Column(
         children: [
-          // 1. Action Bar (shown when mobile Back is available)
-          if (onBack != null) ...[
-            _buildActionBar(context, ord),
+          // 1. Action Bar (shown when burger drawer or mobile Back is available)
+          if (onOpenDrawer != null || onBack != null) ...[
+            _buildActionBar(context),
             const Divider(
               height: 1.0,
               thickness: KkfcBorderWidth.thin,
@@ -86,7 +121,7 @@ class RecentOrderDetailPane extends StatelessWidget {
                   const SizedBox(height: KkfcSpace.s20),
 
                   // Metadata Bar (Status & Channel)
-                  _buildMetadataGrid(ord),
+                  RecentOrderMetadataCard(order: ord),
 
                   const SizedBox(height: KkfcSpace.s24),
 
@@ -99,39 +134,150 @@ class RecentOrderDetailPane extends StatelessWidget {
                   const SizedBox(height: KkfcSpace.s20),
 
                   // Line Items Breakdown
-                  _buildItemsList(ord),
-
-                  const SizedBox(height: KkfcSpace.s24),
-
-                  const Divider(
-                    height: 1.0,
-                    thickness: KkfcBorderWidth.thin,
-                    color: KkfcColors.divider,
-                  ),
-
-                  const SizedBox(height: KkfcSpace.s20),
-
-                  // Financial Total Breakdown
-                  _buildFinancialSummary(ord),
+                  if (!ord.hasLoadedDetails) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: KkfcSpace.s24),
+                      child: Center(
+                        child: SizedBox(
+                          width: 24.0,
+                          height: 24.0,
+                          child: CircularProgressIndicator(strokeWidth: 2.0),
+                        ),
+                      ),
+                    ),
+                  ] else if (ord.items.isEmpty) ...[
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: KkfcSpace.s16),
+                      child: Center(
+                        child: Text(
+                          'No items in this order',
+                          style: TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textSm,
+                            color: KkfcColors.ink3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    RecentOrderItemsList(
+                      items: ord.items,
+                      brandLookup: brandLookup,
+                      fallbackBrandName: ord.brandName,
+                    ),
+                  ],
                 ],
               ),
             ),
           ),
+
+          // 3. Pinned Bottom Footer (Financial Summary + Proceed to Payment CTA)
+          _buildPinnedFooter(context, ord),
         ],
       ),
     );
   }
 
-  Widget _buildActionBar(BuildContext context, RecentOrder order) {
+  Widget _buildPinnedFooter(BuildContext context, RecentOrder ord) {
+    return Container(
+      key: const ValueKey('order-detail-pinned-footer'),
+      decoration: const BoxDecoration(
+        color: KkfcColors.surfaceSubtle,
+        border: Border(
+          top: BorderSide(
+            color: KkfcColors.divider,
+            width: KkfcBorderWidth.thin,
+          ),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KkfcSpace.s24,
+            KkfcSpace.s20,
+            KkfcSpace.s24,
+            KkfcSpace.s24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Financial Total Breakdown
+              _buildFinancialSummary(ord),
+
+              // Collect Payment CTA only for orders under the For Payment tab
+              if (showProceedToPayment ?? ord.isEligibleForPayment) ...[
+                const SizedBox(height: KkfcSpace.s16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const ValueKey('order-detail-checkout-button'),
+                    onPressed: () {
+                      context.push(AppRoutes.checkout, extra: ord);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: KkfcColors.action,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KkfcSpace.s16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(KkfcRadius.md),
+                      ),
+                      elevation: 2.0,
+                    ),
+                    icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
+                    label: Text(
+                      'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+                      style: const TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionBar(BuildContext context) {
     return Container(
       color: KkfcColors.surface,
       padding: const EdgeInsets.symmetric(
-        horizontal: KkfcSpace.s20,
-        vertical: KkfcSpace.s12,
+        horizontal: KkfcSpace.s12,
+        vertical: KkfcSpace.s8,
       ),
       child: Row(
         children: [
-          if (onBack != null)
+          if (onOpenDrawer != null)
+            TextButton.icon(
+              key: const ValueKey('recent-orders-drawer-button'),
+              onPressed: onOpenDrawer,
+              icon: const Icon(Icons.menu, color: KkfcColors.ink, size: 22.0),
+              label: const Text(
+                'Orders',
+                style: TextStyle(
+                  fontFamily: KkfcFonts.ibmPlexSans,
+                  fontSize: KkfcTextSizes.textSm,
+                  fontWeight: FontWeight.w600,
+                  color: KkfcColors.ink,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: KkfcColors.ink,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KkfcSpace.s12,
+                  vertical: KkfcSpace.s8,
+                ),
+              ),
+            ),
+          if (onOpenDrawer == null && onBack != null)
             IconButton(
               icon: const Icon(Icons.arrow_back, color: KkfcColors.ink),
               tooltip: 'Back to list',
@@ -190,187 +336,47 @@ class RecentOrderDetailPane extends StatelessWidget {
     );
   }
 
-  Widget _buildMetadataGrid(RecentOrder order) {
-    return Container(
-      padding: const EdgeInsets.all(KkfcSpace.s16),
-      decoration: BoxDecoration(
-        color: KkfcColors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(KkfcRadius.md),
-        border: Border.all(color: KkfcColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // Left: Status
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.schedule_outlined,
-                      size: 16.0,
-                      color: KkfcColors.ink3,
-                    ),
-                    const SizedBox(width: KkfcSpace.s8),
-                    Expanded(
-                      child: Text(
-                        order.statusLabel,
-                        style: const TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: KkfcTextSizes.textSm,
-                          fontWeight: FontWeight.w500,
-                          color: KkfcColors.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(width: KkfcSpace.s16),
-
-              // Right: Channel
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.storefront_outlined,
-                      size: 16.0,
-                      color: KkfcColors.ink3,
-                    ),
-                    const SizedBox(width: KkfcSpace.s8),
-                    Expanded(
-                      child: Text(
-                        'Channel: ${order.channel}',
-                        style: const TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: KkfcTextSizes.textSm,
-                          fontWeight: FontWeight.w500,
-                          color: KkfcColors.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (order.notes != null && order.notes!.isNotEmpty) ...[
-            const SizedBox(height: KkfcSpace.s12),
-            Text(
-              'Notes: ${order.notes}',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ],
-          if (order.cancellationReason != null &&
-              order.cancellationReason!.isNotEmpty) ...[
-            const SizedBox(height: KkfcSpace.s12),
-            Text(
-              'Cancellation Reason: ${order.cancellationReason}',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFFB3261E),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItemsList(RecentOrder order) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < order.items.length; i++) ...[
-          if (i > 0) const SizedBox(height: KkfcSpace.s16),
-          _buildItemRow(order.items[i]),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildItemRow(RecentOrderItem item) {
-    final unitFormatted = formatPeso(item.unitPriceCentavos);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Name and Quantity x Price
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Text(
-                item.name,
-                style: const TextStyle(
-                  fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: KkfcTextSizes.textBase,
-                  fontWeight: FontWeight.w600,
-                  color: KkfcColors.ink,
-                ),
-              ),
-            ),
-            const SizedBox(width: KkfcSpace.s12),
-            Text(
-              '${item.quantity} × $unitFormatted',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textBase,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink,
-              ),
-            ),
-          ],
-        ),
-
-        // Modifiers (e.g. - Medium, - Sweet Potato Fries)
-        for (final mod in item.modifiers) ...[
-          const SizedBox(height: KkfcSpace.s2),
-          Padding(
-            padding: const EdgeInsets.only(left: KkfcSpace.s12),
-            child: Text(
-              '- $mod',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ),
-        ],
-
-        // Notes / Instructions (e.g. * No Lettuce, * Plus Tomato)
-        for (final note in item.notes) ...[
-          const SizedBox(height: KkfcSpace.s2),
-          Padding(
-            padding: const EdgeInsets.only(left: KkfcSpace.s12),
-            child: Text(
-              '* $note',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
   Widget _buildFinancialSummary(RecentOrder order) {
+    final subtotal = order.subtotalCentavos;
+    final vatExempt = order.vatExemptCentavos ?? 0;
+    final discount = order.discountAmountCentavos ?? 0;
+    final hasDiscountBreakdown = vatExempt > 0 || discount > 0;
+    final showSubtotal = subtotal != null && hasDiscountBreakdown;
+
+    final discountLabel = switch (order.discountType?.toUpperCase()) {
+      'SENIOR_CITIZEN' => 'Discount (Senior Citizen):',
+      'PWD' => 'Discount (PWD):',
+      _ => 'Discount:',
+    };
+
     return Column(
       children: [
+        if (showSubtotal) ...[
+          _buildReceiptRow(
+            label: 'Subtotal:',
+            value: formatPeso(subtotal),
+            isBold: false,
+          ),
+          const SizedBox(height: KkfcSpace.s8),
+        ],
+        if (vatExempt > 0) ...[
+          _buildReceiptRow(
+            label: 'VAT Exempt (12%):',
+            value: '-${formatPeso(vatExempt)}',
+            isBold: false,
+            isDiscount: true,
+          ),
+          const SizedBox(height: KkfcSpace.s8),
+        ],
+        if (discount > 0) ...[
+          _buildReceiptRow(
+            label: discountLabel,
+            value: '-${formatPeso(discount)}',
+            isBold: false,
+            isDiscount: true,
+          ),
+          const SizedBox(height: KkfcSpace.s8),
+        ],
         _buildReceiptRow(
           label: 'Total:',
           value: formatPeso(order.totalCentavos),
@@ -385,21 +391,27 @@ class RecentOrderDetailPane extends StatelessWidget {
     required String label,
     required String value,
     bool isBold = false,
+    bool isDiscount = false,
     double fontSize = KkfcTextSizes.textBase,
   }) {
+    final labelColor = isDiscount
+        ? KkfcColors.success
+        : (isBold ? KkfcColors.ink : KkfcColors.ink2);
+    final valueColor = isDiscount ? KkfcColors.success : KkfcColors.ink;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        SizedBox(
-          width: 150.0,
+        Flexible(
           child: Text(
             label,
             textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-              color: isBold ? KkfcColors.ink : KkfcColors.ink2,
+              color: labelColor,
             ),
           ),
         ),
@@ -413,7 +425,7 @@ class RecentOrderDetailPane extends StatelessWidget {
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-              color: KkfcColors.ink,
+              color: valueColor,
             ),
           ),
         ),

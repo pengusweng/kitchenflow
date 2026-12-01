@@ -103,7 +103,9 @@ class RecentOrderCard extends StatelessWidget {
                         ),
                         const SizedBox(height: KkfcSpace.s4),
                         Text(
-                          order.statusLabel,
+                          order.confirmedAt != null
+                              ? '${order.statusLabel} · ${formatTime(order.confirmedAt!)}'
+                              : order.statusLabel,
                           style: const TextStyle(
                             fontFamily: KkfcFonts.ibmPlexSans,
                             fontSize: KkfcTextSizes.textSm,
@@ -117,21 +119,68 @@ class RecentOrderCard extends StatelessWidget {
 
                   const SizedBox(width: KkfcSpace.s12),
 
-                  // Right details: Total Amount
-                  Text(
-                    formatPeso(order.totalCentavos),
-                    style: const TextStyle(
-                      fontFamily: KkfcFonts.ibmPlexSans,
-                      fontSize: KkfcTextSizes.textBase,
-                      fontWeight: FontWeight.w700,
-                      color: KkfcColors.ink,
-                    ),
+                  // Right details: Total Amount & Payment Status Badge
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatPeso(order.totalCentavos),
+                        style: const TextStyle(
+                          fontFamily: KkfcFonts.ibmPlexSans,
+                          fontSize: KkfcTextSizes.textBase,
+                          fontWeight: FontWeight.w700,
+                          color: KkfcColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: KkfcSpace.s4),
+                      _buildPaymentBadge(order.isPaid),
+                    ],
                   ),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPaymentBadge(bool isPaid) {
+    final bgColor = isPaid ? KkfcColors.successBg : KkfcColors.warningBg;
+    final borderColor = isPaid
+        ? KkfcColors.successBorder
+        : KkfcColors.warningBorder;
+    final textColor = isPaid ? KkfcColors.success : KkfcColors.warning;
+    final label = isPaid ? 'Paid' : 'Unpaid';
+
+    return Container(
+      key: ValueKey('payment-badge-${label.toLowerCase()}'),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(KkfcRadius.pill),
+        border: Border.all(color: borderColor, width: 1.0),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6.0,
+            height: 6.0,
+            decoration: BoxDecoration(color: textColor, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 4.0),
+          Text(
+            label,
+            style: TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: 11.0,
+              fontWeight: FontWeight.w600,
+              color: textColor,
+            ),
+          ),
+        ],
       ),
     );
   }

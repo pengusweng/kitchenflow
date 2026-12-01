@@ -33,8 +33,27 @@ class RecentOrdersState {
       // 0. Draft orders are strictly excluded from recent orders
       if (order.isDraft) return false;
 
-      // 1. Tab filter (Open or Closed)
-      if (order.tab != selectedTab) return false;
+      // 1. Tab filter (Open, For Payment, or Closed)
+      if (selectedTab == RecentOrderTab.forPayment) {
+        // Per business requirement: FOR PAYMENT should only show COMPLETED UNPAID orders.
+        // There must NOT be any paid orders in the For Payment tab.
+        if (!order.isEligibleForPayment) {
+          return false;
+        }
+      } else if (selectedTab == RecentOrderTab.closed) {
+        // Per business requirement: The close tab should only show paid completed and unpaid/paid cancelled orders.
+        if (!order.isEligibleForClosed) {
+          return false;
+        }
+      } else {
+        // Open tab: active orders that are neither completed nor cancelled
+        if (order.isCompleted || order.isCancelled) {
+          return false;
+        }
+        if (order.tab != RecentOrderTab.open) {
+          return false;
+        }
+      }
 
       // 2. Channel filter
       if (channelFilter != 'All' &&
@@ -77,8 +96,23 @@ class RecentOrdersState {
     return filtered.first;
   }
 
-  int countForTab(RecentOrderTab tab) =>
-      orders.where((o) => !o.isDraft && o.tab == tab).length;
+  int countForTab(RecentOrderTab tab) {
+    if (tab == RecentOrderTab.forPayment) {
+      return orders.where((o) => !o.isDraft && o.isEligibleForPayment).length;
+    }
+    if (tab == RecentOrderTab.closed) {
+      return orders.where((o) => !o.isDraft && o.isEligibleForClosed).length;
+    }
+    return orders
+        .where(
+          (o) =>
+              !o.isDraft &&
+              !o.isCompleted &&
+              !o.isCancelled &&
+              o.tab == RecentOrderTab.open,
+        )
+        .length;
+  }
 
   RecentOrdersState copyWith({
     List<RecentOrder>? orders,
@@ -203,13 +237,13 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
   }
 
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
-    if (!_uuidRegex.hasMatch(order.brandId) || !_uuidRegex.hasMatch(order.id)) {
+    if (!_uuidRegex.hasMatch(order.id)) {
       return;
     }
     try {
       final repo = ref.read(recentOrdersRepositoryProvider);
       final detailed = await repo.fetchOrderDetail(
-        brandId: order.brandId,
+        brandId: order.brandId.isNotEmpty ? order.brandId : null,
         orderId: order.id,
       );
       if (!ref.mounted) return;

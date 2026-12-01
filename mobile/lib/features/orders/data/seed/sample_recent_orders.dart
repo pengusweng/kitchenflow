@@ -49,11 +49,11 @@ List<RecentOrder> createSampleRecentOrders() {
       ticketNumber: '#1001-16326',
       channel: 'Dine In',
       tableOrPickup: 'Table 2',
-      tab: RecentOrderTab.closed,
+      tab: RecentOrderTab.forPayment,
       orderStatus: 'COMPLETED',
       statusLabel: 'Completed',
       totalCentavos: 3450,
-      paymentStatus: 'PAID',
+      paymentStatus: 'UNPAID',
       createdAt: now.subtract(const Duration(hours: 2, minutes: 5)),
       items: const [
         RecentOrderItem(
@@ -134,11 +134,11 @@ List<RecentOrder> createSampleRecentOrders() {
       ticketNumber: '#1001-16321',
       channel: 'Takeaway',
       tableOrPickup: 'Pick Up',
-      tab: RecentOrderTab.closed,
+      tab: RecentOrderTab.forPayment,
       orderStatus: 'COMPLETED',
       statusLabel: 'Completed',
       totalCentavos: 6225,
-      paymentStatus: 'PAID',
+      paymentStatus: 'UNPAID',
       createdAt: now.subtract(const Duration(hours: 3, minutes: 10)),
       items: const [
         RecentOrderItem(
@@ -206,6 +206,7 @@ List<RecentOrder> createSampleRecentOrders() {
       totalCentavos: 3350,
       paymentStatus: 'UNPAID',
       createdAt: now.subtract(const Duration(minutes: 12)),
+      confirmedAt: now.subtract(const Duration(minutes: 11)),
       items: const [
         RecentOrderItem(
           name: 'Crispy Chicken Sandwich Deluxe',

@@ -17,7 +17,7 @@ import 'package:mobile/shared/store_reference.dart';
 /// Step 3: Order details matching the visual design.
 /// Includes Channel segmented picker, Table / Reference field with error validation,
 /// financial summary, payment status badge, and sticky "Review order" button.
-/// On tapping "Review order", validates fields and creates an order draft via POST /brands/:brandId/orders.
+/// On tapping "Review order", validates fields and creates a draft via POST /orders.
 class OrderDetailsStepView extends ConsumerStatefulWidget {
   const OrderDetailsStepView({super.key, required this.onContinue});
 
@@ -136,8 +136,6 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
       }
 
       final activeBrand = ref.read(activeBrandProvider);
-      final allBrands = ref.read(assignedBrandsProvider);
-      final brandId = resolveActiveBrandId(activeBrand, allBrands);
       final storeRef = channel.isPlatform
           ? formatStoreReference(
               brandName: activeBrand.name,
@@ -145,25 +143,14 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
             )
           : null;
 
-      final orderId = ref
-          .read(clientOrderIdProvider.notifier)
-          .forRequest(
-            brandId: brandId,
-            channel: channel,
-            lines: lines,
-            reference: text,
-            merchantStoreReference: storeRef,
-          );
       final previousDraft = ref.read(activeOrderDraftProvider);
-      if (previousDraft != null && previousDraft.orderId != orderId) {
+      if (previousDraft != null) {
         ref.read(activeOrderDraftProvider.notifier).clear();
       }
 
       final created = await ref
           .read(orderEntryRepositoryProvider)
           .createOrder(
-            brandId: brandId,
-            orderId: orderId,
             channel: channel,
             lines: lines,
             reference: text,

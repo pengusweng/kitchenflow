@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
+import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_order_detail_pane.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_orders_master_pane.dart';
+import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
@@ -27,7 +29,7 @@ class OrdersScreen extends ConsumerStatefulWidget {
 }
 
 class _OrdersScreenState extends ConsumerState<OrdersScreen> {
-  bool _mobileShowingDetail = false;
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
@@ -40,6 +42,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   }
 
   void _handleBack() {
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
     if (context.canPop()) {
       context.pop();
     } else {
@@ -49,12 +54,38 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= _kWideBreakpoint;
+    final size = MediaQuery.sizeOf(context);
+    final isVertical =
+        size.width < _kWideBreakpoint || size.height > size.width;
+    final isWide = !isVertical;
     final state = ref.watch(recentOrdersProvider);
+    final brandLookup =
+        ref.watch(menuItemBrandLookupProvider).asData?.value ??
+        MenuItemBrandLookup.empty;
     final selectedOrder = state.selectedOrder;
+    final showProceedToPayment =
+        state.selectedTab == RecentOrderTab.forPayment &&
+        (selectedOrder?.isEligibleForPayment ?? false);
 
     return KkfcScaffold(
+      scaffoldKey: _scaffoldKey,
+      drawer: isVertical
+          ? Drawer(
+              key: const ValueKey('recent-orders-drawer'),
+              width: (size.width * 0.86).clamp(300.0, 390.0),
+              backgroundColor: KkfcColors.canvas,
+              child: SafeArea(
+                child: RecentOrdersMasterPane(
+                  onBack: _handleBack,
+                  onOrderSelected: (order) {
+                    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           // App header matching the MenuScreen setup
@@ -70,11 +101,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 // Master / Detail layout
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final isTabletWide =
-                        constraints.maxWidth >= _kWideBreakpoint;
-
-                    if (isTabletWide) {
-                      // Split 2-pane master-detail layout
+                    if (isWide) {
+                      // Split 2-pane master-detail layout on landscape tablet/desktop
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -82,11 +110,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                             width: 390.0,
                             child: RecentOrdersMasterPane(
                               onBack: _handleBack,
-                              onOrderSelected: (order) {
-                                setState(() {
-                                  _mobileShowingDetail = false;
-                                });
-                              },
+                              onOrderSelected: (_) {},
                             ),
                           ),
                           Expanded(
@@ -109,6 +133,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                 ),
                                 child: RecentOrderDetailPane(
                                   order: selectedOrder,
+                                  showProceedToPayment: showProceedToPayment,
+                                  brandLookup: brandLookup,
                                 ),
                               ),
                             ),
@@ -117,25 +143,27 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       );
                     }
 
-                    // Single-pane compact layout for phones
-                    if (_mobileShowingDetail && selectedOrder != null) {
-                      return RecentOrderDetailPane(
-                        order: selectedOrder,
-                        onBack: () {
-                          setState(() {
-                            _mobileShowingDetail = false;
-                          });
-                        },
-                      );
-                    }
-
-                    return RecentOrdersMasterPane(
-                      onBack: _handleBack,
-                      onOrderSelected: (order) {
-                        setState(() {
-                          _mobileShowingDetail = true;
-                        });
+                    // Vertical / portrait layout: detail pane is primary, left panel is burgered in Drawer
+                    return AnimatedSwitcher(
+                      duration: KkfcMotion.durScreen,
+                      switchInCurve: KkfcMotion.easeOut,
+                      switchOutCurve: KkfcMotion.easeIn,
+                      transitionBuilder: (child, animation) {
+                        if (MediaQuery.disableAnimationsOf(context)) {
+                          return child;
+                        }
+                        return FadeTransition(opacity: animation, child: child);
                       },
+                      child: KeyedSubtree(
+                        key: ValueKey(selectedOrder?.id ?? 'empty-detail'),
+                        child: RecentOrderDetailPane(
+                          order: selectedOrder,
+                          showProceedToPayment: showProceedToPayment,
+                          brandLookup: brandLookup,
+                          onOpenDrawer: () =>
+                              _scaffoldKey.currentState?.openDrawer(),
+                        ),
+                      ),
                     );
                   },
                 ),

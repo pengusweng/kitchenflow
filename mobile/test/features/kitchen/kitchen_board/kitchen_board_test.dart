@@ -867,7 +867,7 @@ void main() {
       expect(formData.files.first.value.contentType?.mimeType, 'image/jpeg');
     });
 
-    test('UT-MOB-KITCHEN-017 fetchOrder sends GET /api/brands/{brandId}/orders/{orderId} and returns order data', () async {
+    test('UT-MOB-KITCHEN-017 fetchOrder sends GET /api/orders/{orderId} and returns order data', () async {
       const brandId = '00000000-0000-4000-8000-000000000001';
       const orderId = '00000000-0000-4000-8000-000000000115';
       final adapter = _RecordingAdapter(
@@ -890,7 +890,7 @@ void main() {
       expect(adapter.requests.first.method, 'GET');
       expect(
         adapter.requests.first.uri.toString(),
-        'http://localhost:3000/api/brands/$brandId/orders/$orderId',
+        'http://localhost:3000/api/orders/$orderId',
       );
       expect(order, isNotNull);
       expect(order!['order_channel'], 'DINE_IN');
@@ -2655,10 +2655,24 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      Future<void> waitForRefresh() async {
+        final settled = Completer<void>();
+        final subscription = container.listen(kitchenBoardProvider, (_, next) {
+          if (!next.isLoading && !next.isRefreshing && !settled.isCompleted) {
+            settled.complete();
+          }
+        }, fireImmediately: true);
+        try {
+          await settled.future;
+        } finally {
+          subscription.close();
+        }
+      }
+
       // 1. Initial build loads the first ticket set
       final initial = container.read(kitchenBoardProvider);
       expect(initial.isLoading, isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 1);
       expect(container.read(kitchenBoardProvider).tickets.length, 1);
       expect(
@@ -2671,7 +2685,7 @@ void main() {
 
       // 3. User logs in (sessionTokenProvider receives a new token)
       container.read(sessionTokenProvider.notifier).setToken('new-user-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
 
       // 4. Kitchen board automatically refreshed tickets
       expect(repo.fetchCount, 2);
@@ -2685,7 +2699,7 @@ void main() {
       container
           .read(sessionTokenProvider.notifier)
           .setToken('kitchen-head-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 3);
       expect(container.read(kitchenBoardProvider).tickets.length, 3);
     });
@@ -2852,7 +2866,7 @@ void main() {
           () async => sampleKitchenBoardTickets,
         );
 
-        await pumpBoard(tester, repository: repo);
+        await pumpBoard(tester, repository: repo, role: UserRole.superadmin);
 
         // 1. Ticket cards on the board do NOT show 'Cancel ticket' directly
         final queuedCard = find.byKey(
@@ -2961,7 +2975,7 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist when user role is kitchen staff, but exists for allowed roles (kitchen head, supervisor, manager, superadmin)',
+      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist for kitchen staff and kitchen head, but exists for allowed roles (supervisor, superadmin)',
       (tester) async {
         final repo = _FakeKitchenBoardRepository(
           () async => sampleKitchenBoardTickets,
@@ -2997,8 +3011,29 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 2. Kitchen Head: Cancel ticket button MUST exist
+        // 2. Kitchen Head: Cancel ticket button must NOT exist
         await pumpBoard(tester, repository: repo, role: UserRole.kitchenHead);
+
+        await tester.tap(cardAckButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
+        expect(
+          find.byKey(
+            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
+          ),
+          findsNothing,
+        );
+        expect(find.text('Cancel ticket'), findsNothing);
+
+        // Close popup
+        await tester.tap(
+          find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
+        );
+        await tester.pumpAndSettle();
+
+        // 3. Superadmin: Cancel ticket button MUST exist
+        await pumpBoard(tester, repository: repo, role: UserRole.superadmin);
 
         await tester.tap(cardAckButton);
         await tester.pumpAndSettle();
