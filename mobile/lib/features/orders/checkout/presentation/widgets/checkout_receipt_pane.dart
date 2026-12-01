@@ -128,7 +128,7 @@ class CheckoutReceiptPane extends StatelessWidget {
                   child: Column(
                     children: [
                       Text(
-                        '$title',
+                        title,
                         key: const ValueKey('checkout-order-title'),
                         style: const TextStyle(
                           fontFamily: KkfcFonts.ibmPlexSans,
