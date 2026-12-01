@@ -181,6 +181,21 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     state = state.copyWith(paymentReference: ref, clearError: true);
   }
 
+  void clearError() {
+    if (state.errorMessage == null) return;
+    state = state.copyWith(clearError: true);
+  }
+
+  static int? parseCentavos(Object? raw) {
+    final parsed = switch (raw) {
+      num n => n.toDouble(),
+      String s => double.tryParse(s.trim()),
+      _ => null,
+    };
+    if (parsed == null || parsed.isNaN || parsed.isInfinite) return null;
+    return (parsed * 100).round();
+  }
+
   Future<bool> processPayment() async {
     if (!state.canSubmit) return false;
 
@@ -217,9 +232,9 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
         paymentReference: state.paymentReference,
       );
 
-      final changeNum = result['change_amount'];
-      final changeCentavos =
-          changeNum is num ? (changeNum * 100).round() : null;
+      final changeCentavos = parseCentavos(
+        result['change_amount'] ?? result['changeAmount'],
+      );
 
       state = state.copyWith(
         isProcessing: false,

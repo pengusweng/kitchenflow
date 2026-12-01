@@ -135,12 +135,99 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
           // 3. Payment Method Action Grid (Cash, Card, E-Wallet)
           _buildPaymentMethodGrid(state, notifier),
 
+          // 4. Inline Backend Error Banner (when payment fails)
+          _buildErrorBanner(
+            context: context,
+            errorMessage: state.errorMessage,
+            onDismiss: notifier.clearError,
+            reduceMotion: reduceMotion,
+          ),
+
           const SizedBox(height: KkfcSpace.s16),
 
-          // 4. Complete Payment CTA
+          // 5. Complete Payment CTA
           _buildCompleteButton(context, state, notifier),
         ],
       ),
+    );
+  }
+
+  Widget _buildErrorBanner({
+    required BuildContext context,
+    required String? errorMessage,
+    required VoidCallback onDismiss,
+    required bool reduceMotion,
+  }) {
+    final trimmed = errorMessage?.trim();
+    final hasError = trimmed != null && trimmed.isNotEmpty;
+
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : KkfcMotion.durMicro,
+      reverseDuration: reduceMotion ? Duration.zero : KkfcMotion.durExit,
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: hasError
+          ? Padding(
+              key: ValueKey('checkout-error-$trimmed'),
+              padding: const EdgeInsets.only(top: KkfcSpace.s12),
+              child: Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: const ValueKey('checkout-error-banner'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KkfcSpace.s12,
+                    vertical: KkfcSpace.s8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KkfcColors.dangerBg,
+                    borderRadius: BorderRadius.circular(KkfcRadius.sm),
+                    border: Border.all(
+                      color: KkfcColors.dangerBorder,
+                      width: KkfcBorderWidth.thin,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        color: KkfcColors.danger,
+                        size: 18.0,
+                      ),
+                      const SizedBox(width: KkfcSpace.s8),
+                      Expanded(
+                        child: Text(
+                          trimmed,
+                          key: const ValueKey('checkout-error-message-text'),
+                          style: const TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textSm,
+                            fontWeight: FontWeight.w600,
+                            color: KkfcColors.danger,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        key: const ValueKey('checkout-error-dismiss-button'),
+                        tooltip: 'Dismiss error',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28.0,
+                          minHeight: 28.0,
+                        ),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 16.0,
+                          color: KkfcColors.danger,
+                        ),
+                        onPressed: onDismiss,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(key: ValueKey('checkout-error-empty')),
     );
   }
 
