@@ -258,6 +258,30 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
     return merged;
   }
 
+  /// Cancels [order] via `POST /orders/:orderId/cancel` and updates local state
+  /// so the order immediately moves out of the Open tab into Closed.
+  Future<RecentOrder> cancelOrder(
+    RecentOrder order, {
+    required String reason,
+  }) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final cancelled = await repo.cancelOrder(orderId: order.id, reason: reason);
+    if (!ref.mounted) return cancelled;
+
+    final merged = cancelled.copyWith(
+      brandName: order.brandName ?? cancelled.brandName,
+    );
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? merged : existing)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      clearSelectedOrderId: state.selectedOrderId == order.id,
+    );
+    return merged;
+  }
+
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
     if (!_uuidRegex.hasMatch(order.id)) {
       return;

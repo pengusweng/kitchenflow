@@ -309,6 +309,27 @@ class RecentOrder {
         normalizedLabel == 'DRAFT';
   }
 
+  /// Whether this order satisfies backend cancel requirements (`POST /orders/:orderId/cancel`):
+  /// - Order status is `CONFIRMED` or `PREPARING` (not `COMPLETED`, `CANCELLED`, `VOIDED`, or `DRAFT`)
+  /// - Kitchen ticket (if present) is not `HANDED_OVER`, `CANCELLED`, or `VOIDED`
+  bool get isEligibleForCancel {
+    if (isDraft || isCompleted || isCancelled || isVoided) return false;
+
+    final normalizedOrder = orderStatus.trim().toUpperCase();
+    if (normalizedOrder != 'CONFIRMED' && normalizedOrder != 'PREPARING') {
+      return false;
+    }
+
+    final normalizedTicket = ticketStatus?.trim().toUpperCase();
+    if (normalizedTicket == 'HANDED_OVER' ||
+        normalizedTicket == 'CANCELLED' ||
+        normalizedTicket == 'VOIDED') {
+      return false;
+    }
+
+    return true;
+  }
+
   /// Whether this order belongs in the "For Payment" tab.
   /// Per business requirement: FOR PAYMENT should only show COMPLETED orders that are UNPAID.
   /// There must NOT be any paid orders in the For Payment tab.

@@ -24,6 +24,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     this.showProceedToPayment,
     this.showVoidOrder = false,
     this.onVoidOrder,
+    this.showCancelOrder = false,
+    this.onCancelOrder,
     this.brandLookup = MenuItemBrandLookup.empty,
   });
 
@@ -40,6 +42,12 @@ class RecentOrderDetailPane extends StatelessWidget {
 
   /// Callback invoked when the user taps the Void Order button.
   final VoidCallback? onVoidOrder;
+
+  /// Controls whether the Cancel Order CTA is displayed (Open tab + non-voidable cancellable order).
+  final bool showCancelOrder;
+
+  /// Callback invoked when the user taps the Cancel Order button.
+  final VoidCallback? onCancelOrder;
 
   /// Optional lookup table for grouping order items by brand.
   final MenuItemBrandLookup brandLookup;
@@ -239,6 +247,41 @@ class RecentOrderDetailPane extends StatelessWidget {
                     icon: const Icon(Icons.block_outlined, size: 20.0),
                     label: const Text(
                       'Void Order',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+
+              // Cancel Order CTA for active non-voidable orders (e.g. preparing, platform, paid)
+              if (showCancelOrder && onCancelOrder != null) ...[
+                const SizedBox(height: KkfcSpace.s16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('order-detail-cancel-button'),
+                    onPressed: onCancelOrder,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: KkfcColors.dangerBg,
+                      foregroundColor: KkfcColors.danger,
+                      side: const BorderSide(
+                        color: KkfcColors.dangerBorder,
+                        width: KkfcBorderWidth.thin,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KkfcSpace.s16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(KkfcRadius.md),
+                      ),
+                    ),
+                    icon: const Icon(Icons.cancel_outlined, size: 20.0),
+                    label: const Text(
+                      'Cancel Order',
                       style: TextStyle(
                         fontFamily: KkfcFonts.ibmPlexSans,
                         fontSize: KkfcTextSizes.textBase,

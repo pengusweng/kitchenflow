@@ -161,6 +161,35 @@ class RecentOrdersRepository {
     }
   }
 
+  /// Cancels an active order via `POST /orders/:orderId/cancel` (SUPERVISOR/SUPERADMIN).
+  Future<RecentOrder> cancelOrder({
+    required String orderId,
+    required String reason,
+  }) async {
+    try {
+      final trimmed = reason.trim();
+      final response = await _dio.post<Object?>(
+        '/orders/$orderId/cancel',
+        data: <String, dynamic>{
+          if (trimmed.isNotEmpty) 'cancellation_reason': trimmed,
+        },
+      );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        return RecentOrder.fromApiJson(data);
+      }
+      if (data is Map) {
+        return RecentOrder.fromApiJson(Map<String, dynamic>.from(data));
+      }
+      throw const FormatException('Invalid cancel order response.');
+    } on DioException catch (error) {
+      throw RecentOrdersException(
+        _cancelErrorMessage(error),
+        statusCode: error.response?.statusCode,
+      );
+    }
+  }
+
   Future<List<RecentOrder>> _hydrateOrderDetails(
     List<RecentOrder> orders, {
     required int limit,
@@ -277,6 +306,26 @@ class RecentOrdersRepository {
       404 => 'Order not found.',
       409 => 'This order can no longer be voided.',
       _ => 'Unable to void order. Please try again.',
+    };
+  }
+
+  String _cancelErrorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final msg = data['message'];
+      if (msg is String && msg.trim().isNotEmpty) return msg.trim();
+      if (msg is List && msg.isNotEmpty) return msg.first.toString();
+    }
+    if (error.response == null) {
+      return 'Unable to reach the server. Check your connection and try again.';
+    }
+    return switch (error.response?.statusCode) {
+      400 => 'A cancellation reason is required.',
+      401 => 'Your session expired. Sign in again.',
+      403 => 'Only supervisors and superadmins may cancel orders.',
+      404 => 'Order not found.',
+      409 => 'This order can no longer be cancelled.',
+      _ => 'Unable to cancel order. Please try again.',
     };
   }
 }
