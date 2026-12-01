@@ -68,6 +68,18 @@ enum UserRole {
   bool get canCancelOrder =>
       this == UserRole.superadmin || this == UserRole.supervisor;
 
+  /// Whether this role is authorized to void unpaid non-platform orders.
+  /// Matches `OrderFlowController` roles: CASHIER_STAFF, SUPERVISOR, SUPERADMIN.
+  bool get canVoidOrder =>
+      this == UserRole.superadmin ||
+      this == UserRole.supervisor ||
+      this == UserRole.cashierStaff;
+
+  /// Whether this role is authorized to refund a paid order's payment.
+  /// Only supervisors and superadmins may refund; cashiers receive a 403.
+  bool get canRefundOrder =>
+      this == UserRole.superadmin || this == UserRole.supervisor;
+
   /// Whether this role operates in read-only mode on the kitchen board,
   /// with the exception of quality control (QC) checks and handover.
   bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;

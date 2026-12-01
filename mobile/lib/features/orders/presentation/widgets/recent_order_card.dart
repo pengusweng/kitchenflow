@@ -134,7 +134,7 @@ class RecentOrderCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: KkfcSpace.s4),
-                      _buildPaymentBadge(order.isPaid),
+                      _buildPaymentBadge(order),
                     ],
                   ),
                 ],
@@ -146,13 +146,28 @@ class RecentOrderCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPaymentBadge(bool isPaid) {
-    final bgColor = isPaid ? KkfcColors.successBg : KkfcColors.warningBg;
-    final borderColor = isPaid
-        ? KkfcColors.successBorder
-        : KkfcColors.warningBorder;
-    final textColor = isPaid ? KkfcColors.success : KkfcColors.warning;
-    final label = isPaid ? 'Paid' : 'Unpaid';
+  Widget _buildPaymentBadge(RecentOrder order) {
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final String label;
+
+    if (order.isRefunded) {
+      bgColor = KkfcColors.neutralBg;
+      borderColor = KkfcColors.neutralBorder;
+      textColor = KkfcColors.neutral;
+      label = 'Refunded';
+    } else if (order.isPaid) {
+      bgColor = KkfcColors.successBg;
+      borderColor = KkfcColors.successBorder;
+      textColor = KkfcColors.success;
+      label = 'Paid';
+    } else {
+      bgColor = KkfcColors.warningBg;
+      borderColor = KkfcColors.warningBorder;
+      textColor = KkfcColors.warning;
+      label = 'Unpaid';
+    }
 
     return Container(
       key: ValueKey('payment-badge-${label.toLowerCase()}'),

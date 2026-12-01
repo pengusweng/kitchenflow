@@ -26,6 +26,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     this.onVoidOrder,
     this.showCancelOrder = false,
     this.onCancelOrder,
+    this.showRefundOrder = false,
+    this.onRefundOrder,
     this.brandLookup = MenuItemBrandLookup.empty,
   });
 
@@ -48,6 +50,12 @@ class RecentOrderDetailPane extends StatelessWidget {
 
   /// Callback invoked when the user taps the Cancel Order button.
   final VoidCallback? onCancelOrder;
+
+  /// Controls whether the Refund Payment CTA is displayed (paid order + supervisor/superadmin).
+  final bool showRefundOrder;
+
+  /// Callback invoked when the user taps the Refund Payment button.
+  final VoidCallback? onRefundOrder;
 
   /// Optional lookup table for grouping order items by brand.
   final MenuItemBrandLookup brandLookup;
@@ -257,38 +265,82 @@ class RecentOrderDetailPane extends StatelessWidget {
                 ),
               ],
 
-              // Cancel Order CTA for active non-voidable orders (e.g. preparing, platform, paid)
-              if (showCancelOrder && onCancelOrder != null) ...[
+              // Cancel Order and/or Refund Payment CTAs
+              if ((showCancelOrder && onCancelOrder != null) ||
+                  (showRefundOrder && onRefundOrder != null)) ...[
                 const SizedBox(height: KkfcSpace.s16),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('order-detail-cancel-button'),
-                    onPressed: onCancelOrder,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: KkfcColors.dangerBg,
-                      foregroundColor: KkfcColors.danger,
-                      side: const BorderSide(
-                        color: KkfcColors.dangerBorder,
-                        width: KkfcBorderWidth.thin,
+                Row(
+                  children: [
+                    if (showCancelOrder && onCancelOrder != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('order-detail-cancel-button'),
+                          onPressed: onCancelOrder,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: KkfcColors.dangerBg,
+                            foregroundColor: KkfcColors.danger,
+                            side: const BorderSide(
+                              color: KkfcColors.dangerBorder,
+                              width: KkfcBorderWidth.thin,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: KkfcSpace.s16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                KkfcRadius.md,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.cancel_outlined, size: 20.0),
+                          label: const Text(
+                            'Cancel Order',
+                            style: TextStyle(
+                              fontFamily: KkfcFonts.ibmPlexSans,
+                              fontSize: KkfcTextSizes.textBase,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KkfcSpace.s16,
+                    if (showCancelOrder &&
+                        onCancelOrder != null &&
+                        showRefundOrder &&
+                        onRefundOrder != null)
+                      const SizedBox(width: KkfcSpace.s12),
+                    if (showRefundOrder && onRefundOrder != null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('order-detail-refund-button'),
+                          onPressed: onRefundOrder,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: KkfcColors.dangerBg,
+                            foregroundColor: KkfcColors.danger,
+                            side: const BorderSide(
+                              color: KkfcColors.dangerBorder,
+                              width: KkfcBorderWidth.thin,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: KkfcSpace.s16,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                KkfcRadius.md,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(Icons.undo_rounded, size: 20.0),
+                          label: const Text(
+                            'Refund Payment',
+                            style: TextStyle(
+                              fontFamily: KkfcFonts.ibmPlexSans,
+                              fontSize: KkfcTextSizes.textBase,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(KkfcRadius.md),
-                      ),
-                    ),
-                    icon: const Icon(Icons.cancel_outlined, size: 20.0),
-                    label: const Text(
-                      'Cancel Order',
-                      style: TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: KkfcTextSizes.textBase,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                  ],
                 ),
               ],
 

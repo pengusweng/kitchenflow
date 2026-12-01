@@ -330,6 +330,13 @@ class RecentOrder {
     return true;
   }
 
+  /// Whether this order is eligible for the Refund Payment action in the POS UI:
+  /// - Non-platform channel (Dine In or Takeaway; never GrabFood / foodpanda)
+  /// - Order status is `COMPLETED` or `CANCELLED` (not `CONFIRMED`, `PREPARING`, `DRAFT`, or `VOIDED`)
+  /// - Payment status is strictly `PAID` (not `UNPAID` and not already `REFUNDED`)
+  bool get isEligibleForRefund =>
+      !isPlatformChannel && isPaid && (isCompleted || isCancelled);
+
   /// Whether this order belongs in the "For Payment" tab.
   /// Matches `GET /orders/unpaid/today`: CONFIRMED, PREPARING, or COMPLETED
   /// orders that are strictly UNPAID (never DRAFT, CANCELLED, VOIDED, PAID, or REFUNDED).
@@ -343,9 +350,9 @@ class RecentOrder {
   }
 
   /// Whether this order belongs in the "Closed" tab.
-  /// Per business requirement: The close tab shows paid completed, cancelled, and voided orders.
+  /// Per business requirement: The close tab shows paid/refunded completed, cancelled, and voided orders.
   bool get isEligibleForClosed =>
-      (isCompleted && isPaid) || isCancelled || isVoided;
+      (isCompleted && (isPaid || isRefunded)) || isCancelled || isVoided;
 
   RecentOrder copyWith({
     String? id,

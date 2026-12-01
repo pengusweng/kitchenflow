@@ -226,6 +226,34 @@ class RecentOrdersRepository {
     }
   }
 
+  /// Records a full refund for a paid order via `POST /orders/:orderId/refund`
+  /// (SUPERVISOR / SUPERADMIN). Returns the `refunded_at` timestamp from the response.
+  Future<DateTime> refundOrder({
+    required String orderId,
+    required String reason,
+  }) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '/orders/$orderId/refund',
+        data: <String, dynamic>{'refund_reason': reason.trim()},
+      );
+      final data = response.data;
+      if (data is Map) {
+        final rawRefundedAt = data['refunded_at']?.toString().trim();
+        if (rawRefundedAt != null && rawRefundedAt.isNotEmpty) {
+          final parsed = DateTime.tryParse(rawRefundedAt);
+          if (parsed != null) return parsed;
+        }
+      }
+      return DateTime.now();
+    } on DioException catch (error) {
+      throw RecentOrdersException(
+        _refundErrorMessage(error),
+        statusCode: error.response?.statusCode,
+      );
+    }
+  }
+
   Future<List<RecentOrder>> _hydrateOrderDetails(
     List<RecentOrder> orders, {
     required int limit,
@@ -362,6 +390,26 @@ class RecentOrdersRepository {
       404 => 'Order not found.',
       409 => 'This order can no longer be cancelled.',
       _ => 'Unable to cancel order. Please try again.',
+    };
+  }
+
+  String _refundErrorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final msg = data['message'];
+      if (msg is String && msg.trim().isNotEmpty) return msg.trim();
+      if (msg is List && msg.isNotEmpty) return msg.first.toString();
+    }
+    if (error.response == null) {
+      return 'Unable to reach the server. Check your connection and try again.';
+    }
+    return switch (error.response?.statusCode) {
+      400 => 'A refund reason is required.',
+      401 => 'Your session expired. Sign in again.',
+      403 => 'Only supervisors and superadmins may refund orders.',
+      404 => 'Order or payment not found.',
+      409 => 'Order is already refunded.',
+      _ => 'Unable to refund order. Please try again.',
     };
   }
 }

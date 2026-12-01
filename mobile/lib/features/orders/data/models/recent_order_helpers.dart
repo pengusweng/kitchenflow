@@ -56,7 +56,9 @@ RecentOrderTab resolveOrderTab({
 }) {
   final normalizedOrder = orderStatus.trim().toUpperCase();
   final normalizedTicket = ticketStatus?.trim().toUpperCase();
-  final isPaid = paymentStatus.trim().toUpperCase() == 'PAID';
+  final normalizedPayment = paymentStatus.trim().toUpperCase();
+  final isPaidOrRefunded =
+      normalizedPayment == 'PAID' || normalizedPayment == 'REFUNDED';
 
   final isCancelled =
       normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED';
@@ -65,13 +67,13 @@ RecentOrderTab resolveOrderTab({
   final isCompleted =
       normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER';
 
-  // The Closed tab shows paid completed, cancelled, and voided orders
-  if (isCancelled || isVoided || (isCompleted && isPaid)) {
+  // The Closed tab shows paid/refunded completed, cancelled, and voided orders
+  if (isCancelled || isVoided || (isCompleted && isPaidOrRefunded)) {
     return RecentOrderTab.closed;
   }
 
   // Unpaid completed orders belong in For Payment
-  if (isCompleted && !isPaid) {
+  if (isCompleted && !isPaidOrRefunded) {
     return RecentOrderTab.forPayment;
   }
 

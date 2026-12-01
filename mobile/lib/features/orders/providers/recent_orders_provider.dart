@@ -337,6 +337,42 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
     return merged;
   }
 
+  /// Refunds [order]'s payment via `POST /orders/:orderId/refund` and updates
+  /// local state to `REFUNDED` with the returned `refunded_at` timestamp.
+  Future<RecentOrder> refundOrder(
+    RecentOrder order, {
+    required String reason,
+  }) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final refundedAt = await repo.refundOrder(
+      orderId: order.id,
+      reason: reason,
+    );
+    final updatedOrder = order.copyWith(
+      paymentStatus: 'REFUNDED',
+      lastActionAt: refundedAt,
+      tab: resolveOrderTab(
+        orderStatus: order.orderStatus,
+        paymentStatus: 'REFUNDED',
+        ticketStatus: order.ticketStatus,
+      ),
+    );
+    if (!ref.mounted) return updatedOrder;
+
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? updatedOrder : existing)
+        .toList();
+    final updatedUnpaid = state.unpaidTodayOrders
+        ?.where((existing) => existing.id != order.id)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      unpaidTodayOrders: updatedUnpaid,
+    );
+    return updatedOrder;
+  }
+
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
     if (!_uuidRegex.hasMatch(order.id)) {
       return;
