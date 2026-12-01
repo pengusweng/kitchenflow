@@ -183,6 +183,15 @@ void main() {
         // Submit button is now enabled
         expect(tester.widget<ElevatedButton>(submitFinder).enabled, isTrue);
 
+        // Tapping additional denomination chips keeps adding up (50 + 100 + 500 = 650)
+        await tester.tap(find.byKey(const ValueKey('checkout-denom-100')));
+        await tester.pumpAndSettle();
+        expect(find.text('₱ 150'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('checkout-denom-500')));
+        await tester.pumpAndSettle();
+        expect(find.text('₱ 650'), findsOneWidget);
+
         // Tap clear
         final clearFinder = find.byKey(const ValueKey('checkout-clear-input'));
         expect(clearFinder, findsOneWidget);

@@ -12,15 +12,21 @@ import 'package:mobile/features/orders/data/seed/sample_recent_orders.dart';
 class RecentOrdersState {
   RecentOrdersState({
     required List<RecentOrder> orders,
+    List<RecentOrder>? unpaidTodayOrders,
     this.selectedTab = RecentOrderTab.open,
     this.searchQuery = '',
     this.channelFilter = 'All',
     this.selectedOrderId,
     this.isLoading = false,
     this.errorMessage,
-  }) : orders = orders.where((o) => !o.isDraft).toList();
+  }) : orders = orders.where((o) => !o.isDraft).toList(),
+       unpaidTodayOrders = unpaidTodayOrders?.where((o) => !o.isDraft).toList();
 
   final List<RecentOrder> orders;
+
+  /// Live list fetched from `GET /orders/unpaid/today` for the For Payment tab.
+  /// When null (offline/seed fallback), the For Payment tab filters [orders].
+  final List<RecentOrder>? unpaidTodayOrders;
   final RecentOrderTab selectedTab;
   final String searchQuery;
   final String channelFilter;
@@ -29,25 +35,29 @@ class RecentOrdersState {
   final String? errorMessage;
 
   List<RecentOrder> get filteredOrders {
-    final result = orders.where((order) {
+    final source = selectedTab == RecentOrderTab.forPayment
+        ? (unpaidTodayOrders ?? orders)
+        : orders;
+
+    final result = source.where((order) {
       // 0. Draft orders are strictly excluded from recent orders
       if (order.isDraft) return false;
 
       // 1. Tab filter (Open, For Payment, or Closed)
       if (selectedTab == RecentOrderTab.forPayment) {
-        // Per business requirement: FOR PAYMENT should only show COMPLETED UNPAID orders.
-        // There must NOT be any paid orders in the For Payment tab.
+        // Matches GET /orders/unpaid/today: CONFIRMED, PREPARING, or COMPLETED
+        // orders that are strictly UNPAID.
         if (!order.isEligibleForPayment) {
           return false;
         }
       } else if (selectedTab == RecentOrderTab.closed) {
-        // Per business requirement: The close tab should only show paid completed and unpaid/paid cancelled orders.
+        // Closed tab shows paid completed, cancelled, and voided orders.
         if (!order.isEligibleForClosed) {
           return false;
         }
       } else {
-        // Open tab: active orders that are neither completed nor cancelled
-        if (order.isCompleted || order.isCancelled) {
+        // Open tab: active orders that are neither completed, cancelled, nor voided
+        if (order.isCompleted || order.isCancelled || order.isVoided) {
           return false;
         }
         if (order.tab != RecentOrderTab.open) {
@@ -62,17 +72,32 @@ class RecentOrdersState {
       }
 
       // 3. Search query filter
-      if (searchQuery.isNotEmpty) {
+      if (searchQuery.trim().isNotEmpty) {
         final query = searchQuery.toLowerCase().trim();
         final matchesCode = order.orderCode.toLowerCase().contains(query);
         final matchesTicket = order.ticketNumber.toLowerCase().contains(query);
         final matchesChannel = order.channel.toLowerCase().contains(query);
+        final matchesTableOrPickup = order.tableOrPickup.toLowerCase().contains(
+          query,
+        );
+        final matchesTableRef =
+            order.tableReference?.toLowerCase().contains(query) ?? false;
+        final matchesExternalRef =
+            order.externalOrderReference?.toLowerCase().contains(query) ??
+            false;
+        final matchesStoreRef =
+            order.merchantStoreReference?.toLowerCase().contains(query) ??
+            false;
         final matchesItems = order.items.any(
           (item) => item.name.toLowerCase().contains(query),
         );
         if (!matchesCode &&
             !matchesTicket &&
             !matchesChannel &&
+            !matchesTableOrPickup &&
+            !matchesTableRef &&
+            !matchesExternalRef &&
+            !matchesStoreRef &&
             !matchesItems) {
           return false;
         }
@@ -98,7 +123,8 @@ class RecentOrdersState {
 
   int countForTab(RecentOrderTab tab) {
     if (tab == RecentOrderTab.forPayment) {
-      return orders.where((o) => !o.isDraft && o.isEligibleForPayment).length;
+      final source = unpaidTodayOrders ?? orders;
+      return source.where((o) => !o.isDraft && o.isEligibleForPayment).length;
     }
     if (tab == RecentOrderTab.closed) {
       return orders.where((o) => !o.isDraft && o.isEligibleForClosed).length;
@@ -109,6 +135,7 @@ class RecentOrdersState {
               !o.isDraft &&
               !o.isCompleted &&
               !o.isCancelled &&
+              !o.isVoided &&
               o.tab == RecentOrderTab.open,
         )
         .length;
@@ -116,6 +143,8 @@ class RecentOrdersState {
 
   RecentOrdersState copyWith({
     List<RecentOrder>? orders,
+    List<RecentOrder>? unpaidTodayOrders,
+    bool clearUnpaidTodayOrders = false,
     RecentOrderTab? selectedTab,
     String? searchQuery,
     String? channelFilter,
@@ -127,6 +156,9 @@ class RecentOrdersState {
   }) {
     return RecentOrdersState(
       orders: orders ?? this.orders,
+      unpaidTodayOrders: clearUnpaidTodayOrders
+          ? null
+          : (unpaidTodayOrders ?? this.unpaidTodayOrders),
       selectedTab: selectedTab ?? this.selectedTab,
       searchQuery: searchQuery ?? this.searchQuery,
       channelFilter: channelFilter ?? this.channelFilter,
@@ -192,10 +224,19 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
 
     final repo = ref.read(recentOrdersRepositoryProvider);
     try {
-      final fetched = await repo.fetchRecentOrders(cancelToken: cancelToken);
+      final ordersFuture = repo.fetchRecentOrders(cancelToken: cancelToken);
+      final unpaidFuture = repo
+          .fetchUnpaidTodayOrders(cancelToken: cancelToken)
+          .then<List<RecentOrder>?>((list) => list)
+          .catchError((_) => null);
+
+      final fetched = await ordersFuture;
+      final fetchedUnpaid = await unpaidFuture;
       if (!ref.mounted || cancelToken.isCancelled) return;
       state = state.copyWith(
         orders: fetched,
+        unpaidTodayOrders: fetchedUnpaid,
+        clearUnpaidTodayOrders: fetchedUnpaid == null,
         isLoading: false,
         clearErrorMessage: true,
       );
@@ -211,9 +252,29 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
 
   Future<void> refresh() => loadOrders(force: true);
 
+  /// Refreshes today's unpaid orders from `GET /orders/unpaid/today`.
+  Future<void> loadUnpaidTodayOrders() async {
+    if (!ref.mounted) return;
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    try {
+      final fetchedUnpaid = await repo.fetchUnpaidTodayOrders();
+      if (!ref.mounted) return;
+      state = state.copyWith(unpaidTodayOrders: fetchedUnpaid);
+      final selected = state.selectedOrder;
+      if (selected != null && !selected.hasLoadedDetails) {
+        unawaited(_hydrateOrderDetail(selected));
+      }
+    } catch (_) {
+      // Keep existing list on transient error or unmocked test
+    }
+  }
+
   void setTab(RecentOrderTab tab) {
     if (state.selectedTab == tab) return;
     state = state.copyWith(selectedTab: tab, clearSelectedOrderId: true);
+    if (tab == RecentOrderTab.forPayment) {
+      unawaited(loadUnpaidTodayOrders());
+    }
     final selected = state.selectedOrder;
     if (selected != null && !selected.hasLoadedDetails) {
       unawaited(_hydrateOrderDetail(selected));
@@ -234,6 +295,95 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
     if (selected != null && !selected.hasLoadedDetails) {
       unawaited(_hydrateOrderDetail(selected));
     }
+  }
+
+  /// Voids [order] via `POST /orders/:orderId/void` and updates local state
+  /// so the order immediately moves out of the Open tab into Closed.
+  Future<RecentOrder> voidOrder(RecentOrder order) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final voided = await repo.voidOrder(orderId: order.id);
+    if (!ref.mounted) return voided;
+
+    final merged = voided.copyWith(
+      brandName: order.brandName ?? voided.brandName,
+    );
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? merged : existing)
+        .toList();
+    final updatedUnpaid = state.unpaidTodayOrders
+        ?.where((existing) => existing.id != order.id)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      unpaidTodayOrders: updatedUnpaid,
+      clearSelectedOrderId: state.selectedOrderId == order.id,
+    );
+    return merged;
+  }
+
+  /// Cancels [order] via `POST /orders/:orderId/cancel` and updates local state
+  /// so the order immediately moves out of the Open tab into Closed.
+  Future<RecentOrder> cancelOrder(
+    RecentOrder order, {
+    required String reason,
+  }) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final cancelled = await repo.cancelOrder(orderId: order.id, reason: reason);
+    if (!ref.mounted) return cancelled;
+
+    final merged = cancelled.copyWith(
+      brandName: order.brandName ?? cancelled.brandName,
+    );
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? merged : existing)
+        .toList();
+    final updatedUnpaid = state.unpaidTodayOrders
+        ?.where((existing) => existing.id != order.id)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      unpaidTodayOrders: updatedUnpaid,
+      clearSelectedOrderId: state.selectedOrderId == order.id,
+    );
+    return merged;
+  }
+
+  /// Refunds [order]'s payment via `POST /orders/:orderId/refund` and updates
+  /// local state to `REFUNDED` with the returned `refunded_at` timestamp.
+  Future<RecentOrder> refundOrder(
+    RecentOrder order, {
+    required String reason,
+  }) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final refundedAt = await repo.refundOrder(
+      orderId: order.id,
+      reason: reason,
+    );
+    final updatedOrder = order.copyWith(
+      paymentStatus: 'REFUNDED',
+      lastActionAt: refundedAt,
+      tab: resolveOrderTab(
+        orderStatus: order.orderStatus,
+        paymentStatus: 'REFUNDED',
+        ticketStatus: order.ticketStatus,
+      ),
+    );
+    if (!ref.mounted) return updatedOrder;
+
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? updatedOrder : existing)
+        .toList();
+    final updatedUnpaid = state.unpaidTodayOrders
+        ?.where((existing) => existing.id != order.id)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      unpaidTodayOrders: updatedUnpaid,
+    );
+    return updatedOrder;
   }
 
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
@@ -261,7 +411,15 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
         }
         return existing;
       }).toList();
-      state = state.copyWith(orders: updated);
+      final updatedUnpaid = state.unpaidTodayOrders?.map((existing) {
+        if (existing.id == order.id) {
+          return detailed.copyWith(
+            brandName: existing.brandName ?? detailed.brandName,
+          );
+        }
+        return existing;
+      }).toList();
+      state = state.copyWith(orders: updated, unpaidTodayOrders: updatedUnpaid);
     } catch (_) {
       // Keep existing summary if detail request fails
     }

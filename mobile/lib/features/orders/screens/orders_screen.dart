@@ -3,13 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
+import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/features/orders/data/repositories/recent_orders_repository.dart';
+import 'package:mobile/features/orders/presentation/widgets/cancel_order_confirm_dialog.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_order_detail_pane.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_orders_master_pane.dart';
+import 'package:mobile/features/orders/presentation/widgets/refund_order_confirm_dialog.dart';
+import 'package:mobile/features/orders/presentation/widgets/void_order_confirm_dialog.dart';
 import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
+import 'package:mobile/shared/widgets/toast/kkfc_toaster.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
 /// Screen breakpoint for wide tablet/desktop layout matching MenuScreen.
@@ -52,6 +58,79 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     }
   }
 
+  Future<void> _handleVoidOrder(RecentOrder order) async {
+    final voided = await showVoidOrderConfirmDialog(
+      context,
+      order: order,
+      onConfirm: () async {
+        try {
+          await ref.read(recentOrdersProvider.notifier).voidOrder(order);
+          return null;
+        } on RecentOrdersException catch (error) {
+          return error.message;
+        } catch (_) {
+          return 'Unable to void order. Please try again.';
+        }
+      },
+    );
+    if (voided == true && mounted) {
+      KkfcToaster.success(
+        context,
+        message: 'Order ${order.orderCode} has been voided.',
+      );
+    }
+  }
+
+  Future<void> _handleCancelOrder(RecentOrder order) async {
+    final cancelled = await showCancelOrderConfirmDialog(
+      context,
+      order: order,
+      onConfirm: (reason) async {
+        try {
+          await ref
+              .read(recentOrdersProvider.notifier)
+              .cancelOrder(order, reason: reason);
+          return null;
+        } on RecentOrdersException catch (error) {
+          return error.message;
+        } catch (_) {
+          return 'Unable to cancel order. Please try again.';
+        }
+      },
+    );
+    if (cancelled == true && mounted) {
+      KkfcToaster.success(
+        context,
+        message: 'Order ${order.orderCode} has been cancelled.',
+      );
+    }
+  }
+
+  Future<void> _handleRefundOrder(RecentOrder order) async {
+    final refunded = await showRefundOrderConfirmDialog(
+      context,
+      order: order,
+      onConfirm: (reason) async {
+        try {
+          await ref
+              .read(recentOrdersProvider.notifier)
+              .refundOrder(order, reason: reason);
+          return null;
+        } on RecentOrdersException catch (error) {
+          return error.message;
+        } catch (_) {
+          return 'Unable to refund order. Please try again.';
+        }
+      },
+    );
+    if (refunded == true && mounted) {
+      KkfcToaster.success(
+        context,
+        message: 'Payment for order ${order.orderCode} has been refunded.',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -59,6 +138,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         size.width < _kWideBreakpoint || size.height > size.width;
     final isWide = !isVertical;
     final state = ref.watch(recentOrdersProvider);
+    final userRole = ref.watch(userRoleProvider);
     final brandLookup =
         ref.watch(menuItemBrandLookupProvider).asData?.value ??
         MenuItemBrandLookup.empty;
@@ -66,6 +146,22 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final showProceedToPayment =
         state.selectedTab == RecentOrderTab.forPayment &&
         (selectedOrder?.isEligibleForPayment ?? false);
+    final canVoidByRole = userRole == null || userRole.canVoidOrder;
+    final showVoidOrder =
+        state.selectedTab == RecentOrderTab.open &&
+        canVoidByRole &&
+        (selectedOrder?.isEligibleForVoid ?? false);
+    final canCancelByRole = userRole == null || userRole.canCancelOrder;
+    final showCancelOrder =
+        state.selectedTab == RecentOrderTab.open &&
+        canCancelByRole &&
+        !showVoidOrder &&
+        (selectedOrder?.isEligibleForCancel ?? false);
+    final canRefundByRole = userRole == null || userRole.canRefundOrder;
+    final showRefundOrder =
+        state.selectedTab == RecentOrderTab.closed &&
+        canRefundByRole &&
+        (selectedOrder?.isEligibleForRefund ?? false);
 
     return KkfcScaffold(
       scaffoldKey: _scaffoldKey,
@@ -134,6 +230,18 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                 child: RecentOrderDetailPane(
                                   order: selectedOrder,
                                   showProceedToPayment: showProceedToPayment,
+                                  showVoidOrder: showVoidOrder,
+                                  onVoidOrder: selectedOrder == null
+                                      ? null
+                                      : () => _handleVoidOrder(selectedOrder),
+                                  showCancelOrder: showCancelOrder,
+                                  onCancelOrder: selectedOrder == null
+                                      ? null
+                                      : () => _handleCancelOrder(selectedOrder),
+                                  showRefundOrder: showRefundOrder,
+                                  onRefundOrder: selectedOrder == null
+                                      ? null
+                                      : () => _handleRefundOrder(selectedOrder),
                                   brandLookup: brandLookup,
                                 ),
                               ),
@@ -159,6 +267,18 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         child: RecentOrderDetailPane(
                           order: selectedOrder,
                           showProceedToPayment: showProceedToPayment,
+                          showVoidOrder: showVoidOrder,
+                          onVoidOrder: selectedOrder == null
+                              ? null
+                              : () => _handleVoidOrder(selectedOrder),
+                          showCancelOrder: showCancelOrder,
+                          onCancelOrder: selectedOrder == null
+                              ? null
+                              : () => _handleCancelOrder(selectedOrder),
+                          showRefundOrder: showRefundOrder,
+                          onRefundOrder: selectedOrder == null
+                              ? null
+                              : () => _handleRefundOrder(selectedOrder),
                           brandLookup: brandLookup,
                           onOpenDrawer: () =>
                               _scaffoldKey.currentState?.openDrawer(),

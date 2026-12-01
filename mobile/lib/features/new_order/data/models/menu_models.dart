@@ -2,7 +2,7 @@
 
 enum MenuChannel {
   dineIn('Dine-in', 'Table reference', 'DINE_IN'),
-  takeaway('Takeaway', 'Pickup reference', 'TAKEAWAY'),
+  takeaway('Takeaway', 'Customer name', 'TAKEAWAY'),
   grabFood('GrabFood', 'External order reference', 'GRABFOOD'),
   foodpanda('foodpanda', 'External order reference', 'FOODPANDA');
 

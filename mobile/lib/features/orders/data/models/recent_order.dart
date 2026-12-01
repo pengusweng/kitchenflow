@@ -17,8 +17,12 @@ class RecentOrder {
     required this.ticketNumber,
     required this.channel,
     required this.tableOrPickup,
+    this.tableReference,
+    this.externalOrderReference,
+    this.merchantStoreReference,
     required this.tab,
     this.orderStatus = 'CONFIRMED',
+    this.ticketStatus,
     required this.statusLabel,
     required this.totalCentavos,
     this.subtotalCentavos,
@@ -29,6 +33,8 @@ class RecentOrder {
     this.notes,
     this.cancellationReason,
     this.confirmedAt,
+    this.completedAt,
+    this.lastActionAt,
     required this.createdAt,
     required this.items,
     this.hasLoadedDetails = true,
@@ -49,10 +55,13 @@ class RecentOrder {
         json['channel']?.toString() ??
         json['orderChannel']?.toString();
     final channelLabel = formatOrderChannel(rawChannel);
+    final rawTableRef = json['table_reference']?.toString().trim();
+    final rawExternalRef = json['external_order_reference']?.toString().trim();
+    final rawStoreRef = json['merchant_store_reference']?.toString().trim();
     final tableOrPickup = buildTableOrPickup(
       channelLabel: channelLabel,
-      tableReference: json['table_reference']?.toString(),
-      externalOrderReference: json['external_order_reference']?.toString(),
+      tableReference: rawTableRef,
+      externalOrderReference: rawExternalRef,
     );
 
     final orderStatus = json['status']?.toString() ?? 'CONFIRMED';
@@ -142,13 +151,29 @@ class RecentOrder {
         (createdAtRaw != null ? DateTime.tryParse(createdAtRaw) : null) ??
         DateTime.now();
 
-    final confirmedAtRaw =
-        json['confirmed_at']?.toString() ??
-        json['confirmedAt']?.toString() ??
-        json['order_confirmed_at']?.toString();
-    final confirmedAt = confirmedAtRaw != null
-        ? DateTime.tryParse(confirmedAtRaw)
-        : null;
+    final confirmedAt = _parseDateTime(
+      json['confirmed_at'] ?? json['confirmedAt'] ?? json['order_confirmed_at'],
+    );
+    final completedAt = _parseDateTime(
+      json['completed_at'] ?? json['completedAt'],
+    );
+    final lastActionAt = _latestDateTime([
+      confirmedAt,
+      completedAt,
+      _parseDateTime(json['cancelled_at'] ?? json['cancelledAt']),
+      _parseDateTime(json['voided_at'] ?? json['voidedAt']),
+      _parseDateTime(json['modified_at'] ?? json['modifiedAt']),
+      if (ticketMap is Map) ...[
+        _parseDateTime(ticketMap['acknowledged_at']),
+        _parseDateTime(ticketMap['preparation_started_at']),
+        _parseDateTime(ticketMap['ready_at']),
+        _parseDateTime(ticketMap['handed_over_at']),
+        _parseDateTime(ticketMap['cancelled_at']),
+        _parseDateTime(ticketMap['voided_at']),
+        _parseDateTime(ticketMap['modified_at']),
+      ],
+      if (discountMap is Map) _parseDateTime(discountMap['applied_at']),
+    ]);
 
     final rawNotes = json['notes']?.toString().trim();
     final rawCancelReason = json['cancellation_reason']?.toString().trim();
@@ -161,8 +186,19 @@ class RecentOrder {
       ticketNumber: ticketNumber,
       channel: channelLabel,
       tableOrPickup: tableOrPickup,
+      tableReference: (rawTableRef != null && rawTableRef.isNotEmpty)
+          ? rawTableRef
+          : null,
+      externalOrderReference:
+          (rawExternalRef != null && rawExternalRef.isNotEmpty)
+          ? rawExternalRef
+          : null,
+      merchantStoreReference: (rawStoreRef != null && rawStoreRef.isNotEmpty)
+          ? rawStoreRef
+          : null,
       tab: tab,
       orderStatus: orderStatus,
+      ticketStatus: ticketStatus,
       statusLabel: statusLabel,
       totalCentavos: totalCentavos,
       subtotalCentavos: subtotalCentavos,
@@ -178,6 +214,8 @@ class RecentOrder {
           ? rawCancelReason
           : null,
       confirmedAt: confirmedAt,
+      completedAt: completedAt,
+      lastActionAt: lastActionAt,
       createdAt: createdAt,
       items: parsedItems,
       hasLoadedDetails: hasItemsKey,
@@ -191,8 +229,12 @@ class RecentOrder {
   final String ticketNumber;
   final String channel;
   final String tableOrPickup;
+  final String? tableReference;
+  final String? externalOrderReference;
+  final String? merchantStoreReference;
   final RecentOrderTab tab;
   final String orderStatus;
+  final String? ticketStatus;
   final String statusLabel;
   final int totalCentavos;
   final int? subtotalCentavos;
@@ -203,9 +245,24 @@ class RecentOrder {
   final String? notes;
   final String? cancellationReason;
   final DateTime? confirmedAt;
+  final DateTime? completedAt;
+  final DateTime? lastActionAt;
   final DateTime createdAt;
   final List<RecentOrderItem> items;
   final bool hasLoadedDetails;
+
+  /// Timestamp of the most recent action performed on this order or its ticket,
+  /// falling back to [confirmedAt] when no later action timestamp is present.
+  DateTime? get effectiveLastActionAt => lastActionAt ?? confirmedAt;
+
+  /// Human-readable prefix describing the last action (e.g. 'Preparing at').
+  String get lastActionPrefix => buildLastActionPrefix(
+    orderStatus: orderStatus,
+    ticketStatus: ticketStatus,
+    paymentStatus: paymentStatus,
+    completedAt: completedAt,
+    lastActionAt: effectiveLastActionAt,
+  );
 
   bool get isOpen => tab == RecentOrderTab.open;
   bool get isPaid => paymentStatus.trim().toUpperCase() == 'PAID';
@@ -214,7 +271,19 @@ class RecentOrder {
   bool get isCancelled =>
       orderStatus.trim().toUpperCase() == 'CANCELLED' ||
       statusLabel.trim().toUpperCase() == 'CANCELLED';
+  bool get isVoided =>
+      orderStatus.trim().toUpperCase() == 'VOIDED' ||
+      statusLabel.trim().toUpperCase() == 'VOIDED' ||
+      ticketStatus?.trim().toUpperCase() == 'VOIDED';
   bool get isRefunded => paymentStatus.trim().toUpperCase() == 'REFUNDED';
+  bool get isPlatformChannel {
+    final normalized = channel.trim().toUpperCase().replaceAll(' ', '_');
+    return normalized == 'GRABFOOD' ||
+        normalized == 'GRAB_FOOD' ||
+        normalized == 'FOODPANDA' ||
+        normalized == 'FOOD_PANDA';
+  }
+
   bool get isDraft =>
       orderStatus.trim().toUpperCase() == 'DRAFT' ||
       statusLabel.trim().toUpperCase() == 'DRAFT';
@@ -224,14 +293,83 @@ class RecentOrder {
       orderStatus.trim().toUpperCase() == 'COMPLETED' ||
       statusLabel.trim().toUpperCase() == 'COMPLETED';
 
+  /// Whether this order satisfies backend void requirements (`POST /orders/:orderId/void`):
+  /// - Non-platform channel (Dine In or Takeaway; never GrabFood / foodpanda)
+  /// - Order status is `DRAFT` or `CONFIRMED`
+  /// - Payment status is strictly `UNPAID` (not `PAID` or `REFUNDED`)
+  /// - Kitchen ticket (if present) is `QUEUED` or `ACKNOWLEDGED`
+  bool get isEligibleForVoid {
+    if (isPlatformChannel) return false;
+
+    final normalizedOrder = orderStatus.trim().toUpperCase();
+    if (normalizedOrder != 'CONFIRMED' && normalizedOrder != 'DRAFT') {
+      return false;
+    }
+
+    if (paymentStatus.trim().toUpperCase() != 'UNPAID') {
+      return false;
+    }
+
+    final normalizedTicket = ticketStatus?.trim().toUpperCase();
+    if (normalizedTicket != null && normalizedTicket.isNotEmpty) {
+      return normalizedTicket == 'QUEUED' || normalizedTicket == 'ACKNOWLEDGED';
+    }
+
+    // Summary rows from GET /orders omit kitchen_tickets_order until hydrated.
+    if (!hasLoadedDetails) return false;
+
+    final normalizedLabel = statusLabel.trim().toUpperCase();
+    return normalizedLabel == 'CONFIRMED' ||
+        normalizedLabel == 'QUEUED' ||
+        normalizedLabel == 'ACKNOWLEDGED' ||
+        normalizedLabel == 'ACKNOWLEDGED BY KITCHEN' ||
+        normalizedLabel == 'DRAFT';
+  }
+
+  /// Whether this order satisfies backend cancel requirements (`POST /orders/:orderId/cancel`):
+  /// - Order status is `CONFIRMED` or `PREPARING` (not `COMPLETED`, `CANCELLED`, `VOIDED`, or `DRAFT`)
+  /// - Kitchen ticket (if present) is not `HANDED_OVER`, `CANCELLED`, or `VOIDED`
+  bool get isEligibleForCancel {
+    if (isDraft || isCompleted || isCancelled || isVoided) return false;
+
+    final normalizedOrder = orderStatus.trim().toUpperCase();
+    if (normalizedOrder != 'CONFIRMED' && normalizedOrder != 'PREPARING') {
+      return false;
+    }
+
+    final normalizedTicket = ticketStatus?.trim().toUpperCase();
+    if (normalizedTicket == 'HANDED_OVER' ||
+        normalizedTicket == 'CANCELLED' ||
+        normalizedTicket == 'VOIDED') {
+      return false;
+    }
+
+    return true;
+  }
+
+  /// Whether this order is eligible for the Refund Payment action in the POS UI:
+  /// - Non-platform channel (Dine In or Takeaway; never GrabFood / foodpanda)
+  /// - Order status is `COMPLETED` or `CANCELLED` (not `CONFIRMED`, `PREPARING`, `DRAFT`, or `VOIDED`)
+  /// - Payment status is strictly `PAID` (not `UNPAID` and not already `REFUNDED`)
+  bool get isEligibleForRefund =>
+      !isPlatformChannel && isPaid && (isCompleted || isCancelled);
+
   /// Whether this order belongs in the "For Payment" tab.
-  /// Per business requirement: FOR PAYMENT should only show COMPLETED orders that are UNPAID.
-  /// There must NOT be any paid orders in the For Payment tab.
-  bool get isEligibleForPayment => isCompleted && isUnpaid;
+  /// Matches `GET /orders/unpaid/today`: CONFIRMED, PREPARING, or COMPLETED
+  /// orders that are strictly UNPAID (never DRAFT, CANCELLED, VOIDED, PAID, or REFUNDED).
+  bool get isEligibleForPayment {
+    if (isDraft || isCancelled || isVoided) return false;
+    if (paymentStatus.trim().toUpperCase() != 'UNPAID') return false;
+    final normalized = orderStatus.trim().toUpperCase();
+    return normalized == 'CONFIRMED' ||
+        normalized == 'PREPARING' ||
+        normalized == 'COMPLETED';
+  }
 
   /// Whether this order belongs in the "Closed" tab.
-  /// Per business requirement: The close tab should only show paid completed and unpaid/paid cancelled orders.
-  bool get isEligibleForClosed => (isCompleted && isPaid) || isCancelled;
+  /// Per business requirement: The close tab shows paid/refunded completed, cancelled, and voided orders.
+  bool get isEligibleForClosed =>
+      (isCompleted && (isPaid || isRefunded)) || isCancelled || isVoided;
 
   RecentOrder copyWith({
     String? id,
@@ -241,8 +379,12 @@ class RecentOrder {
     String? ticketNumber,
     String? channel,
     String? tableOrPickup,
+    String? tableReference,
+    String? externalOrderReference,
+    String? merchantStoreReference,
     RecentOrderTab? tab,
     String? orderStatus,
+    String? ticketStatus,
     String? statusLabel,
     int? totalCentavos,
     int? subtotalCentavos,
@@ -253,6 +395,8 @@ class RecentOrder {
     String? notes,
     String? cancellationReason,
     DateTime? confirmedAt,
+    DateTime? completedAt,
+    DateTime? lastActionAt,
     DateTime? createdAt,
     List<RecentOrderItem>? items,
     bool? hasLoadedDetails,
@@ -265,8 +409,14 @@ class RecentOrder {
       ticketNumber: ticketNumber ?? this.ticketNumber,
       channel: channel ?? this.channel,
       tableOrPickup: tableOrPickup ?? this.tableOrPickup,
+      tableReference: tableReference ?? this.tableReference,
+      externalOrderReference:
+          externalOrderReference ?? this.externalOrderReference,
+      merchantStoreReference:
+          merchantStoreReference ?? this.merchantStoreReference,
       tab: tab ?? this.tab,
       orderStatus: orderStatus ?? this.orderStatus,
+      ticketStatus: ticketStatus ?? this.ticketStatus,
       statusLabel: statusLabel ?? this.statusLabel,
       totalCentavos: totalCentavos ?? this.totalCentavos,
       subtotalCentavos: subtotalCentavos ?? this.subtotalCentavos,
@@ -278,9 +428,28 @@ class RecentOrder {
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       confirmedAt: confirmedAt ?? this.confirmedAt,
+      completedAt: completedAt ?? this.completedAt,
+      lastActionAt: lastActionAt ?? this.lastActionAt,
       createdAt: createdAt ?? this.createdAt,
       items: items ?? this.items,
       hasLoadedDetails: hasLoadedDetails ?? this.hasLoadedDetails,
     );
+  }
+
+  static DateTime? _parseDateTime(Object? raw) {
+    final text = raw?.toString().trim();
+    if (text == null || text.isEmpty) return null;
+    return DateTime.tryParse(text);
+  }
+
+  static DateTime? _latestDateTime(Iterable<DateTime?> candidates) {
+    DateTime? latest;
+    for (final dt in candidates) {
+      if (dt == null) continue;
+      if (latest == null || dt.isAfter(latest)) {
+        latest = dt;
+      }
+    }
+    return latest;
   }
 }

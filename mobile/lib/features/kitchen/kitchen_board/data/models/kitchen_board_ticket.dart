@@ -230,7 +230,7 @@ class KitchenBoardTicket {
   }
 
   /// Parses a JSON map from `GET /api/kitchen-ticket/today`.
-  /// Returns `null` if the ticket is in a terminal state (`HANDED_OVER` or `CANCELLED`).
+  /// Returns `null` if the ticket is in a terminal state (`HANDED_OVER`, `CANCELLED`, or `VOIDED`).
   static KitchenBoardTicket? tryFromApiJson(
     Map<String, dynamic> json, {
     DateTime? now,
@@ -258,6 +258,11 @@ class KitchenBoardTicket {
                   ? Map<String, dynamic>.from(json['order'] as Map)
                   : null)) ??
         order;
+
+    final rawOrderStatus = orderMap?['status']?.toString().trim().toUpperCase();
+    if (rawOrderStatus == 'VOIDED' || rawOrderStatus == 'CANCELLED') {
+      return null;
+    }
 
     final createdAtRaw = json['created_at'] as String?;
     final createdAt = createdAtRaw != null
@@ -433,7 +438,7 @@ class KitchenBoardTicket {
     'FOR_CHECKING' || 'CHECKING' => KkfcStatus.checking,
     'REWORKING' => KkfcStatus.reworking,
     'READY' => KkfcStatus.ready,
-    'HANDED_OVER' || 'CANCELLED' => null,
+    'HANDED_OVER' || 'CANCELLED' || 'VOIDED' => null,
     _ => KkfcStatus.queued,
   };
 

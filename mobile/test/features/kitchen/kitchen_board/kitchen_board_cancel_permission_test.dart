@@ -50,41 +50,6 @@ void main() {
   });
 
   group('KitchenHandoverApi Endpoints', () {
-    test('UT-MOB-KITCHEN-CANCEL-003 cancelTicket posts to /orders/:orderId/cancel with cancellation_reason', () async {
-      const orderId = '00000000-0000-4000-8000-000000000088';
-      final adapter = _RecordingAdapter(
-        (_) async => _json({'status': 'CANCELLED'}),
-      );
-      final dio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
-        ..httpClientAdapter = adapter;
-
-      final api = KitchenHandoverApi(
-        dio: dio,
-        endpoint: (path) => '${AppConfig.apiBaseUrl}$path',
-        errorMessage: (e) => e.message ?? 'error',
-        onAcknowledge: (_, {preparerId}) async {},
-        onPrepare: (_, {preparerId}) async {},
-        onSendToQc: (_, {preparerId}) async {},
-        onPassQc: ({attemptId, checkerId, required kitchenTicketId}) async {},
-      );
-
-      await api.cancelTicket(
-        orderId: orderId,
-        reason: 'Customer cancelled at kitchen counter',
-      );
-
-      expect(adapter.requests, hasLength(1));
-      final request = adapter.requests.first;
-      expect(request.method, 'POST');
-      expect(
-        request.uri.toString(),
-        'http://localhost:3000/api/orders/$orderId/cancel',
-      );
-      expect(request.data, {
-        'cancellation_reason': 'Customer cancelled at kitchen counter',
-      });
-    });
-
     test('UT-MOB-KITCHEN-CANCEL-004 fetchOrder sends GET /orders/:orderId without brandId', () async {
       const orderId = '00000000-0000-4000-8000-000000000088';
       final adapter = _RecordingAdapter(

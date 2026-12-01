@@ -424,8 +424,8 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
           for (final denom in _quickDenominations) ...[
             _buildPresetChip(
               key: ValueKey('checkout-denom-$denom'),
-              label: '₱$denom',
-              onTap: () => notifier.setPresetAmount(denom),
+              label: '+₱$denom',
+              onTap: () => notifier.addPresetAmount(denom),
             ),
             const SizedBox(width: KkfcSpace.s8),
           ],

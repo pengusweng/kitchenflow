@@ -56,20 +56,23 @@ RecentOrderTab resolveOrderTab({
 }) {
   final normalizedOrder = orderStatus.trim().toUpperCase();
   final normalizedTicket = ticketStatus?.trim().toUpperCase();
-  final isPaid = paymentStatus.trim().toUpperCase() == 'PAID';
+  final normalizedPayment = paymentStatus.trim().toUpperCase();
+  final isPaidOrRefunded =
+      normalizedPayment == 'PAID' || normalizedPayment == 'REFUNDED';
 
   final isCancelled =
       normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED';
+  final isVoided = normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED';
   final isCompleted =
       normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER';
 
-  // The Closed tab should only show paid completed and unpaid/paid cancelled orders
-  if (isCancelled || (isCompleted && isPaid)) {
+  // The Closed tab shows paid/refunded completed, cancelled, and voided orders
+  if (isCancelled || isVoided || (isCompleted && isPaidOrRefunded)) {
     return RecentOrderTab.closed;
   }
 
   // Unpaid completed orders belong in For Payment
-  if (isCompleted && !isPaid) {
+  if (isCompleted && !isPaidOrRefunded) {
     return RecentOrderTab.forPayment;
   }
 
@@ -86,6 +89,9 @@ String buildOrderStatusLabel({
 
   if (normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED') {
     return 'Cancelled';
+  }
+  if (normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED') {
+    return 'Voided';
   }
   if (normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER') {
     return 'Completed';
@@ -113,6 +119,58 @@ String buildOrderStatusLabel({
   }
 
   return orderStatus;
+}
+
+/// Builds a contextual prefix for the last action timestamp on an order
+/// (e.g. 'Confirmed at', 'Preparing at', 'Completed at', 'Voided at').
+String buildLastActionPrefix({
+  required String orderStatus,
+  String? ticketStatus,
+  String? paymentStatus,
+  DateTime? completedAt,
+  DateTime? lastActionAt,
+}) {
+  final normalizedOrder = orderStatus.trim().toUpperCase();
+  final normalizedTicket = ticketStatus?.trim().toUpperCase();
+  final normalizedPayment = paymentStatus?.trim().toUpperCase();
+
+  if (normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED') {
+    return 'Voided at';
+  }
+  if (normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED') {
+    return 'Cancelled at';
+  }
+  if (normalizedPayment == 'REFUNDED') {
+    return 'Refunded at';
+  }
+  if (normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER') {
+    if (normalizedPayment == 'PAID' &&
+        completedAt != null &&
+        lastActionAt != null &&
+        lastActionAt.isAfter(completedAt.add(const Duration(seconds: 2)))) {
+      return 'Paid at';
+    }
+    return 'Completed at';
+  }
+  if (normalizedTicket == 'READY') {
+    return 'Ready at';
+  }
+  if (normalizedTicket == 'FOR_CHECKING' || normalizedTicket == 'CHECKING') {
+    return 'In quality check at';
+  }
+  if (normalizedTicket == 'REWORKING') {
+    return 'Reworking at';
+  }
+  if (normalizedOrder == 'PREPARING' || normalizedTicket == 'PREPARING') {
+    return 'Preparing at';
+  }
+  if (normalizedTicket == 'ACKNOWLEDGED') {
+    return 'Acknowledged at';
+  }
+  if (normalizedOrder == 'CONFIRMED' || normalizedTicket == 'QUEUED') {
+    return 'Confirmed at';
+  }
+  return 'Updated at';
 }
 
 /// Formats the subtitle showing table number, pickup, or platform reference.

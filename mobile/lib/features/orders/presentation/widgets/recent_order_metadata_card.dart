@@ -46,7 +46,7 @@ class RecentOrderMetadataCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: KkfcSpace.s8),
-                    _buildPaymentBadge(order.isPaid),
+                    _buildPaymentBadge(order),
                   ],
                 ),
               ),
@@ -79,19 +79,19 @@ class RecentOrderMetadataCard extends StatelessWidget {
               ),
             ],
           ),
-          if (order.confirmedAt != null) ...[
+          if (order.effectiveLastActionAt != null) ...[
             const SizedBox(height: KkfcSpace.s12),
             Row(
               children: [
                 const Icon(
-                  Icons.check_circle_outline,
+                  Icons.update_outlined,
                   size: 16.0,
                   color: KkfcColors.ink3,
                 ),
                 const SizedBox(width: KkfcSpace.s8),
                 Expanded(
                   child: Text(
-                    'Confirmed at ${formatConfirmedAt(order.confirmedAt!)}',
+                    '${order.lastActionPrefix} ${formatConfirmedAt(order.effectiveLastActionAt!)}',
                     style: const TextStyle(
                       fontFamily: KkfcFonts.ibmPlexSans,
                       fontSize: KkfcTextSizes.textSm,
@@ -133,13 +133,28 @@ class RecentOrderMetadataCard extends StatelessWidget {
     );
   }
 
-  Widget _buildPaymentBadge(bool isPaid) {
-    final bgColor = isPaid ? KkfcColors.successBg : KkfcColors.warningBg;
-    final borderColor = isPaid
-        ? KkfcColors.successBorder
-        : KkfcColors.warningBorder;
-    final textColor = isPaid ? KkfcColors.success : KkfcColors.warning;
-    final label = isPaid ? 'Paid' : 'Unpaid';
+  Widget _buildPaymentBadge(RecentOrder order) {
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final String label;
+
+    if (order.isRefunded) {
+      bgColor = KkfcColors.neutralBg;
+      borderColor = KkfcColors.neutralBorder;
+      textColor = KkfcColors.neutral;
+      label = 'Refunded';
+    } else if (order.isPaid) {
+      bgColor = KkfcColors.successBg;
+      borderColor = KkfcColors.successBorder;
+      textColor = KkfcColors.success;
+      label = 'Paid';
+    } else {
+      bgColor = KkfcColors.warningBg;
+      borderColor = KkfcColors.warningBorder;
+      textColor = KkfcColors.warning;
+      label = 'Unpaid';
+    }
 
     return Container(
       key: ValueKey('detail-payment-badge-${label.toLowerCase()}'),

@@ -20,7 +20,6 @@ import 'package:mobile/features/kitchen/kitchen_board/data/repositories/kitchen_
 import 'package:mobile/features/kitchen/kitchen_board/data/seed/sample_kitchen_board_tickets.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/pages/kitchen_board_screen.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/cancel_kitchen_ticket_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/fail_qc_send_to_rework_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/handed_over_success_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_handover_photo_card.dart';
@@ -211,15 +210,6 @@ class _FakeKitchenBoardRepository extends KitchenBoardRepository {
     if (photos != null) {
       handedOverPhotos[kitchenTicketId] = photos;
     }
-  }
-
-  @override
-  Future<void> cancelTicket({
-    required String brandId,
-    required String orderId,
-    required String reason,
-  }) async {
-    cancelledTickets.add((brandId: brandId, orderId: orderId, reason: reason));
   }
 }
 
@@ -1513,13 +1503,7 @@ void main() {
           tester.widget<FilledButton>(queuedDialogAction).onPressed,
           isNull,
         );
-        final queuedDialogCancel = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-        );
-        expect(
-          tester.widget<OutlinedButton>(queuedDialogCancel).onPressed,
-          isNull,
-        );
+        expect(find.text('Cancel ticket'), findsNothing);
 
         // Close dialog
         await tester.tap(
@@ -2860,192 +2844,48 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-KITCHEN-021 Queued ticket popup renders Cancel ticket button below Acknowledge and opens static CancelKitchenTicketDialog (max 200 chars)',
+      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist in KDS popup for any role',
       (tester) async {
         final repo = _FakeKitchenBoardRepository(
           () async => sampleKitchenBoardTickets,
         );
 
-        await pumpBoard(tester, repository: repo, role: UserRole.superadmin);
+        for (final role in [
+          UserRole.kitchenStaff,
+          UserRole.kitchenHead,
+          UserRole.supervisor,
+          UserRole.superadmin,
+        ]) {
+          await pumpBoard(tester, repository: repo, role: role);
 
-        // 1. Ticket cards on the board do NOT show 'Cancel ticket' directly
-        final queuedCard = find.byKey(
-          const ValueKey('kitchen-ticket-card-T-016'),
-        );
-        expect(queuedCard, findsOneWidget);
-        expect(find.text('Cancel ticket'), findsNothing);
+          final queuedCard = find.byKey(
+            const ValueKey('kitchen-ticket-card-T-016'),
+          );
+          expect(queuedCard, findsOneWidget);
 
-        final cardAcknowledgeButton = find.descendant(
-          of: queuedCard,
-          matching: find.widgetWithText(FilledButton, 'Acknowledge'),
-        );
-        expect(cardAcknowledgeButton, findsOneWidget);
+          final trigger = role == UserRole.supervisor
+              ? find.descendant(of: queuedCard, matching: find.text('Details'))
+              : find.descendant(
+                  of: queuedCard,
+                  matching: find.widgetWithText(FilledButton, 'Acknowledge'),
+                );
+          await tester.tap(trigger);
+          await tester.pumpAndSettle();
 
-        // 2. Opening the queued ticket status popup shows 'Cancel ticket' below 'Acknowledge'
-        await tester.tap(cardAcknowledgeButton);
-        await tester.pumpAndSettle();
+          expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
+          expect(
+            find.byKey(
+              const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
+            ),
+            findsNothing,
+          );
+          expect(find.text('Cancel ticket'), findsNothing);
 
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        final dialogAckButton = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-action-button'),
-        );
-        final dialogCancelButton = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-        );
-        expect(dialogAckButton, findsOneWidget);
-        expect(dialogCancelButton, findsOneWidget);
-        expect(
-          find.descendant(
-            of: dialogCancelButton,
-            matching: find.text('Cancel ticket'),
-          ),
-          findsOneWidget,
-        );
-
-        final dialogAckRect = tester.getRect(dialogAckButton);
-        final dialogCancelRect = tester.getRect(dialogCancelButton);
-        expect(
-          dialogCancelRect.top,
-          greaterThanOrEqualTo(dialogAckRect.bottom),
-        );
-
-        // 3. Clicking 'Cancel ticket' inside the popup opens CancelKitchenTicketDialog
-        await tester.tap(dialogCancelButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(CancelKitchenTicketDialog), findsOneWidget);
-        expect(find.text('Cancel ticket T-016'), findsOneWidget);
-        expect(find.text('Cancellation reason'), findsOneWidget);
-        expect(find.text('0/200'), findsOneWidget);
-
-        final reasonFieldFinder = find.byKey(
-          const ValueKey('cancel-ticket-reason-field'),
-        );
-        expect(reasonFieldFinder, findsOneWidget);
-        expect(tester.widget<TextField>(reasonFieldFinder).maxLength, 200);
-
-        final submitButtonFinder = find.byKey(
-          const ValueKey('cancel-ticket-submit-button'),
-        );
-        expect(submitButtonFinder, findsOneWidget);
-        expect(find.text('Submit'), findsOneWidget);
-
-        // 4. Clicking Submit with empty reason displays validation banner
-        await tester.tap(submitButtonFinder);
-        await tester.pumpAndSettle();
-
-        expect(
-          find.byKey(const ValueKey('cancel-ticket-error-banner')),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Enter a cancellation reason (up to 200 characters).'),
-          findsOneWidget,
-        );
-        expect(find.byType(CancelKitchenTicketDialog), findsOneWidget);
-
-        // 5. Entering a reason updates character count and clicking Submit closes both popups and cancels ticket via API
-        await tester.enterText(
-          reasonFieldFinder,
-          'Customer requested cancellation',
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('31/200'), findsOneWidget);
-
-        await tester.tap(submitButtonFinder);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(CancelKitchenTicketDialog), findsNothing);
-        expect(find.byType(KitchenTicketStatusDialog), findsNothing);
-        expect(repo.cancelledTickets.length, 1);
-        expect(
-          repo.cancelledTickets.first.reason,
-          'Customer requested cancellation',
-        );
-        expect(
-          repo.cancelledTickets.first.orderId,
-          sampleKitchenBoardTickets.first.orderId,
-        );
-        // Cancelled ticket is removed from the board
-        expect(
-          find.byKey(const ValueKey('kitchen-ticket-card-T-016')),
-          findsNothing,
-        );
-      },
-    );
-
-    testWidgets(
-      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist for kitchen staff and kitchen head, but exists for allowed roles (supervisor, superadmin)',
-      (tester) async {
-        final repo = _FakeKitchenBoardRepository(
-          () async => sampleKitchenBoardTickets,
-        );
-
-        // 1. Kitchen Staff: Cancel ticket button must NOT exist in the queued popup
-        await pumpBoard(tester, repository: repo, role: UserRole.kitchenStaff);
-
-        final queuedCard = find.byKey(
-          const ValueKey('kitchen-ticket-card-T-016'),
-        );
-        expect(queuedCard, findsOneWidget);
-
-        final cardAckButton = find.descendant(
-          of: queuedCard,
-          matching: find.widgetWithText(FilledButton, 'Acknowledge'),
-        );
-        await tester.tap(cardAckButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-          ),
-          findsNothing,
-        );
-        expect(find.text('Cancel ticket'), findsNothing);
-
-        // Close popup
-        await tester.tap(
-          find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
-        );
-        await tester.pumpAndSettle();
-
-        // 2. Kitchen Head: Cancel ticket button must NOT exist
-        await pumpBoard(tester, repository: repo, role: UserRole.kitchenHead);
-
-        await tester.tap(cardAckButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-          ),
-          findsNothing,
-        );
-        expect(find.text('Cancel ticket'), findsNothing);
-
-        // Close popup
-        await tester.tap(
-          find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
-        );
-        await tester.pumpAndSettle();
-
-        // 3. Superadmin: Cancel ticket button MUST exist
-        await pumpBoard(tester, repository: repo, role: UserRole.superadmin);
-
-        await tester.tap(cardAckButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Cancel ticket'), findsOneWidget);
+          await tester.tap(
+            find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
+          );
+          await tester.pumpAndSettle();
+        }
       },
     );
 
