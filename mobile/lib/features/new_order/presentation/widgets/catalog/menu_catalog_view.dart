@@ -70,45 +70,45 @@ class MenuCatalogView extends ConsumerWidget {
                     builder: (context, constraints) {
                       final isSingleRow = constraints.maxWidth >= 720.0;
 
-                      final menuSelector = ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 140.0,
-                          maxWidth: 220.0,
-                        ),
-                        child: CurrentMenuCard(
-                          brand: activeBrand,
-                          channel: selectedChannel,
-                          showChannel: false,
-                          compact: true,
-                          onTap: () async {
-                            final result = await showChooseMenuModal(
-                              context,
-                              brands: assignedBrands,
-                              currentBrand: activeBrand,
-                              currentChannel: selectedChannel,
-                              showChannels: false,
-                            );
-                            if (result == null ||
-                                result.brand.id == activeBrand.id ||
-                                (result.brand.code.isNotEmpty &&
-                                    result.brand.code.toUpperCase() ==
-                                        activeBrand.code.toUpperCase())) {
-                              return;
-                            }
-                            if (!context.mounted) return;
+                      final menuCard = CurrentMenuCard(
+                        brand: activeBrand,
+                        channel: selectedChannel,
+                        showChannel: false,
+                        compact: true,
+                        onTap: () async {
+                          final result = await showChooseMenuModal(
+                            context,
+                            brands: assignedBrands,
+                            currentBrand: activeBrand,
+                            currentChannel: selectedChannel,
+                            showChannels: false,
+                          );
+                          if (result == null ||
+                              result.brand.id == activeBrand.id ||
+                              (result.brand.code.isNotEmpty &&
+                                  result.brand.code.toUpperCase() ==
+                                      activeBrand.code.toUpperCase())) {
+                            return;
+                          }
+                          if (!context.mounted) return;
 
-                            ref
-                                .read(activeBrandProvider.notifier)
-                                .select(result.brand);
-                          },
-                        ),
+                          ref
+                              .read(activeBrandProvider.notifier)
+                              .select(result.brand);
+                        },
                       );
 
                       if (isSingleRow) {
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            menuSelector,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 140.0,
+                                maxWidth: 220.0,
+                              ),
+                              child: menuCard,
+                            ),
                             const SizedBox(width: 8.0),
                             const Expanded(child: CatalogSearchBar()),
                             const SizedBox(width: 8.0),
@@ -122,18 +122,18 @@ class MenuCatalogView extends ConsumerWidget {
                         children: [
                           Row(
                             children: [
-                              Flexible(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: menuSelector,
+                              Expanded(child: menuCard),
+                              const SizedBox(width: 8.0),
+                              const Expanded(
+                                child: CatalogViewModeToggle(
+                                  showLabels: true,
+                                  expand: true,
                                 ),
                               ),
-                              const SizedBox(width: 8.0),
-                              const CatalogViewModeToggle(),
                             ],
                           ),
                           const SizedBox(height: 8.0),
-                          const CatalogSearchBar(),
+                          const CatalogSearchBar(equalColumns: true),
                         ],
                       );
                     },
