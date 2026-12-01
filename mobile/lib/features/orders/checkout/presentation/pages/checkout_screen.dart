@@ -37,6 +37,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   late final RecentOrder _effectiveOrder;
+  Animation<double>? _routeAnimation;
+  CurvedAnimation? _keypadCurve;
 
   @override
   void initState() {
@@ -46,7 +48,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final routeAnimation = ModalRoute.of(context)?.animation;
+    if (routeAnimation != _routeAnimation) {
+      _keypadCurve?.dispose();
+      _routeAnimation = routeAnimation;
+      _keypadCurve = routeAnimation == null
+          ? null
+          : CurvedAnimation(
+              parent: routeAnimation,
+              curve: const Interval(0.12, 1.0, curve: Curves.easeOutCubic),
+              reverseCurve: const Interval(0.0, 0.82, curve: Curves.easeInCubic),
+            );
+    }
+  }
+
+  @override
   void dispose() {
+    _keypadCurve?.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -177,6 +197,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
     );
   }
 
+  Widget _buildChoreographedKeypadPane(BuildContext context, Widget child) {
+    final keypadCurve = _keypadCurve;
+    if (MediaQuery.disableAnimationsOf(context) || keypadCurve == null) {
+      return child;
+    }
+
+    // Trails the receipt pane by a beat on entrance and leads slightly on exit,
+    // staying 1:1 synced with push, pop, and interactive back gestures.
+    return FadeTransition(
+      opacity: keypadCurve,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0.035, 0.0),
+          end: Offset.zero,
+        ).animate(keypadCurve),
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -216,9 +256,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
 
                       // Right Pane: Keypad & Tender Controls
                       Expanded(
-                        child: CheckoutKeypadPane(
-                          order: _effectiveOrder,
-                          onPaymentSuccess: _handlePaymentSuccess,
+                        child: _buildChoreographedKeypadPane(
+                          context,
+                          CheckoutKeypadPane(
+                            order: _effectiveOrder,
+                            onPaymentSuccess: _handlePaymentSuccess,
+                          ),
                         ),
                       ),
                     ],

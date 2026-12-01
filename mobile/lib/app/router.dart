@@ -176,17 +176,17 @@ final routerProvider = Provider<GoRouter>((ref) {
             }
             final inCurve = CurvedAnimation(
               parent: animation,
-              curve: KkfcMotion.easeOut,
-              reverseCurve: KkfcMotion.easeIn,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
             );
             final secondaryCurved = CurvedAnimation(
               parent: secondaryAnimation,
-              curve: KkfcMotion.easeOut,
-              reverseCurve: KkfcMotion.easeIn,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
             );
 
             // Primary entrance from Menu: lateral slide from right (+6%) with fade in
-            Widget content = FadeTransition(
+            final Widget content = FadeTransition(
               opacity: inCurve,
               child: SlideTransition(
                 position: Tween<Offset>(
@@ -197,18 +197,25 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             );
 
-            // Secondary exit if pushing deeper (e.g. Cancel Order screen):
+            // Coordinated depth parallax when pushing deeper (e.g. to Checkout):
+            // Recent Orders glides slightly left, subtly recedes in scale, and softly dims.
             return SlideTransition(
               position: Tween<Offset>(
                 begin: Offset.zero,
                 end: const Offset(-0.04, 0.0),
               ).animate(secondaryCurved),
-              child: FadeTransition(
-                opacity: Tween<double>(
+              child: ScaleTransition(
+                scale: Tween<double>(
                   begin: 1.0,
-                  end: 0.88,
+                  end: 0.985,
                 ).animate(secondaryCurved),
-                child: content,
+                child: FadeTransition(
+                  opacity: Tween<double>(
+                    begin: 1.0,
+                    end: 0.86,
+                  ).animate(secondaryCurved),
+                  child: content,
+                ),
               ),
             );
           },
@@ -230,10 +237,78 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.checkout,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final extra = state.extra;
           final order = extra is RecentOrder ? extra : null;
-          return CheckoutScreen(order: order);
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            child: CheckoutScreen(order: order),
+            transitionDuration: KkfcMotion.durLayout,
+            reverseTransitionDuration: KkfcMotion.durScreen,
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              if (MediaQuery.disableAnimationsOf(context)) {
+                return child;
+              }
+
+              final moveCurve = CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              );
+              final fadeCurve = CurvedAnimation(
+                parent: animation,
+                curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+                reverseCurve: const Interval(0.2, 1.0, curve: Curves.easeIn),
+              );
+
+              // Subtle navy elevation shadow along the incoming edge while in flight
+              // so Checkout feels like a physical surface gliding over Recent Orders.
+              return SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.08, 0.0),
+                  end: Offset.zero,
+                ).animate(moveCurve),
+                child: ScaleTransition(
+                  scale: Tween<double>(
+                    begin: 0.985,
+                    end: 1.0,
+                  ).animate(moveCurve),
+                  child: FadeTransition(
+                    opacity: fadeCurve,
+                    child: AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, content) {
+                        final inFlight =
+                            animation.value > 0.0 && animation.value < 1.0;
+                        if (!inFlight) {
+                          return content!;
+                        }
+                        final shadowStrength =
+                            (1.0 - (animation.value - 0.5).abs() * 2.0)
+                                .clamp(0.0, 1.0);
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            boxShadow: [
+                              BoxShadow(
+                                color: KkfcElevation.shadowColor.withValues(
+                                  alpha: 0.16 * shadowStrength,
+                                ),
+                                blurRadius: 28.0,
+                                offset: const Offset(-6.0, 0.0),
+                              ),
+                            ],
+                          ),
+                          child: content,
+                        );
+                      },
+                      child: child,
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
         },
       ),
       GoRoute(
