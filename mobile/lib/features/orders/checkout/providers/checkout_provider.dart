@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/senior_citizen_id_formatter.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
 /// Discount types supported by `POST /orders/:orderId/discount`.
@@ -316,6 +317,10 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     if (discountType == CheckoutDiscountType.pwd &&
         !isValidPwdIdNumber(trimmedId)) {
       return 'PWD ID must match RR-PPMM-BBB-NNNNNNN (5–7 trailing digits).';
+    }
+    if (discountType == CheckoutDiscountType.seniorCitizen &&
+        !isValidSeniorCitizenIdNumber(trimmedId)) {
+      return 'OSCA ID must match OSCA-YYYY-NNNNNN (5–7 trailing digits).';
     }
     if (trimmedHolder.isEmpty) {
       return 'Holder name must not be blank.';

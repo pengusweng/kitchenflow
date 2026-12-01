@@ -4,6 +4,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/senior_citizen_id_formatter.dart';
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
@@ -143,12 +144,17 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
   }
 
   bool get _isPwd => _selectedType == CheckoutDiscountType.pwd;
+  bool get _isSeniorCitizen =>
+      _selectedType == CheckoutDiscountType.seniorCitizen;
 
   String? get _idValidationError {
     final value = _idNumberController.text.trim();
     if (value.isEmpty) return null;
     if (_isPwd && !isValidPwdIdNumber(value)) {
       return 'Format: RR-PPMM-BBB-NNNNNNN (5–7 trailing digits)';
+    }
+    if (_isSeniorCitizen && !isValidSeniorCitizenIdNumber(value)) {
+      return 'Format: OSCA-YYYY-NNNNNN (5–7 trailing digits)';
     }
     return null;
   }
@@ -159,6 +165,7 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
     final holder = _holderNameController.text.trim();
     if (id.isEmpty || holder.isEmpty) return false;
     if (_isPwd && !isValidPwdIdNumber(id)) return false;
+    if (_isSeniorCitizen && !isValidSeniorCitizenIdNumber(id)) return false;
     return true;
   }
 
@@ -407,12 +414,14 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                                 key: const ValueKey(
                                   'checkout-discount-id-input',
                                 ),
-                                label: _isPwd ? 'PWD ID Number' : 'ID Number',
+                                label: _isPwd
+                                    ? 'PWD ID Number'
+                                    : 'OSCA ID Number',
                                 controller: _idNumberController,
                                 hint: selectedType.idHint,
                                 helperText: _isPwd
                                     ? 'PSGC format: RR-PPMM-BBB-NNNNNNN (5–7 trailing digits)'
-                                    : null,
+                                    : 'Format: OSCA-YYYY-NNNNNN (5–7 trailing digits)',
                                 errorText: _idValidationError,
                                 hasError: _idValidationError != null,
                                 enabled: !_isSubmitting,
@@ -423,7 +432,7 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                                 textInputAction: TextInputAction.next,
                                 inputFormatters: _isPwd
                                     ? const [PwdIdInputFormatter()]
-                                    : [LengthLimitingTextInputFormatter(64)],
+                                    : const [SeniorCitizenIdInputFormatter()],
                                 onChanged: (_) =>
                                     setState(() => _errorMessage = null),
                               ),
@@ -586,15 +595,13 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
             ? null
             : () {
                 setState(() {
-                  final switchingToPwd =
-                      type == CheckoutDiscountType.pwd &&
-                      _selectedType != CheckoutDiscountType.pwd;
+                  final typeChanged = _selectedType != type;
                   _selectedType = type;
                   _errorMessage = null;
-                  if (switchingToPwd && _idNumberController.text.isNotEmpty) {
-                    final formatted = formatPwdIdDigits(
-                      _idNumberController.text,
-                    );
+                  if (typeChanged && _idNumberController.text.isNotEmpty) {
+                    final formatted = type == CheckoutDiscountType.pwd
+                        ? formatPwdIdDigits(_idNumberController.text)
+                        : formatSeniorCitizenId(_idNumberController.text);
                     _idNumberController.value = TextEditingValue(
                       text: formatted,
                       selection: TextSelection.collapsed(

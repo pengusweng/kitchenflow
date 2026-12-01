@@ -6,6 +6,7 @@ import 'package:mobile/features/orders/checkout/data/repositories/checkout_repos
 import 'package:mobile/features/orders/checkout/presentation/pages/checkout_screen.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_receipt_pane.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/senior_citizen_id_formatter.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
 class _RecordingCheckoutRepository extends CheckoutRepository {
@@ -388,6 +389,83 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('17-5307-005-000018'), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(applyBtn).enabled, isTrue);
+      },
+    );
+
+    test(
+      'SeniorCitizenIdInputFormatter auto-prefixes OSCA-, auto-hyphenates, and validates 5-7 trailing digits',
+      () {
+        expect(formatSeniorCitizenId(''), '');
+        expect(formatSeniorCitizenId('o'), 'O');
+        expect(formatSeniorCitizenId('os'), 'OS');
+        expect(formatSeniorCitizenId('osc'), 'OSC');
+        expect(formatSeniorCitizenId('osca'), 'OSCA');
+        expect(formatSeniorCitizenId('OSCA-'), 'OSCA-');
+        expect(formatSeniorCitizenId('2026'), 'OSCA-2026');
+        expect(formatSeniorCitizenId('20260'), 'OSCA-2026-0');
+        expect(formatSeniorCitizenId('2026001234'), 'OSCA-2026-001234');
+        expect(
+          formatSeniorCitizenId('osca-2026-0012345999'),
+          'OSCA-2026-0012345',
+        );
+
+        expect(isValidSeniorCitizenIdNumber('OSCA-2026-00123'), isTrue);
+        expect(isValidSeniorCitizenIdNumber('OSCA-2026-001234'), isTrue);
+        expect(isValidSeniorCitizenIdNumber('OSCA-2026-0012345'), isTrue);
+
+        expect(isValidSeniorCitizenIdNumber('OSCA-2026-1234'), isFalse);
+        expect(isValidSeniorCitizenIdNumber('OSCA-2026'), isFalse);
+        expect(isValidSeniorCitizenIdNumber('2026-001234'), isFalse);
+      },
+    );
+
+    testWidgets(
+      'blocks applying Senior Citizen discount until OSCA ID matches OSCA-YYYY-NNNNNN (5-7 trailing digits)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-option-senior_citizen')),
+        );
+        await tester.pumpAndSettle();
+
+        final idField = find.descendant(
+          of: find.byKey(const ValueKey('checkout-discount-id-input')),
+          matching: find.byType(TextField),
+        );
+        final holderField = find.descendant(
+          of: find.byKey(const ValueKey('checkout-discount-holder-input')),
+          matching: find.byType(TextField),
+        );
+        final applyBtn = find.byKey(
+          const ValueKey('checkout-discount-apply-button'),
+        );
+
+        // Incomplete OSCA ID (4 trailing digits) auto-prefixes OSCA- and keeps Apply disabled
+        await tester.enterText(idField, '20261234');
+        await tester.enterText(holderField, 'Juan Dela Cruz');
+        await tester.pumpAndSettle();
+
+        expect(find.text('OSCA-2026-1234'), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(applyBtn).enabled, isFalse);
+
+        // 6 trailing digits enables Apply
+        await tester.enterText(idField, '2026001234');
+        await tester.pumpAndSettle();
+
+        expect(find.text('OSCA-2026-001234'), findsOneWidget);
         expect(tester.widget<ElevatedButton>(applyBtn).enabled, isTrue);
       },
     );
