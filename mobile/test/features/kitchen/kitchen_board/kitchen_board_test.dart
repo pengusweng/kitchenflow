@@ -2655,10 +2655,24 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      Future<void> waitForRefresh() async {
+        final settled = Completer<void>();
+        final subscription = container.listen(kitchenBoardProvider, (_, next) {
+          if (!next.isLoading && !next.isRefreshing && !settled.isCompleted) {
+            settled.complete();
+          }
+        }, fireImmediately: true);
+        try {
+          await settled.future;
+        } finally {
+          subscription.close();
+        }
+      }
+
       // 1. Initial build loads the first ticket set
       final initial = container.read(kitchenBoardProvider);
       expect(initial.isLoading, isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 1);
       expect(container.read(kitchenBoardProvider).tickets.length, 1);
       expect(
@@ -2671,7 +2685,7 @@ void main() {
 
       // 3. User logs in (sessionTokenProvider receives a new token)
       container.read(sessionTokenProvider.notifier).setToken('new-user-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
 
       // 4. Kitchen board automatically refreshed tickets
       expect(repo.fetchCount, 2);
@@ -2685,7 +2699,7 @@ void main() {
       container
           .read(sessionTokenProvider.notifier)
           .setToken('kitchen-head-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 3);
       expect(container.read(kitchenBoardProvider).tickets.length, 3);
     });

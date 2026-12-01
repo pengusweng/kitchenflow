@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 
-/// Generates an RFC 4122 v4 UUID for idempotent order creation requests.
+/// Generates an RFC 4122 v4 UUID.
 String generateOrderId([Random? random]) {
   final rng = random ?? _secureOrFallbackRandom();
   final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
@@ -29,7 +29,7 @@ Random _secureOrFallbackRandom() {
   }
 }
 
-/// Shared request serialization keeps retry identity aligned with the API payload.
+/// Serializes the order channel, references, and cart lines for draft creation.
 Map<String, dynamic> buildCreateOrderPayload({
   required MenuChannel channel,
   required List<CartLine> lines,
@@ -72,7 +72,7 @@ class OrderEntryRepository {
 
   final Dio _dio;
 
-  /// Sends a new order to `POST /brands/:brandId/orders`.
+  /// Sends a new order to `POST /orders`.
   Future<Map<String, dynamic>> createOrder({
     required String brandId,
     required String orderId,
@@ -82,20 +82,15 @@ class OrderEntryRepository {
     String? merchantStoreReference,
     String? notes,
   }) async {
-    final payload = <String, dynamic>{
-      'order_id': orderId,
-      ...buildCreateOrderPayload(
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/orders',
+      data: buildCreateOrderPayload(
         channel: channel,
         lines: lines,
         reference: reference,
         merchantStoreReference: merchantStoreReference,
         notes: notes,
       ),
-    };
-
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/brands/$brandId/orders',
-      data: payload,
     );
     final body = response.data;
     if (body == null) {
@@ -129,7 +124,7 @@ class OrderEntryRepository {
     return body;
   }
 
-  /// Confirms an existing draft order at `POST /brands/:brandId/orders/:orderId/confirm`.
+  /// Confirms an existing draft order at `POST /orders/:orderId/confirm`.
   Future<Map<String, dynamic>> confirmOrder({
     required String brandId,
     required String orderId,
@@ -137,15 +132,8 @@ class OrderEntryRepository {
     String? paymentStatus,
     String? paymentReference,
   }) async {
-    final payload = <String, dynamic>{};
-    if (paymentMethod != null) payload['payment_method'] = paymentMethod;
-    if (paymentStatus != null) payload['payment_status'] = paymentStatus;
-    if (paymentReference != null) {
-      payload['payment_reference'] = paymentReference;
-    }
     final response = await _dio.post<Map<String, dynamic>>(
-      '/brands/$brandId/orders/$orderId/confirm',
-      data: payload,
+      '/orders/$orderId/confirm',
     );
     final body = response.data;
     if (body == null) {

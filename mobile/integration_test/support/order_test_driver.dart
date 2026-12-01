@@ -158,7 +158,7 @@ Future<ProviderContainer> loginForOrders(WidgetTester tester) async {
 }
 
 /// Backend-only scenarios authenticate directly, without rendering unrelated UI.
-Future<(Dio, String)> loginForOrderApi() async {
+Future<Dio> loginForOrderApi() async {
   final api = orderApi();
   String? token;
   addTearDown(() async {
@@ -177,10 +177,7 @@ Future<(Dio, String)> loginForOrderApi() async {
   expect(response.statusCode, 200, reason: '${response.data}');
   token = response.data!['token'] as String;
   api.options.headers['Authorization'] = 'Bearer $token';
-  final brand = await api.get<Map<String, dynamic>>('/brands/$orderBrandId');
-  expect(brand.statusCode, 200, reason: '${brand.data}');
-  expect(brand.data!['brand_id'], orderBrandId);
-  return (api, (brand.data!['code'] as String).trim());
+  return api;
 }
 
 Dio authenticatedOrderApi(ProviderContainer container) {

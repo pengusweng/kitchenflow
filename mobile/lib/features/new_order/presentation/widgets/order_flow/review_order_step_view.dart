@@ -16,7 +16,7 @@ import 'package:mobile/features/order_entry/data/repositories/order_entry_reposi
 import 'package:mobile/features/orders/cancel/presentation/pages/cancel_order_screen.dart';
 
 /// Step 4: Review order details and line items before confirming.
-/// Sends confirmation via POST /brands/:brandId/orders/:orderId/confirm.
+/// Sends confirmation via POST /orders/:orderId/confirm.
 class ReviewOrderStepView extends ConsumerStatefulWidget {
   const ReviewOrderStepView({
     super.key,

@@ -75,9 +75,7 @@ Future<void> completeKitchenFlow(
     expect(ticket.orderCode, orderCode);
     expect(ticket.data.ticketNumber, ticketNumber);
     expect(ticket.data.items.single.quantity, 2);
-    final saved = await api.get<Map<String, dynamic>>(
-      '/brands/$orderBrandId/orders/$orderId',
-    );
+    final saved = await api.get<Map<String, dynamic>>('/orders/$orderId');
     expect(saved.statusCode, 200, reason: '${saved.data}');
     expect(saved.data!['status'], orderStatus);
     expect(saved.data!['kitchen_tickets_order']['status'], status);
@@ -175,9 +173,7 @@ Future<void> completeKitchenFlow(
     () => current() == null,
     'completed ticket removed from active board',
   );
-  final saved = await api.get<Map<String, dynamic>>(
-    '/brands/$orderBrandId/orders/$orderId',
-  );
+  final saved = await api.get<Map<String, dynamic>>('/orders/$orderId');
   expect(saved.statusCode, 200);
   expect(saved.data!['status'], 'COMPLETED');
   expect(saved.data!['order_code'], orderCode);

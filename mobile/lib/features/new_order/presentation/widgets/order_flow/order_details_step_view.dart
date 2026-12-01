@@ -17,7 +17,7 @@ import 'package:mobile/shared/store_reference.dart';
 /// Step 3: Order details matching the visual design.
 /// Includes Channel segmented picker, Table / Reference field with error validation,
 /// financial summary, payment status badge, and sticky "Review order" button.
-/// On tapping "Review order", validates fields and creates an order draft via POST /brands/:brandId/orders.
+/// On tapping "Review order", validates fields and creates a draft via POST /orders.
 class OrderDetailsStepView extends ConsumerStatefulWidget {
   const OrderDetailsStepView({super.key, required this.onContinue});
 
