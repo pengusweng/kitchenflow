@@ -254,12 +254,13 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
 
   void addPresetAmount(int pesoAmount) {
     if (state.isProcessing || state.isSuccessful) return;
-    final currentPesos = state.amountTenderedCentavos / 100;
-    final newPesos = currentPesos + pesoAmount;
-    state = state.copyWith(
-      rawInput: newPesos.toStringAsFixed(0),
-      clearError: true,
-    );
+    final newCentavos = state.amountTenderedCentavos + (pesoAmount * 100);
+    final wholePesos = newCentavos ~/ 100;
+    final remCentavos = newCentavos % 100;
+    final formatted = remCentavos == 0
+        ? wholePesos.toString()
+        : (newCentavos / 100).toStringAsFixed(2);
+    state = state.copyWith(rawInput: formatted, clearError: true);
   }
 
   void setPaymentMethod(String method) {
