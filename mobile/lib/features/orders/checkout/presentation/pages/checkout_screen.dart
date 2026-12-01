@@ -18,7 +18,7 @@ import 'package:mobile/shared/widgets/wave_accents.dart';
 /// - Split-screen responsive layout: 2-pane on tablet/desktop, tabbed on mobile
 /// - Left pane: itemized receipt, modifiers, notes, subtotal, and amount due
 /// - Right pane: tactile numeric keypad, tender screen, quick peso bills, payment methods
-/// - Payment completion dialog with receipt print trigger and order status refresh
+/// - Payment completion dialog with order status refresh
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({
     super.key,
@@ -161,18 +161,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
             ],
           ),
           actions: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.print_outlined, size: 18.0),
-              label: const Text('Print Receipt'),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Receipt printed successfully.'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
             ElevatedButton(
               key: const ValueKey('checkout-dialog-done-button'),
               style: ElevatedButton.styleFrom(

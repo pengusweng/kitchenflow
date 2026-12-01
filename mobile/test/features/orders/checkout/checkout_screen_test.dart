@@ -234,7 +234,7 @@ void main() {
 
         // Completion Dialog appears
         expect(find.text('Payment Complete'), findsOneWidget);
-        expect(find.text('Print Receipt'), findsOneWidget);
+        expect(find.text('Print Receipt'), findsNothing);
         expect(find.byKey(const ValueKey('checkout-dialog-done-button')), findsOneWidget);
 
         // Tap Done button
