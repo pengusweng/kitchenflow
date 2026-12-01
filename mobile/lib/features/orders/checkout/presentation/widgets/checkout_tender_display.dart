@@ -59,7 +59,7 @@ class CheckoutTenderDisplay extends StatelessWidget {
                   letterSpacing: 0.8,
                 ),
               ),
-              if (hasInput)
+              if (isCash && hasInput)
                 InkWell(
                   key: const ValueKey('checkout-clear-input'),
                   onTap: onClear,

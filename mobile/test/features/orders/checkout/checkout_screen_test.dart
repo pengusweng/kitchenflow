@@ -186,7 +186,7 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-CHECKOUT-004 method switching to Card charges exact amount',
+      'WT-MOB-CHECKOUT-004 method switching to Card and E-Wallet requires payment reference',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -195,16 +195,63 @@ void main() {
         await tester.pumpWidget(_buildTestApp());
         await tester.pumpAndSettle();
 
+        // Cash mode does not show payment reference card
+        expect(
+          find.byKey(const ValueKey('checkout-payment-reference-card')),
+          findsNothing,
+        );
+
         // Tap Card method button
         final cardMethod = find.byKey(const ValueKey('checkout-method-card'));
         expect(cardMethod, findsOneWidget);
         await tester.tap(cardMethod);
         await tester.pumpAndSettle();
 
-        // Submit button label switches to 'Charge ₱45.81'
+        // Reference input appears and submit stays disabled until reference is entered
+        expect(find.text('Card Payment Reference'), findsOneWidget);
+        final refInput = find.byKey(
+          const ValueKey('checkout-payment-reference-input'),
+        );
+        expect(refInput, findsOneWidget);
         expect(find.text('Charge ${formatPeso(4581)}'), findsOneWidget);
-        final submitFinder = find.byKey(const ValueKey('checkout-submit-payment-button'));
+        final submitFinder = find.byKey(
+          const ValueKey('checkout-submit-payment-button'),
+        );
+        expect(tester.widget<ElevatedButton>(submitFinder).enabled, isFalse);
+
+        // Entering a reference enables submit
+        await tester.enterText(
+          find.descendant(of: refInput, matching: find.byType(TextField)),
+          'AUTH-908123',
+        );
+        await tester.pumpAndSettle();
         expect(tester.widget<ElevatedButton>(submitFinder).enabled, isTrue);
+
+        // Switching to E-Wallet clears reference and requires a fresh one
+        final eWalletMethod = find.byKey(
+          const ValueKey('checkout-method-e_wallet'),
+        );
+        await tester.tap(eWalletMethod);
+        await tester.pumpAndSettle();
+
+        expect(find.text('E-Wallet Payment Reference'), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(submitFinder).enabled, isFalse);
+
+        await tester.enterText(
+          find.descendant(of: refInput, matching: find.byType(TextField)),
+          'GCASH-445566',
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(submitFinder).enabled, isTrue);
+
+        // Switching back to Cash hides reference card and restores cash keypad
+        await tester.tap(find.byKey(const ValueKey('checkout-method-cash')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('checkout-payment-reference-card')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey('checkout-keypad-5')), findsOneWidget);
       },
     );
 

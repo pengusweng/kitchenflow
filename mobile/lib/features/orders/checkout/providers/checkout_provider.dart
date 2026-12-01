@@ -49,13 +49,17 @@ class CheckoutState {
     return order.totalCentavos > tendered ? order.totalCentavos - tendered : 0;
   }
 
+  /// Whether the selected payment method requires a reference number.
+  bool get requiresPaymentReference => selectedPaymentMethod != 'CASH';
+
   /// Whether the payment meets completion criteria.
   bool get canSubmit {
     if (isProcessing || isSuccessful) return false;
     if (selectedPaymentMethod == 'CASH') {
       return amountTenderedCentavos >= order.totalCentavos;
     }
-    return true;
+    final ref = paymentReference?.trim();
+    return ref != null && ref.isNotEmpty;
   }
 
   CheckoutState copyWith({
@@ -63,6 +67,7 @@ class CheckoutState {
     String? rawInput,
     String? selectedPaymentMethod,
     String? paymentReference,
+    bool clearPaymentReference = false,
     bool? isProcessing,
     bool? isSuccessful,
     String? errorMessage,
@@ -74,7 +79,9 @@ class CheckoutState {
       rawInput: rawInput ?? this.rawInput,
       selectedPaymentMethod:
           selectedPaymentMethod ?? this.selectedPaymentMethod,
-      paymentReference: paymentReference ?? this.paymentReference,
+      paymentReference: clearPaymentReference
+          ? null
+          : (paymentReference ?? this.paymentReference),
       isProcessing: isProcessing ?? this.isProcessing,
       isSuccessful: isSuccessful ?? this.isSuccessful,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -158,13 +165,19 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
 
   void setPaymentMethod(String method) {
     if (state.isProcessing || state.isSuccessful) return;
-    state = state.copyWith(selectedPaymentMethod: method, clearError: true);
+    final methodChanged = state.selectedPaymentMethod != method;
+    state = state.copyWith(
+      selectedPaymentMethod: method,
+      clearPaymentReference: methodChanged,
+      clearError: true,
+    );
     if (method != 'CASH') {
       setExact();
     }
   }
 
   void setPaymentReference(String ref) {
+    if (state.isProcessing || state.isSuccessful) return;
     state = state.copyWith(paymentReference: ref, clearError: true);
   }
 

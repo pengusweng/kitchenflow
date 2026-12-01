@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
@@ -7,10 +8,12 @@ import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_nu
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_tender_display.dart';
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
 /// Right pane of the Checkout screen providing calculator tender controls,
-/// quick cash denomination buttons, payment method selection, and completion CTA in light mode.
-class CheckoutKeypadPane extends ConsumerWidget {
+/// quick cash denomination buttons, payment method selection, card/e-wallet
+/// payment reference entry, and completion CTA in light mode.
+class CheckoutKeypadPane extends ConsumerStatefulWidget {
   const CheckoutKeypadPane({
     super.key,
     required this.order,
@@ -20,12 +23,46 @@ class CheckoutKeypadPane extends ConsumerWidget {
   final RecentOrder order;
   final VoidCallback onPaymentSuccess;
 
+  @override
+  ConsumerState<CheckoutKeypadPane> createState() => _CheckoutKeypadPaneState();
+}
+
+class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
   static const _quickDenominations = [50, 100, 200, 500, 1000];
 
+  late final TextEditingController _referenceController;
+  late final FocusNode _referenceFocusNode;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(checkoutProvider(order));
-    final notifier = ref.read(checkoutProvider(order).notifier);
+  void initState() {
+    super.initState();
+    _referenceController = TextEditingController();
+    _referenceFocusNode = FocusNode();
+  }
+
+  @override
+  void dispose() {
+    _referenceController.dispose();
+    _referenceFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(checkoutProvider(widget.order));
+    final notifier = ref.read(checkoutProvider(widget.order).notifier);
+
+    ref.listen<String>(
+      checkoutProvider(widget.order).select((s) => s.selectedPaymentMethod),
+      (previous, next) {
+        if (previous != next) {
+          _referenceController.clear();
+        }
+      },
+    );
+
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final isCash = !state.requiresPaymentReference;
 
     return Container(
       color: Colors.transparent,
@@ -44,32 +81,187 @@ class CheckoutKeypadPane extends ConsumerWidget {
 
           const SizedBox(height: KkfcSpace.s16),
 
-          // 2. Numeric Keypad
+          // 2. Tender Controls (Cash Keypad + Bills vs Card/E-Wallet Reference)
           Expanded(
-            child: Center(
-              child: CheckoutNumericKeypad(
-                onDigitPressed: notifier.pressDigit,
-                onBackspace: notifier.pressBackspace,
-                onClear: notifier.clearInput,
-              ),
+            child: AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : KkfcMotion.durScreen,
+              reverseDuration:
+                  reduceMotion ? Duration.zero : KkfcMotion.durExit,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) {
+                if (reduceMotion) return child;
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.0, 0.03),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: isCash
+                  ? Column(
+                      key: const ValueKey('checkout-cash-controls'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: CheckoutNumericKeypad(
+                              onDigitPressed: notifier.pressDigit,
+                              onBackspace: notifier.pressBackspace,
+                              onClear: notifier.clearInput,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: KkfcSpace.s16),
+                        _buildQuickDenominations(state, notifier),
+                      ],
+                    )
+                  : _buildPaymentReferenceSection(
+                      key: ValueKey(
+                        'checkout-reference-section-${state.selectedPaymentMethod}',
+                      ),
+                      state: state,
+                      notifier: notifier,
+                    ),
             ),
           ),
 
           const SizedBox(height: KkfcSpace.s16),
 
-          // 3. Quick Denomination Buttons (Philippine Peso bills)
-          _buildQuickDenominations(state, notifier),
-
-          const SizedBox(height: KkfcSpace.s16),
-
-          // 4. Payment Method Action Grid (Cash, Card, E-Wallet)
+          // 3. Payment Method Action Grid (Cash, Card, E-Wallet)
           _buildPaymentMethodGrid(state, notifier),
 
           const SizedBox(height: KkfcSpace.s16),
 
-          // 5. Complete Payment CTA
+          // 4. Complete Payment CTA
           _buildCompleteButton(context, state, notifier),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentReferenceSection({
+    required Key key,
+    required CheckoutState state,
+    required CheckoutNotifier notifier,
+  }) {
+    final isCard = state.selectedPaymentMethod == 'CARD';
+    final methodLabel = isCard ? 'Card' : 'E-Wallet';
+    final methodIcon = isCard
+        ? Icons.credit_card_outlined
+        : Icons.account_balance_wallet_outlined;
+    final hintText = isCard
+        ? 'e.g. Approval code or terminal ref'
+        : 'e.g. GCash / Maya reference number';
+    final hasReference = (state.paymentReference ?? '').isNotEmpty;
+
+    return Center(
+      key: key,
+      child: SingleChildScrollView(
+        child: Container(
+          key: const ValueKey('checkout-payment-reference-card'),
+          constraints: const BoxConstraints(maxWidth: 460.0),
+          padding: const EdgeInsets.all(KkfcSpace.s20),
+          decoration: BoxDecoration(
+            color: KkfcColors.surface,
+            borderRadius: BorderRadius.circular(KkfcRadius.md),
+            border: Border.all(color: KkfcColors.border, width: 1.0),
+            boxShadow: KkfcElevation.shadow1,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40.0,
+                    height: 40.0,
+                    decoration: BoxDecoration(
+                      color: KkfcColors.actionTint,
+                      borderRadius: BorderRadius.circular(KkfcRadius.sm),
+                    ),
+                    child: Icon(
+                      methodIcon,
+                      color: KkfcColors.action,
+                      size: 22.0,
+                    ),
+                  ),
+                  const SizedBox(width: KkfcSpace.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$methodLabel Payment Reference',
+                          style: const TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textBase,
+                            fontWeight: FontWeight.w700,
+                            color: KkfcColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: KkfcSpace.s2),
+                        Text(
+                          'Exact charge of ${formatPeso(state.order.totalCentavos)}',
+                          style: const TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textXs,
+                            fontWeight: FontWeight.w500,
+                            color: KkfcColors.ink3,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: KkfcSpace.s20),
+              KkfcTextField.standard(
+                key: const ValueKey('checkout-payment-reference-input'),
+                label: 'Reference Number',
+                controller: _referenceController,
+                focusNode: _referenceFocusNode,
+                hint: hintText,
+                helperText: 'Required to record $methodLabel payment',
+                enabled: !state.isProcessing && !state.isSuccessful,
+                autocorrect: false,
+                textInputAction: TextInputAction.done,
+                inputFormatters: [
+                  LengthLimitingTextInputFormatter(255),
+                ],
+                onChanged: notifier.setPaymentReference,
+                onSubmitted: (_) async {
+                  if (state.canSubmit && !state.isProcessing) {
+                    final ok = await notifier.processPayment();
+                    if (ok) {
+                      widget.onPaymentSuccess();
+                    }
+                  }
+                },
+                suffix: hasReference
+                    ? IconButton(
+                        key: const ValueKey('checkout-payment-reference-clear'),
+                        tooltip: 'Clear reference',
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18.0,
+                          color: KkfcColors.ink3,
+                        ),
+                        onPressed: () {
+                          _referenceController.clear();
+                          notifier.setPaymentReference('');
+                        },
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -249,7 +441,7 @@ class CheckoutKeypadPane extends ConsumerWidget {
           ? () async {
               final ok = await notifier.processPayment();
               if (ok) {
-                onPaymentSuccess();
+                widget.onPaymentSuccess();
               }
             }
           : null,
