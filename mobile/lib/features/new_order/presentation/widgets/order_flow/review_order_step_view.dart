@@ -124,19 +124,11 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
       final String orderId = (draft != null && draft.orderId.isNotEmpty)
           ? draft.orderId
           : ref.read(clientOrderIdProvider);
-      final channel = ref.read(menuChannelProvider);
-
-      final paymentMethod = channel.isPlatform ? 'PLATFORM_SETTLED' : 'CASH';
-      final paymentStatus = channel.isPlatform ? 'PAID' : 'UNPAID';
 
       final currentRef = ref.read(orderReferenceProvider);
       final confirmed = await ref
           .read(orderEntryRepositoryProvider)
-          .confirmOrder(
-            orderId: orderId,
-            paymentMethod: paymentMethod,
-            paymentStatus: paymentStatus,
-          );
+          .confirmOrder(orderId: orderId);
 
       final confirmedDraft = OrderDraft.fromJson(confirmed).copyWith(
         tableReference:

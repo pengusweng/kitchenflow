@@ -129,7 +129,7 @@ class OrderEntryRepository {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         '/orders/$orderId/confirm',
-        data: payload,
+        data: payload.isEmpty ? null : payload,
       );
       final body = response.data;
       if (body == null) {
