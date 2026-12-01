@@ -116,9 +116,7 @@ void main() {
       expect(voidedOrder.isEligibleForPayment, isFalse);
 
       // 8. REFUNDED: not in For Payment
-      final refundedOrder = completedUnpaid.copyWith(
-        paymentStatus: 'REFUNDED',
-      );
+      final refundedOrder = completedUnpaid.copyWith(paymentStatus: 'REFUNDED');
       expect(refundedOrder.isEligibleForPayment, isFalse);
     });
 

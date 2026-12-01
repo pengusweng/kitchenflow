@@ -133,7 +133,10 @@ void main() {
 
       final order = RecentOrder.fromApiJson(json);
       expect(order.lastActionAt, DateTime.parse('2026-11-30T10:42:00.000Z'));
-      expect(order.effectiveLastActionAt, DateTime.parse('2026-11-30T10:42:00.000Z'));
+      expect(
+        order.effectiveLastActionAt,
+        DateTime.parse('2026-11-30T10:42:00.000Z'),
+      );
       expect(order.lastActionPrefix, 'Ready at');
     });
 
@@ -179,7 +182,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Voided · 11:15 AM'), findsOneWidget);
-        expect(find.textContaining('Voided at Nov 30, 2026 · 11:15 AM'), findsOneWidget);
+        expect(
+          find.textContaining('Voided at Nov 30, 2026 · 11:15 AM'),
+          findsOneWidget,
+        );
       },
     );
   });

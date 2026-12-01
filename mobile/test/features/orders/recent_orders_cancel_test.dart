@@ -137,10 +137,34 @@ void main() {
     }
 
     test('UT-MOB-ORDERS-CANCEL-001 eligible for PREPARING, QC, REWORKING, READY, and platform CONFIRMED orders', () {
-      expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'PREPARING').isEligibleForCancel, isTrue);
-      expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'FOR_CHECKING').isEligibleForCancel, isTrue);
-      expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'REWORKING').isEligibleForCancel, isTrue);
-      expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'READY').isEligibleForCancel, isTrue);
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          ticketStatus: 'PREPARING',
+        ).isEligibleForCancel,
+        isTrue,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          ticketStatus: 'FOR_CHECKING',
+        ).isEligibleForCancel,
+        isTrue,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          ticketStatus: 'REWORKING',
+        ).isEligibleForCancel,
+        isTrue,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          ticketStatus: 'READY',
+        ).isEligibleForCancel,
+        isTrue,
+      );
       expect(
         makeOrder(
           channel: 'GrabFood',
@@ -153,11 +177,45 @@ void main() {
     });
 
     test('UT-MOB-ORDERS-CANCEL-002 ineligible for COMPLETED, HANDED_OVER, CANCELLED, VOIDED, or DRAFT orders', () {
-      expect(makeOrder(orderStatus: 'COMPLETED', ticketStatus: 'HANDED_OVER', statusLabel: 'Completed').isEligibleForCancel, isFalse);
-      expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'HANDED_OVER').isEligibleForCancel, isFalse);
-      expect(makeOrder(orderStatus: 'CANCELLED', ticketStatus: 'CANCELLED', statusLabel: 'Cancelled').isEligibleForCancel, isFalse);
-      expect(makeOrder(orderStatus: 'VOIDED', ticketStatus: 'VOIDED', statusLabel: 'Voided').isEligibleForCancel, isFalse);
-      expect(makeOrder(orderStatus: 'DRAFT', ticketStatus: null, statusLabel: 'Draft').isEligibleForCancel, isFalse);
+      expect(
+        makeOrder(
+          orderStatus: 'COMPLETED',
+          ticketStatus: 'HANDED_OVER',
+          statusLabel: 'Completed',
+        ).isEligibleForCancel,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          ticketStatus: 'HANDED_OVER',
+        ).isEligibleForCancel,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'CANCELLED',
+          ticketStatus: 'CANCELLED',
+          statusLabel: 'Cancelled',
+        ).isEligibleForCancel,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'VOIDED',
+          ticketStatus: 'VOIDED',
+          statusLabel: 'Voided',
+        ).isEligibleForCancel,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'DRAFT',
+          ticketStatus: null,
+          statusLabel: 'Draft',
+        ).isEligibleForCancel,
+        isFalse,
+      );
     });
   });
 
@@ -196,7 +254,9 @@ void main() {
       expect(result.cancellationReason, 'Customer left');
       expect(adapter.requests.single.method, 'POST');
       expect(adapter.requests.single.path, '/orders/$_orderIdPreparing/cancel');
-      expect(adapter.requests.single.data, {'cancellation_reason': 'Customer left'});
+      expect(adapter.requests.single.data, {
+        'cancellation_reason': 'Customer left',
+      });
     });
   });
 
@@ -221,10 +281,7 @@ void main() {
             recentOrdersRepositoryProvider.overrideWithValue(repo),
             initialRoleProvider.overrideWithValue(role),
           ],
-          child: MaterialApp(
-            theme: counterTheme,
-            home: const OrdersScreen(),
-          ),
+          child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -301,90 +358,147 @@ void main() {
       });
     }
 
-    testWidgets('WT-MOB-ORDERS-CANCEL-001 shows Cancel button for Supervisor on Preparing/GrabFood orders, Void on queued unpaid order, hidden for Cashier', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.supervisor,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-CANCEL-001 shows Cancel button for Supervisor on Preparing/GrabFood orders, Void on queued unpaid order, hidden for Cashier',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.supervisor,
+        );
 
-      // Selected order is T-002 (PREPARING) -> Cancel button visible, Void hidden
-      expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
+        // Selected order is T-002 (PREPARING) -> Cancel button visible, Void hidden
+        expect(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
 
-      // Select T-001 (QUEUED, UNPAID, Dine In) -> Void visible, Cancel hidden
-      await tester.tap(find.text('T-001'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsNothing);
+        // Select T-001 (QUEUED, UNPAID, Dine In) -> Void visible, Cancel hidden
+        await tester.tap(find.text('T-001'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+          findsNothing,
+        );
 
-      // Select T-003 (GrabFood, PAID) -> Cancel visible, Void hidden
-      await tester.tap(find.text('T-003'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
+        // Select T-003 (GrabFood, PAID) -> Cancel visible, Void hidden
+        await tester.tap(find.text('T-003'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
 
-      // Switch to For Payment tab -> Cancel hidden
-      await tester.tap(find.textContaining('For Payment'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsNothing);
-    });
+        // Switch to For Payment tab -> Cancel hidden
+        await tester.tap(find.textContaining('For Payment'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+          findsNothing,
+        );
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-CANCEL-002 hides Cancel button for Cashier Staff', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.cashierStaff,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-CANCEL-002 hides Cancel button for Cashier Staff',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.cashierStaff,
+        );
 
-      // T-002 (PREPARING) -> Cancel hidden for cashier
-      expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsNothing);
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
+        // T-002 (PREPARING) -> Cancel hidden for cashier
+        expect(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
 
-      // T-001 (QUEUED, UNPAID, Dine In) -> Void still visible for cashier
-      await tester.tap(find.text('T-001'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsOneWidget);
-    });
+        // T-001 (QUEUED, UNPAID, Dine In) -> Void still visible for cashier
+        await tester.tap(find.text('T-001'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-CANCEL-003 validates required reason, submits cancel, moves order to Closed tab, and shows toast', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.supervisor,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-CANCEL-003 validates required reason, submits cancel, moves order to Closed tab, and shows toast',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.supervisor,
+        );
 
-      await tester.tap(find.byKey(const ValueKey('order-detail-cancel-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('order-detail-cancel-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('cancel-order-confirm-dialog')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('cancel-order-confirm-dialog')),
+          findsOneWidget,
+        );
 
-      // Submitting empty reason shows validation error and does not call API
-      await tester.tap(find.byKey(const ValueKey('cancel-order-confirm-button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('cancel-order-reason-error')), findsOneWidget);
-      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+        // Submitting empty reason shows validation error and does not call API
+        await tester.tap(
+          find.byKey(const ValueKey('cancel-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('cancel-order-reason-error')),
+          findsOneWidget,
+        );
+        expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
 
-      // Enter reason and confirm
-      await tester.enterText(
-        find.byKey(const ValueKey('cancel-order-reason-field')),
-        'Out of stock',
-      );
-      await tester.tap(find.byKey(const ValueKey('cancel-order-confirm-button')));
-      await tester.pumpAndSettle();
+        // Enter reason and confirm
+        await tester.enterText(
+          find.byKey(const ValueKey('cancel-order-reason-field')),
+          'Out of stock',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('cancel-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('cancel-order-confirm-dialog')), findsNothing);
-      expect(find.text('Order ORD-00002 has been cancelled.'), findsOneWidget);
-      expect(find.text('T-002'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('cancel-order-confirm-dialog')),
+          findsNothing,
+        );
+        expect(
+          find.text('Order ORD-00002 has been cancelled.'),
+          findsOneWidget,
+        );
+        expect(find.text('T-002'), findsNothing);
 
-      // Verify order moved to Closed tab with cancellation reason
-      await tester.tap(find.textContaining('Closed'));
-      await tester.pumpAndSettle();
-      expect(find.text('T-002'), findsOneWidget);
-      expect(find.text('Cancellation Reason: Out of stock'), findsOneWidget);
-    });
+        // Verify order moved to Closed tab with cancellation reason
+        await tester.tap(find.textContaining('Closed'));
+        await tester.pumpAndSettle();
+        expect(find.text('T-002'), findsOneWidget);
+        expect(find.text('Cancellation Reason: Out of stock'), findsOneWidget);
+      },
+    );
   });
 }

@@ -20,9 +20,7 @@ class RecentOrdersState {
     this.isLoading = false,
     this.errorMessage,
   }) : orders = orders.where((o) => !o.isDraft).toList(),
-       unpaidTodayOrders = unpaidTodayOrders
-           ?.where((o) => !o.isDraft)
-           .toList();
+       unpaidTodayOrders = unpaidTodayOrders?.where((o) => !o.isDraft).toList();
 
   final List<RecentOrder> orders;
 
@@ -421,10 +419,7 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
         }
         return existing;
       }).toList();
-      state = state.copyWith(
-        orders: updated,
-        unpaidTodayOrders: updatedUnpaid,
-      );
+      state = state.copyWith(orders: updated, unpaidTodayOrders: updatedUnpaid);
     } catch (_) {
       // Keep existing summary if detail request fails
     }

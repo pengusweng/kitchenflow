@@ -136,8 +136,18 @@ void main() {
     }
 
     test('UT-MOB-ORDERS-VOID-001 eligible for unpaid non-platform CONFIRMED orders with QUEUED or ACKNOWLEDGED ticket', () {
-      expect(baseOrder(channel: 'Dine In', ticketStatus: 'QUEUED').isEligibleForVoid, isTrue);
-      expect(baseOrder(channel: 'Takeaway', ticketStatus: 'ACKNOWLEDGED', statusLabel: 'Acknowledged by kitchen').isEligibleForVoid, isTrue);
+      expect(
+        baseOrder(channel: 'Dine In', ticketStatus: 'QUEUED').isEligibleForVoid,
+        isTrue,
+      );
+      expect(
+        baseOrder(
+          channel: 'Takeaway',
+          ticketStatus: 'ACKNOWLEDGED',
+          statusLabel: 'Acknowledged by kitchen',
+        ).isEligibleForVoid,
+        isTrue,
+      );
     });
 
     test('UT-MOB-ORDERS-VOID-002 ineligible for platform channels, paid/refunded, preparing+, or unhydrated orders', () {
@@ -157,7 +167,10 @@ void main() {
 
       // Kitchen ticket status
       expect(baseOrder(ticketStatus: 'PREPARING').isEligibleForVoid, isFalse);
-      expect(baseOrder(ticketStatus: 'FOR_CHECKING').isEligibleForVoid, isFalse);
+      expect(
+        baseOrder(ticketStatus: 'FOR_CHECKING').isEligibleForVoid,
+        isFalse,
+      );
       expect(baseOrder(ticketStatus: 'REWORKING').isEligibleForVoid, isFalse);
       expect(baseOrder(ticketStatus: 'READY').isEligibleForVoid, isFalse);
       expect(baseOrder(ticketStatus: 'HANDED_OVER').isEligibleForVoid, isFalse);
@@ -166,7 +179,10 @@ void main() {
 
       // Unhydrated summary row (missing kitchen ticket status)
       expect(
-        baseOrder(ticketStatus: null, hasLoadedDetails: false).isEligibleForVoid,
+        baseOrder(
+          ticketStatus: null,
+          hasLoadedDetails: false,
+        ).isEligibleForVoid,
         isFalse,
       );
 
@@ -212,7 +228,9 @@ void main() {
       expect(openState.countForTab(RecentOrderTab.open), 0);
       expect(openState.countForTab(RecentOrderTab.closed), 1);
 
-      final closedState = openState.copyWith(selectedTab: RecentOrderTab.closed);
+      final closedState = openState.copyWith(
+        selectedTab: RecentOrderTab.closed,
+      );
       expect(closedState.filteredOrders, hasLength(1));
       expect(closedState.filteredOrders.first.statusLabel, 'Voided');
     });
@@ -256,7 +274,8 @@ void main() {
       final adapter = _StubAdapter((options) {
         return _jsonResponse(409, {
           'code': 'KITCHEN_TICKET_INVALID_STATUS',
-          'message': 'Kitchen ticket cannot be voided since it is already PREPARING.',
+          'message':
+              'Kitchen ticket cannot be voided since it is already PREPARING.',
         });
       });
 
@@ -296,10 +315,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [recentOrdersRepositoryProvider.overrideWithValue(repo)],
-          child: MaterialApp(
-            theme: counterTheme,
-            home: const OrdersScreen(),
-          ),
+          child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -375,107 +391,161 @@ void main() {
       });
     }
 
-    testWidgets('WT-MOB-ORDERS-VOID-001 shows Void button only for eligible Open orders, hidden for Preparing/GrabFood/For Payment', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(tester, adapter: adapter);
+    testWidgets(
+      'WT-MOB-ORDERS-VOID-001 shows Void button only for eligible Open orders, hidden for Preparing/GrabFood/For Payment',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(tester, adapter: adapter);
 
-      // Selected order is ORD-00001 (Dine In, CONFIRMED, UNPAID, QUEUED) -> Void button visible
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsOneWidget);
+        // Selected order is ORD-00001 (Dine In, CONFIRMED, UNPAID, QUEUED) -> Void button visible
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsOneWidget,
+        );
 
-      // Select Preparing order -> Void button hidden
-      await tester.tap(find.text('T-002'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
+        // Select Preparing order -> Void button hidden
+        await tester.tap(find.text('T-002'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
 
-      // Select GrabFood order -> Void button hidden
-      await tester.tap(find.text('T-003'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
+        // Select GrabFood order -> Void button hidden
+        await tester.tap(find.text('T-003'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
 
-      // Switch to For Payment tab -> Void button hidden, Proceed to Payment visible
-      await tester.tap(find.textContaining('For Payment'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
-      expect(find.byKey(const ValueKey('order-detail-checkout-button')), findsOneWidget);
-    });
+        // Switch to For Payment tab -> Void button hidden, Proceed to Payment visible
+        await tester.tap(find.textContaining('For Payment'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-checkout-button')),
+          findsOneWidget,
+        );
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-VOID-002 cancelling confirmation popup does not void the order', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(tester, adapter: adapter);
+    testWidgets(
+      'WT-MOB-ORDERS-VOID-002 cancelling confirmation popup does not void the order',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(tester, adapter: adapter);
 
-      await tester.tap(find.byKey(const ValueKey('order-detail-void-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('order-detail-void-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('void-order-confirm-dialog')), findsOneWidget);
-      expect(find.text('Void Order ORD-00001?'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('void-order-confirm-dialog')),
+          findsOneWidget,
+        );
+        expect(find.text('Void Order ORD-00001?'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('void-order-cancel-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('void-order-cancel-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('void-order-confirm-dialog')), findsNothing);
-      expect(
-        adapter.requests.where((r) => r.method == 'POST'),
-        isEmpty,
-      );
-      // Order remains in Open tab
-      expect(find.text('T-001'), findsOneWidget);
-    });
+        expect(
+          find.byKey(const ValueKey('void-order-confirm-dialog')),
+          findsNothing,
+        );
+        expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+        // Order remains in Open tab
+        expect(find.text('T-001'), findsOneWidget);
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-VOID-003 confirming void calls API, moves order to Closed tab, and shows toast', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(tester, adapter: adapter);
+    testWidgets(
+      'WT-MOB-ORDERS-VOID-003 confirming void calls API, moves order to Closed tab, and shows toast',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(tester, adapter: adapter);
 
-      await tester.tap(find.byKey(const ValueKey('order-detail-void-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('order-detail-void-button')),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('void-order-confirm-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('void-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
 
-      // Dialog closed and POST /void called
-      expect(find.byKey(const ValueKey('void-order-confirm-dialog')), findsNothing);
-      expect(
-        adapter.requests.where(
-          (r) =>
-              r.method == 'POST' && r.path == '/orders/$_orderIdVoidable/void',
-        ),
-        hasLength(1),
-      );
+        // Dialog closed and POST /void called
+        expect(
+          find.byKey(const ValueKey('void-order-confirm-dialog')),
+          findsNothing,
+        );
+        expect(
+          adapter.requests.where(
+            (r) =>
+                r.method == 'POST' &&
+                r.path == '/orders/$_orderIdVoidable/void',
+          ),
+          hasLength(1),
+        );
 
-      // Success toast shown
-      expect(find.text('Order ORD-00001 has been voided.'), findsOneWidget);
+        // Success toast shown
+        expect(find.text('Order ORD-00001 has been voided.'), findsOneWidget);
 
-      // Removed from Open tab
-      expect(find.text('T-001'), findsNothing);
+        // Removed from Open tab
+        expect(find.text('T-001'), findsNothing);
 
-      // Present in Closed tab with Voided status
-      await tester.tap(find.textContaining('Closed'));
-      await tester.pumpAndSettle();
-      expect(find.text('T-001'), findsOneWidget);
-      expect(find.text('Voided'), findsWidgets);
-    });
+        // Present in Closed tab with Voided status
+        await tester.tap(find.textContaining('Closed'));
+        await tester.pumpAndSettle();
+        expect(find.text('T-001'), findsOneWidget);
+        expect(find.text('Voided'), findsWidgets);
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-VOID-004 displays inline error in dialog when void API fails', (tester) async {
-      final adapter = buildDefaultAdapter(
-        onVoid: (_) => _jsonResponse(409, {
-          'code': 'KITCHEN_TICKET_INVALID_STATUS',
-          'message': 'Kitchen ticket cannot be voided since it is already PREPARING.',
-        }),
-      );
-      await pumpOrdersScreen(tester, adapter: adapter);
+    testWidgets(
+      'WT-MOB-ORDERS-VOID-004 displays inline error in dialog when void API fails',
+      (tester) async {
+        final adapter = buildDefaultAdapter(
+          onVoid: (_) => _jsonResponse(409, {
+            'code': 'KITCHEN_TICKET_INVALID_STATUS',
+            'message': 'Kitchen ticket cannot be voided since it is already PREPARING.',
+          }),
+        );
+        await pumpOrdersScreen(tester, adapter: adapter);
 
-      await tester.tap(find.byKey(const ValueKey('order-detail-void-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('order-detail-void-button')),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('void-order-confirm-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('void-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
 
-      // Dialog stays open with inline error banner
-      expect(find.byKey(const ValueKey('void-order-confirm-dialog')), findsOneWidget);
-      expect(find.byKey(const ValueKey('void-order-error-banner')), findsOneWidget);
-      expect(
-        find.text('Kitchen ticket cannot be voided since it is already PREPARING.'),
-        findsOneWidget,
-      );
-    });
+        // Dialog stays open with inline error banner
+        expect(
+          find.byKey(const ValueKey('void-order-confirm-dialog')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('void-order-error-banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Kitchen ticket cannot be voided since it is already PREPARING.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

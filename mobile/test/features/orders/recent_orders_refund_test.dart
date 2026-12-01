@@ -155,35 +155,115 @@ void main() {
     }
 
     test('UT-MOB-ORDERS-REFUND-003 eligible only for non-platform PAID orders that are COMPLETED or CANCELLED', () {
-      expect(makeOrder(channel: 'Dine In', orderStatus: 'COMPLETED', paymentStatus: 'PAID').isEligibleForRefund, isTrue);
-      expect(makeOrder(channel: 'Takeaway', orderStatus: 'CANCELLED', paymentStatus: 'PAID', ticketStatus: 'CANCELLED').isEligibleForRefund, isTrue);
+      expect(
+        makeOrder(
+          channel: 'Dine In',
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'PAID',
+        ).isEligibleForRefund,
+        isTrue,
+      );
+      expect(
+        makeOrder(
+          channel: 'Takeaway',
+          orderStatus: 'CANCELLED',
+          paymentStatus: 'PAID',
+          ticketStatus: 'CANCELLED',
+        ).isEligibleForRefund,
+        isTrue,
+      );
 
       // Excluded: CONFIRMED / PREPARING
-      expect(makeOrder(orderStatus: 'CONFIRMED', paymentStatus: 'PAID', ticketStatus: 'QUEUED').isEligibleForRefund, isFalse);
-      expect(makeOrder(orderStatus: 'PREPARING', paymentStatus: 'PAID', ticketStatus: 'PREPARING').isEligibleForRefund, isFalse);
+      expect(
+        makeOrder(
+          orderStatus: 'CONFIRMED',
+          paymentStatus: 'PAID',
+          ticketStatus: 'QUEUED',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'PREPARING',
+          paymentStatus: 'PAID',
+          ticketStatus: 'PREPARING',
+        ).isEligibleForRefund,
+        isFalse,
+      );
 
       // Excluded: platform channels (GrabFood / foodpanda)
-      expect(makeOrder(channel: 'GrabFood', orderStatus: 'COMPLETED', paymentStatus: 'PAID').isEligibleForRefund, isFalse);
-      expect(makeOrder(channel: 'foodpanda', orderStatus: 'COMPLETED', paymentStatus: 'PAID').isEligibleForRefund, isFalse);
-      expect(makeOrder(channel: 'GrabFood', orderStatus: 'CANCELLED', paymentStatus: 'PAID', ticketStatus: 'CANCELLED').isEligibleForRefund, isFalse);
+      expect(
+        makeOrder(
+          channel: 'GrabFood',
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'PAID',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          channel: 'foodpanda',
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'PAID',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          channel: 'GrabFood',
+          orderStatus: 'CANCELLED',
+          paymentStatus: 'PAID',
+          ticketStatus: 'CANCELLED',
+        ).isEligibleForRefund,
+        isFalse,
+      );
 
       // Excluded: UNPAID / REFUNDED / VOIDED / DRAFT
-      expect(makeOrder(orderStatus: 'COMPLETED', paymentStatus: 'UNPAID').isEligibleForRefund, isFalse);
-      expect(makeOrder(orderStatus: 'COMPLETED', paymentStatus: 'REFUNDED').isEligibleForRefund, isFalse);
-      expect(makeOrder(orderStatus: 'VOIDED', paymentStatus: 'PAID', ticketStatus: 'VOIDED').isEligibleForRefund, isFalse);
-      expect(makeOrder(orderStatus: 'DRAFT', paymentStatus: 'PAID', ticketStatus: null).isEligibleForRefund, isFalse);
+      expect(
+        makeOrder(
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'UNPAID',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'REFUNDED',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'VOIDED',
+          paymentStatus: 'PAID',
+          ticketStatus: 'VOIDED',
+        ).isEligibleForRefund,
+        isFalse,
+      );
+      expect(
+        makeOrder(
+          orderStatus: 'DRAFT',
+          paymentStatus: 'PAID',
+          ticketStatus: null,
+        ).isEligibleForRefund,
+        isFalse,
+      );
     });
 
-    test('UT-MOB-ORDERS-REFUND-004 refunded completed orders stay in Closed tab', () {
-      final refunded = makeOrder(
-        orderStatus: 'COMPLETED',
-        paymentStatus: 'REFUNDED',
-      );
-      expect(refunded.tab, RecentOrderTab.closed);
-      expect(refunded.isEligibleForClosed, isTrue);
-      expect(refunded.isEligibleForPayment, isFalse);
-      expect(refunded.isEligibleForRefund, isFalse);
-    });
+    test(
+      'UT-MOB-ORDERS-REFUND-004 refunded completed orders stay in Closed tab',
+      () {
+        final refunded = makeOrder(
+          orderStatus: 'COMPLETED',
+          paymentStatus: 'REFUNDED',
+        );
+        expect(refunded.tab, RecentOrderTab.closed);
+        expect(refunded.isEligibleForClosed, isTrue);
+        expect(refunded.isEligibleForPayment, isFalse);
+        expect(refunded.isEligibleForRefund, isFalse);
+      },
+    );
   });
 
   group('RecentOrdersRepository.refundOrder - Unit Tests', () {
@@ -240,7 +320,11 @@ void main() {
         throwsA(
           isA<RecentOrdersException>()
               .having((e) => e.statusCode, 'statusCode', 409)
-              .having((e) => e.message, 'message', 'Order is already refunded.'),
+              .having(
+                (e) => e.message,
+                'message',
+                'Order is already refunded.',
+              ),
         ),
       );
     });
@@ -267,10 +351,7 @@ void main() {
             recentOrdersRepositoryProvider.overrideWithValue(repo),
             initialRoleProvider.overrideWithValue(role),
           ],
-          child: MaterialApp(
-            theme: counterTheme,
-            home: const OrdersScreen(),
-          ),
+          child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
         ),
       );
       await tester.pumpAndSettle();
@@ -348,96 +429,147 @@ void main() {
       });
     }
 
-    testWidgets('WT-MOB-ORDERS-REFUND-001 shows Refund button for Supervisor on non-platform PAID Closed order, hides on REFUNDED, GrabFood, and PREPARING orders', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.supervisor,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-REFUND-001 shows Refund button for Supervisor on non-platform PAID Closed order, hides on REFUNDED, GrabFood, and PREPARING orders',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.supervisor,
+        );
 
-      // On Open tab: T-014 (PAID, PREPARING, Dine In) -> Refund button hidden
-      await tester.tap(find.text('T-014'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
+        // On Open tab: T-014 (PAID, PREPARING, Dine In) -> Refund button hidden
+        await tester.tap(find.text('T-014'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsNothing,
+        );
 
-      // Switch to Closed tab -> T-010 (PAID, Dine In) is selected -> Refund button visible
-      await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsOneWidget);
+        // Switch to Closed tab -> T-010 (PAID, Dine In) is selected -> Refund button visible
+        await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsOneWidget,
+        );
 
-      // Select T-011 (already REFUNDED) -> Refund button hidden, Refunded badge shown
-      await tester.tap(find.text('T-011'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
-      expect(find.byKey(const ValueKey('detail-payment-badge-refunded')), findsOneWidget);
+        // Select T-011 (already REFUNDED) -> Refund button hidden, Refunded badge shown
+        await tester.tap(find.text('T-011'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('detail-payment-badge-refunded')),
+          findsOneWidget,
+        );
 
-      // Select T-013 (PAID, GrabFood) -> Refund button hidden
-      await tester.tap(find.text('T-013'));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
-    });
+        // Select T-013 (PAID, GrabFood) -> Refund button hidden
+        await tester.tap(find.text('T-013'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsNothing,
+        );
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-REFUND-002 hides Refund button for Cashier Staff and Void button for Manager', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.cashierStaff,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-REFUND-002 hides Refund button for Cashier Staff and Void button for Manager',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.cashierStaff,
+        );
 
-      await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
+        await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsNothing,
+        );
 
-      // Manager cannot see Void button even on an unpaid queued Dine In order
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.manager,
-      );
-      expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
-    });
+        // Manager cannot see Void button even on an unpaid queued Dine In order
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.manager,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-void-button')),
+          findsNothing,
+        );
+      },
+    );
 
-    testWidgets('WT-MOB-ORDERS-REFUND-003 validates required reason, submits refund, updates badge to Refunded, and shows toast', (tester) async {
-      final adapter = buildDefaultAdapter();
-      await pumpOrdersScreen(
-        tester,
-        adapter: adapter,
-        role: UserRole.supervisor,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-REFUND-003 validates required reason, submits refund, updates badge to Refunded, and shows toast',
+      (tester) async {
+        final adapter = buildDefaultAdapter();
+        await pumpOrdersScreen(
+          tester,
+          adapter: adapter,
+          role: UserRole.supervisor,
+        );
 
-      await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
-      await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('order-detail-refund-button')));
-      await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('refund-order-confirm-dialog')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('refund-order-confirm-dialog')),
+          findsOneWidget,
+        );
 
-      // Blank reason shows validation error and does not call API
-      await tester.tap(find.byKey(const ValueKey('refund-order-confirm-button')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('refund-order-reason-error')), findsOneWidget);
-      expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+        // Blank reason shows validation error and does not call API
+        await tester.tap(
+          find.byKey(const ValueKey('refund-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('refund-order-reason-error')),
+          findsOneWidget,
+        );
+        expect(adapter.requests.where((r) => r.method == 'POST'), isEmpty);
 
-      // Enter reason and confirm
-      await tester.enterText(
-        find.byKey(const ValueKey('refund-order-reason-field')),
-        'Wrong order served',
-      );
-      await tester.tap(find.byKey(const ValueKey('refund-order-confirm-button')));
-      await tester.pumpAndSettle();
+        // Enter reason and confirm
+        await tester.enterText(
+          find.byKey(const ValueKey('refund-order-reason-field')),
+          'Wrong order served',
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('refund-order-confirm-button')),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('refund-order-confirm-dialog')), findsNothing);
-      expect(
-        find.text('Payment for order ORD-00010 has been refunded.'),
-        findsOneWidget,
-      );
-      // Order remains in Closed tab, badge flips to Refunded, button hides
-      expect(find.text('T-010'), findsOneWidget);
-      expect(find.byKey(const ValueKey('detail-payment-badge-refunded')), findsOneWidget);
-      expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
-    });
+        expect(
+          find.byKey(const ValueKey('refund-order-confirm-dialog')),
+          findsNothing,
+        );
+        expect(
+          find.text('Payment for order ORD-00010 has been refunded.'),
+          findsOneWidget,
+        );
+        // Order remains in Closed tab, badge flips to Refunded, button hides
+        expect(find.text('T-010'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('detail-payment-badge-refunded')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-refund-button')),
+          findsNothing,
+        );
+      },
+    );
   });
 }

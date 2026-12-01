@@ -62,8 +62,7 @@ RecentOrderTab resolveOrderTab({
 
   final isCancelled =
       normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED';
-  final isVoided =
-      normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED';
+  final isVoided = normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED';
   final isCompleted =
       normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER';
 

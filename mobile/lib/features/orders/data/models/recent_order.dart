@@ -152,9 +152,7 @@ class RecentOrder {
         DateTime.now();
 
     final confirmedAt = _parseDateTime(
-      json['confirmed_at'] ??
-          json['confirmedAt'] ??
-          json['order_confirmed_at'],
+      json['confirmed_at'] ?? json['confirmedAt'] ?? json['order_confirmed_at'],
     );
     final completedAt = _parseDateTime(
       json['completed_at'] ?? json['completedAt'],
