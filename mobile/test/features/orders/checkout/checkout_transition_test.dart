@@ -39,7 +39,7 @@ RecentOrder _sampleUnpaidOrder() {
 void main() {
   group('Recent Orders <-> Checkout route transitions', () {
     testWidgets(
-      'animates forward from Recent Orders to Checkout and reverses cleanly back',
+      'WT-MOB-CHECKOUT-TRANS-001 animates forward from Recent Orders to Checkout and reverses cleanly back',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -94,7 +94,7 @@ void main() {
     );
 
     testWidgets(
-      'respects MediaQuery disableAnimations when transitioning between Recent Orders and Checkout',
+      'WT-MOB-CHECKOUT-TRANS-002 respects MediaQuery disableAnimations when transitioning between Recent Orders and Checkout',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;

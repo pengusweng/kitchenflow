@@ -25,7 +25,7 @@ void main() {
     );
 
     testWidgets(
-      'groups multi-brand items by menuItemId in preferred brand order with subtotals',
+      'WT-MOB-ORDERS-BRAND-001 groups multi-brand items by menuItemId in preferred brand order with subtotals',
       (tester) async {
         const lookup = MenuItemBrandLookup(
           byMenuItemId: {
@@ -107,7 +107,7 @@ void main() {
     );
 
     testWidgets(
-      'places unresolved items in Other Items when at least one brand is resolved',
+      'WT-MOB-ORDERS-BRAND-002 places unresolved items in Other Items when at least one brand is resolved',
       (tester) async {
         const lookup = MenuItemBrandLookup(
           byMenuItemId: {'mi-gc-1': gamcheon},
@@ -150,7 +150,7 @@ void main() {
     );
 
     testWidgets(
-      'renders flat list without brand header when no brand metadata is available',
+      'WT-MOB-ORDERS-BRAND-003 renders flat list without brand header when no brand metadata is available',
       (tester) async {
         const items = [
           RecentOrderItem(
@@ -174,7 +174,7 @@ void main() {
       },
     );
 
-    test('RecentOrderItem.fromApiJson parses nested menu_item.brand metadata', () {
+    test('UT-MOB-ORDERS-BRAND-001 RecentOrderItem.fromApiJson parses nested menu_item.brand metadata', () {
       final item = RecentOrderItem.fromApiJson({
         'order_item_id': 'oi-1',
         'menu_item_id': 'mi-1',

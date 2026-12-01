@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
@@ -15,13 +14,14 @@ import 'recent_order_metadata_card.dart';
 /// - Metadata bar (Operational status, Channel, plus optional order notes / cancellation reason)
 /// - Line item breakdown grouped by brand with indented modifiers and special notes
 /// - Pinned financial total breakdown and Proceed to Payment CTA
-class RecentOrderDetailPane extends ConsumerWidget {
+class RecentOrderDetailPane extends StatelessWidget {
   const RecentOrderDetailPane({
     super.key,
     required this.order,
     this.onBack,
     this.onOpenDrawer,
     this.showProceedToPayment,
+    this.brandLookup = MenuItemBrandLookup.empty,
   });
 
   final RecentOrder? order;
@@ -32,11 +32,11 @@ class RecentOrderDetailPane extends ConsumerWidget {
   /// Defaults to [RecentOrder.isEligibleForPayment] when omitted.
   final bool? showProceedToPayment;
 
+  /// Optional lookup table for grouping order items by brand.
+  final MenuItemBrandLookup brandLookup;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final brandLookup =
-        ref.watch(menuItemBrandLookupProvider).asData?.value ??
-        MenuItemBrandLookup.empty;
+  Widget build(BuildContext context) {
     if (order == null) {
       return Container(
         color: KkfcColors.surface,

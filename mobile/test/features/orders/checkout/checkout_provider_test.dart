@@ -181,17 +181,25 @@ void main() {
         final order = _createTestOrder(totalCentavos: 4581);
         final notifier = container.read(checkoutProvider(order).notifier);
 
-        // Switch to CARD
+        // Switch to CARD: exact amount is set, requires payment reference before submit
         notifier.setPaymentMethod('CARD');
         var state = container.read(checkoutProvider(order));
         expect(state.selectedPaymentMethod, equals('CARD'));
         expect(state.rawInput, equals('45.81'));
+        expect(state.canSubmit, isFalse);
+
+        notifier.setPaymentReference('AUTH-123456');
+        state = container.read(checkoutProvider(order));
         expect(state.canSubmit, isTrue);
 
-        // Switch to E_WALLET
+        // Switch to E_WALLET: clears stale reference, enables submit once reference entered
         notifier.setPaymentMethod('E_WALLET');
         state = container.read(checkoutProvider(order));
         expect(state.selectedPaymentMethod, equals('E_WALLET'));
+        expect(state.canSubmit, isFalse);
+
+        notifier.setPaymentReference('GCASH-789012');
+        state = container.read(checkoutProvider(order));
         expect(state.canSubmit, isTrue);
       },
     );

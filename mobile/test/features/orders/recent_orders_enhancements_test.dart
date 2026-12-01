@@ -11,7 +11,7 @@ import 'package:mobile/features/orders/screens/orders_screen.dart';
 void main() {
   group('Recent Orders screen enhancements', () {
     testWidgets(
-      'shows Proceed to Payment button ONLY under For Payment tab',
+      'WT-MOB-ORDERS-ENH-001 shows Proceed to Payment button ONLY under For Payment tab',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -44,7 +44,7 @@ void main() {
     );
 
     testWidgets(
-      'displays complete pricing details including modifier add-ons, line totals, VAT exempt, and discount type',
+      'WT-MOB-ORDERS-ENH-002 displays complete pricing details including modifier add-ons, line totals, VAT exempt, and discount type',
       (tester) async {
         final order = RecentOrder(
           id: 'ord-priced-1',
@@ -103,7 +103,7 @@ void main() {
     );
 
     testWidgets(
-      'burgers the left master panel into a slide-in drawer on vertical screens',
+      'WT-MOB-ORDERS-ENH-003 burgers the left master panel into a slide-in drawer on vertical screens',
       (tester) async {
         // Vertical portrait screen (e.g., tablet portrait or phone)
         tester.view.physicalSize = const Size(600, 1000);

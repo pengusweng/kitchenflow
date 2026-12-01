@@ -55,7 +55,7 @@ RecentOrder _uuidOrder() {
 
 void main() {
   group('Checkout backend error display & change_amount parsing', () {
-    test('parses change_amount from both String (Prisma Decimal) and num', () async {
+    test('UT-MOB-CHECKOUT-ERROR-001 parses change_amount from both String (Prisma Decimal) and num', () async {
       final order = _uuidOrder();
 
       final stringRepo = _StubCheckoutRepository(
@@ -88,7 +88,7 @@ void main() {
     });
 
     testWidgets(
-      'displays inline error banner when backend rejects payment and allows dismissing it',
+      'WT-MOB-CHECKOUT-ERROR-001 displays inline error banner when backend rejects payment and allows dismissing it',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;

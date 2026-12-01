@@ -76,7 +76,7 @@ void main() {
         expect(find.byType(CheckoutKeypadPane), findsOneWidget);
         expect(find.byKey(const ValueKey('checkout-receipt-pane')), findsOneWidget);
         expect(find.byKey(const ValueKey('checkout-order-title')), findsOneWidget);
-        expect(find.text('Order 1001-16329 >'), findsOneWidget);
+        expect(find.text('Order 1001-16329'), findsOneWidget);
         expect(find.text('Pick Up'), findsWidgets);
 
         // Verify wave accents on background and navy header

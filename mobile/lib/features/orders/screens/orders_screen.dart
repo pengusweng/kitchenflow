@@ -6,6 +6,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_order_detail_pane.dart';
 import 'package:mobile/features/orders/presentation/widgets/recent_orders_master_pane.dart';
+import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
@@ -57,6 +58,9 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     final isVertical = size.width < _kWideBreakpoint || size.height > size.width;
     final isWide = !isVertical;
     final state = ref.watch(recentOrdersProvider);
+    final brandLookup =
+        ref.watch(menuItemBrandLookupProvider).asData?.value ??
+        MenuItemBrandLookup.empty;
     final selectedOrder = state.selectedOrder;
     final showProceedToPayment =
         state.selectedTab == RecentOrderTab.forPayment &&
@@ -129,6 +133,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                 child: RecentOrderDetailPane(
                                   order: selectedOrder,
                                   showProceedToPayment: showProceedToPayment,
+                                  brandLookup: brandLookup,
                                 ),
                               ),
                             ),
@@ -153,6 +158,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         child: RecentOrderDetailPane(
                           order: selectedOrder,
                           showProceedToPayment: showProceedToPayment,
+                          brandLookup: brandLookup,
                           onOpenDrawer: () =>
                               _scaffoldKey.currentState?.openDrawer(),
                         ),

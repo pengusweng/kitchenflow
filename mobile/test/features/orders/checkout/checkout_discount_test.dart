@@ -86,7 +86,7 @@ RecentOrder _buildUuidOrder() {
 void main() {
   group('Checkout Deferred Discount Flow', () {
     testWidgets(
-      'stages, changes, and removes discount locally, then commits POST /discount right before POST /payment',
+      'WT-MOB-CHECKOUT-DISCOUNT-001 stages, changes, and removes discount locally, then commits POST /discount right before POST /payment',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -222,7 +222,7 @@ void main() {
     );
 
     testWidgets(
-      'aborts payment and displays inline error banner if POST /discount fails on commit',
+      'WT-MOB-CHECKOUT-DISCOUNT-002 aborts payment and displays inline error banner if POST /discount fails on commit',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -291,7 +291,7 @@ void main() {
     );
 
     testWidgets(
-      'burgers the left receipt pane into a slide-in drawer on vertical screens',
+      'WT-MOB-CHECKOUT-DISCOUNT-003 burgers the left receipt pane into a slide-in drawer on vertical screens',
       (tester) async {
         tester.view.physicalSize = const Size(600, 1000);
         tester.view.devicePixelRatio = 1.0;
@@ -322,7 +322,7 @@ void main() {
       },
     );
 
-    test('PwdIdInputFormatter auto-hyphenates PSGC format and caps at 16 digits', () {
+    test('UT-MOB-CHECKOUT-DISCOUNT-001 PwdIdInputFormatter auto-hyphenates PSGC format and caps at 16 digits', () {
       expect(formatPwdIdDigits('13'), '13');
       expect(formatPwdIdDigits('137'), '13-7');
       expect(formatPwdIdDigits('137604'), '13-7604');
@@ -344,7 +344,7 @@ void main() {
     });
 
     testWidgets(
-      'blocks applying PWD discount until ID matches RR-PPMM-BBB-NNNNNNN (5-7 trailing digits)',
+      'WT-MOB-CHECKOUT-DISCOUNT-004 blocks applying PWD discount until ID matches RR-PPMM-BBB-NNNNNNN (5-7 trailing digits)',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -394,7 +394,7 @@ void main() {
     );
 
     test(
-      'SeniorCitizenIdInputFormatter auto-prefixes OSCA-, auto-hyphenates, and validates 5-7 trailing digits',
+      'UT-MOB-CHECKOUT-DISCOUNT-002 SeniorCitizenIdInputFormatter auto-prefixes OSCA-, auto-hyphenates, and validates 5-7 trailing digits',
       () {
         expect(formatSeniorCitizenId(''), '');
         expect(formatSeniorCitizenId('o'), 'O');
@@ -421,7 +421,7 @@ void main() {
     );
 
     testWidgets(
-      'blocks applying Senior Citizen discount until OSCA ID matches OSCA-YYYY-NNNNNN (5-7 trailing digits)',
+      'WT-MOB-CHECKOUT-DISCOUNT-005 blocks applying Senior Citizen discount until OSCA ID matches OSCA-YYYY-NNNNNN (5-7 trailing digits)',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
