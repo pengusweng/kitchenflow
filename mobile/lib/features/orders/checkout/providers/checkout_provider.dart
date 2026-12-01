@@ -61,6 +61,9 @@ class CheckoutState {
     this.changeGivenCentavos,
     this.vatExemptCentavos,
     this.appliedDiscountType,
+    this.appliedDiscountIdNumber,
+    this.appliedDiscountHolderName,
+    this.isDiscountPersisted = false,
   });
 
   final RecentOrder order;
@@ -74,6 +77,13 @@ class CheckoutState {
   final int? changeGivenCentavos;
   final int? vatExemptCentavos;
   final CheckoutDiscountType? appliedDiscountType;
+  final String? appliedDiscountIdNumber;
+  final String? appliedDiscountHolderName;
+
+  /// True if a discount is already persisted on the backend (either loaded on
+  /// the order initially or committed during payment). When false, the cashier
+  /// can freely change or remove the staged discount before paying.
+  final bool isDiscountPersisted;
 
   /// Whether a discount is already applied to this order.
   bool get hasDiscount =>
@@ -130,7 +140,11 @@ class CheckoutState {
     bool clearError = false,
     int? changeGivenCentavos,
     int? vatExemptCentavos,
+    bool clearDiscount = false,
     CheckoutDiscountType? appliedDiscountType,
+    String? appliedDiscountIdNumber,
+    String? appliedDiscountHolderName,
+    bool? isDiscountPersisted,
   }) {
     return CheckoutState(
       order: order ?? this.order,
@@ -145,8 +159,20 @@ class CheckoutState {
       isSuccessful: isSuccessful ?? this.isSuccessful,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       changeGivenCentavos: changeGivenCentavos ?? this.changeGivenCentavos,
-      vatExemptCentavos: vatExemptCentavos ?? this.vatExemptCentavos,
-      appliedDiscountType: appliedDiscountType ?? this.appliedDiscountType,
+      vatExemptCentavos:
+          clearDiscount ? null : (vatExemptCentavos ?? this.vatExemptCentavos),
+      appliedDiscountType: clearDiscount
+          ? null
+          : (appliedDiscountType ?? this.appliedDiscountType),
+      appliedDiscountIdNumber: clearDiscount
+          ? null
+          : (appliedDiscountIdNumber ?? this.appliedDiscountIdNumber),
+      appliedDiscountHolderName: clearDiscount
+          ? null
+          : (appliedDiscountHolderName ?? this.appliedDiscountHolderName),
+      isDiscountPersisted: clearDiscount
+          ? false
+          : (isDiscountPersisted ?? this.isDiscountPersisted),
     );
   }
 }
@@ -163,7 +189,15 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
 
   @override
   CheckoutState build() {
-    return CheckoutState(order: order);
+    final alreadyDiscounted =
+        (order.discountAmountCentavos != null &&
+            order.discountAmountCentavos! > 0) ||
+        (order.vatExemptCentavos != null && order.vatExemptCentavos! > 0);
+    return CheckoutState(
+      order: order,
+      vatExemptCentavos: order.vatExemptCentavos,
+      isDiscountPersisted: alreadyDiscounted,
+    );
   }
 
   void pressDigit(String digit) {
@@ -257,15 +291,19 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     return (parsed * 100).round();
   }
 
-  /// Applies a discount via `POST /orders/:orderId/discount` and updates the
-  /// order's subtotal/discount/total in state. Returns `null` on success, or an
-  /// error message string on failure.
+  /// Stages a discount locally on the checkout screen so the cashier can freely
+  /// pick, change, or remove it before committing. The actual
+  /// `POST /orders/:orderId/discount` call is sent right before payment in
+  /// [processPayment]. Returns `null` on success, or a validation error string.
   Future<String?> applyDiscount({
     required CheckoutDiscountType discountType,
     required String idNumber,
     required String holderName,
   }) async {
-    if (state.isProcessing || state.isApplyingDiscount || state.isSuccessful) {
+    if (state.isProcessing ||
+        state.isApplyingDiscount ||
+        state.isSuccessful ||
+        state.isDiscountPersisted) {
       return null;
     }
 
@@ -278,73 +316,83 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
       return 'Holder name must not be blank.';
     }
 
-    state = state.copyWith(isApplyingDiscount: true, clearError: true);
-
-    final repo = ref.read(checkoutRepositoryProvider);
     final currentOrder = state.order;
-    final orderId = currentOrder.id;
     final baseSubtotal =
         currentOrder.subtotalCentavos ?? currentOrder.totalCentavos;
+    final calc = calculateStatutoryDiscount(baseSubtotal);
 
-    try {
-      int vatExemptCentavos;
-      int discountCentavos;
-      int newTotalCentavos;
+    final updatedOrder = currentOrder.copyWith(
+      subtotalCentavos: baseSubtotal,
+      vatExemptCentavos: calc.vatExemptCentavos,
+      discountAmountCentavos: calc.discountCentavos,
+      discountType: discountType.apiValue,
+      totalCentavos: calc.totalCentavos,
+    );
 
-      // In offline / preview / demo fixtures where orderId is not a backend UUID
-      if (orderId.isEmpty ||
-          !orderId.contains('-') ||
-          orderId.startsWith('ord-')) {
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        final calc = calculateStatutoryDiscount(baseSubtotal);
-        vatExemptCentavos = calc.vatExemptCentavos;
-        discountCentavos = calc.discountCentavos;
-        newTotalCentavos = calc.totalCentavos;
-      } else {
-        final result = await repo.applyDiscount(
-          orderId: orderId,
-          discountType: discountType.apiValue,
-          idNumber: trimmedId,
-          holderName: trimmedHolder,
-        );
-        final fallback = calculateStatutoryDiscount(baseSubtotal);
-        vatExemptCentavos =
-            parseCentavos(
-              result['vat_exempt_amount'] ?? result['vatExemptAmount'],
-            ) ??
-            fallback.vatExemptCentavos;
-        discountCentavos =
-            parseCentavos(
-              result['discount_amount'] ?? result['discountAmount'],
-            ) ??
-            fallback.discountCentavos;
-        newTotalCentavos =
-            parseCentavos(result['total']) ?? fallback.totalCentavos;
-      }
+    state = state.copyWith(
+      order: updatedOrder,
+      vatExemptCentavos: calc.vatExemptCentavos,
+      appliedDiscountType: discountType,
+      appliedDiscountIdNumber: trimmedId,
+      appliedDiscountHolderName: trimmedHolder,
+      isDiscountPersisted: false,
+      clearError: true,
+      rawInput: state.selectedPaymentMethod != 'CASH'
+          ? (calc.totalCentavos / 100).toStringAsFixed(2)
+          : state.rawInput,
+    );
+    return null;
+  }
 
-      final updatedOrder = currentOrder.copyWith(
-        subtotalCentavos: baseSubtotal,
-        discountAmountCentavos: discountCentavos,
-        totalCentavos: newTotalCentavos,
-      );
-
-      state = state.copyWith(
-        order: updatedOrder,
-        isApplyingDiscount: false,
-        vatExemptCentavos: vatExemptCentavos,
-        appliedDiscountType: discountType,
-        rawInput: state.selectedPaymentMethod != 'CASH'
-            ? (newTotalCentavos / 100).toStringAsFixed(2)
-            : state.rawInput,
-      );
+  /// Removes a locally staged discount and restores the original subtotal as
+  /// total. Returns `null` on success, or an error message if already persisted.
+  Future<String?> removeDiscount() async {
+    if (state.isProcessing ||
+        state.isApplyingDiscount ||
+        state.isSuccessful ||
+        !state.hasDiscount) {
       return null;
-    } on CheckoutException catch (e) {
-      state = state.copyWith(isApplyingDiscount: false);
-      return e.message;
-    } catch (_) {
-      state = state.copyWith(isApplyingDiscount: false);
-      return 'Discount could not be applied. Please try again.';
     }
+
+    if (state.isDiscountPersisted) {
+      return 'This discount is already saved on the server and cannot be removed.';
+    }
+
+    final currentOrder = state.order;
+    final restoredTotal =
+        currentOrder.subtotalCentavos ?? currentOrder.totalCentavos;
+
+    final updatedOrder = RecentOrder(
+      id: currentOrder.id,
+      brandId: currentOrder.brandId,
+      brandName: currentOrder.brandName,
+      orderCode: currentOrder.orderCode,
+      ticketNumber: currentOrder.ticketNumber,
+      channel: currentOrder.channel,
+      tableOrPickup: currentOrder.tableOrPickup,
+      tab: currentOrder.tab,
+      orderStatus: currentOrder.orderStatus,
+      statusLabel: currentOrder.statusLabel,
+      totalCentavos: restoredTotal,
+      subtotalCentavos: currentOrder.subtotalCentavos,
+      paymentStatus: currentOrder.paymentStatus,
+      notes: currentOrder.notes,
+      cancellationReason: currentOrder.cancellationReason,
+      confirmedAt: currentOrder.confirmedAt,
+      createdAt: currentOrder.createdAt,
+      items: currentOrder.items,
+      hasLoadedDetails: currentOrder.hasLoadedDetails,
+    );
+
+    state = state.copyWith(
+      order: updatedOrder,
+      clearDiscount: true,
+      clearError: true,
+      rawInput: state.selectedPaymentMethod != 'CASH'
+          ? (restoredTotal / 100).toStringAsFixed(2)
+          : state.rawInput,
+    );
+    return null;
   }
 
   Future<bool> processPayment() async {
@@ -355,9 +403,6 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     final repo = ref.read(checkoutRepositoryProvider);
     final orderId = state.order.id;
     final method = state.selectedPaymentMethod;
-    final amountTendered = method == 'CASH'
-        ? (state.amountTenderedCentavos / 100.0)
-        : (state.order.totalCentavos / 100.0);
 
     try {
       // In offline / preview / demo fixtures where orderId is not a backend UUID
@@ -371,10 +416,61 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
         state = state.copyWith(
           isProcessing: false,
           isSuccessful: true,
+          isDiscountPersisted: state.hasDiscount,
           changeGivenCentavos: change,
         );
         return true;
       }
+
+      // 1. If a discount is staged locally, commit it via POST /orders/:orderId/discount first.
+      if (!state.isDiscountPersisted &&
+          state.appliedDiscountType != null &&
+          (state.appliedDiscountIdNumber?.trim().isNotEmpty ?? false) &&
+          (state.appliedDiscountHolderName?.trim().isNotEmpty ?? false)) {
+        final discountResult = await repo.applyDiscount(
+          orderId: orderId,
+          discountType: state.appliedDiscountType!.apiValue,
+          idNumber: state.appliedDiscountIdNumber!.trim(),
+          holderName: state.appliedDiscountHolderName!.trim(),
+        );
+
+        final currentOrder = state.order;
+        final baseSubtotal =
+            currentOrder.subtotalCentavos ?? currentOrder.totalCentavos;
+        final fallback = calculateStatutoryDiscount(baseSubtotal);
+        final serverVatExempt =
+            parseCentavos(
+              discountResult['vat_exempt_amount'] ??
+                  discountResult['vatExemptAmount'],
+            ) ??
+            fallback.vatExemptCentavos;
+        final serverDiscount =
+            parseCentavos(
+              discountResult['discount_amount'] ??
+                  discountResult['discountAmount'],
+            ) ??
+            fallback.discountCentavos;
+        final serverTotal =
+            parseCentavos(discountResult['total']) ?? fallback.totalCentavos;
+
+        // Mark persisted immediately so a retryable payment failure never re-POSTs the discount.
+        state = state.copyWith(
+          order: currentOrder.copyWith(
+            subtotalCentavos: baseSubtotal,
+            vatExemptCentavos: serverVatExempt,
+            discountAmountCentavos: serverDiscount,
+            discountType: state.appliedDiscountType!.apiValue,
+            totalCentavos: serverTotal,
+          ),
+          vatExemptCentavos: serverVatExempt,
+          isDiscountPersisted: true,
+        );
+      }
+
+      // 2. Record payment via POST /orders/:orderId/payment using the confirmed total.
+      final amountTendered = method == 'CASH'
+          ? (state.amountTenderedCentavos / 100.0)
+          : (state.order.totalCentavos / 100.0);
 
       final result = await repo.processPayment(
         orderId: orderId,

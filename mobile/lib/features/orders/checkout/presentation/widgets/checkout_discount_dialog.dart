@@ -13,23 +13,40 @@ typedef ApplyDiscountCallback =
       required String holderName,
     });
 
+typedef RemoveDiscountCallback = Future<String?> Function();
+
 /// Modal dialog presenting available statutory discount options (Senior Citizen,
 /// PWD), collecting the required ID number and holder name, and submitting to
-/// `POST /orders/:orderId/discount`.
+/// `POST /orders/:orderId/discount` (or removing/changing an existing discount).
 class CheckoutDiscountDialog extends StatefulWidget {
   const CheckoutDiscountDialog({
     super.key,
     required this.subtotalCentavos,
     required this.onApply,
+    this.onRemove,
+    this.hasExistingDiscount = false,
+    this.initialDiscountType,
+    this.initialIdNumber,
+    this.initialHolderName,
   });
 
   final int subtotalCentavos;
   final ApplyDiscountCallback onApply;
+  final RemoveDiscountCallback? onRemove;
+  final bool hasExistingDiscount;
+  final CheckoutDiscountType? initialDiscountType;
+  final String? initialIdNumber;
+  final String? initialHolderName;
 
   static Future<bool?> show(
     BuildContext context, {
     required int subtotalCentavos,
     required ApplyDiscountCallback onApply,
+    RemoveDiscountCallback? onRemove,
+    bool hasExistingDiscount = false,
+    CheckoutDiscountType? initialDiscountType,
+    String? initialIdNumber,
+    String? initialHolderName,
   }) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
@@ -45,6 +62,11 @@ class CheckoutDiscountDialog extends StatefulWidget {
         return CheckoutDiscountDialog(
           subtotalCentavos: subtotalCentavos,
           onApply: onApply,
+          onRemove: onRemove,
+          hasExistingDiscount: hasExistingDiscount,
+          initialDiscountType: initialDiscountType,
+          initialIdNumber: initialIdNumber,
+          initialHolderName: initialHolderName,
         );
       },
       transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
@@ -103,8 +125,13 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
   @override
   void initState() {
     super.initState();
-    _idNumberController = TextEditingController();
-    _holderNameController = TextEditingController();
+    _selectedType = widget.initialDiscountType;
+    _idNumberController = TextEditingController(
+      text: widget.initialIdNumber ?? '',
+    );
+    _holderNameController = TextEditingController(
+      text: widget.initialHolderName ?? '',
+    );
   }
 
   @override
@@ -135,6 +162,29 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
       holderName: _holderNameController.text.trim(),
     );
 
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _isSubmitting = false;
+        _errorMessage = error;
+      });
+      return;
+    }
+
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _handleRemove() async {
+    final onRemove = widget.onRemove;
+    if (onRemove == null || _isSubmitting) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    final error = await onRemove();
     if (!mounted) return;
 
     if (error != null) {
@@ -192,10 +242,12 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                       ),
                     ),
                     const SizedBox(width: KkfcSpace.s12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Select Discount',
-                        style: TextStyle(
+                        widget.hasExistingDiscount
+                            ? 'Change or Remove Discount'
+                            : 'Select Discount',
+                        style: const TextStyle(
                           fontFamily: KkfcFonts.ibmPlexSans,
                           fontSize: KkfcTextSizes.textLg,
                           fontWeight: FontWeight.w700,
@@ -222,6 +274,38 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                     isSelected: selectedType == type,
                     previewTotalCentavos: preview.totalCentavos,
                     reduceMotion: reduceMotion,
+                  ),
+                  const SizedBox(height: KkfcSpace.s8),
+                ],
+
+                // Remove Discount button directly below the discount options
+                if (widget.hasExistingDiscount && widget.onRemove != null) ...[
+                  OutlinedButton.icon(
+                    key: const ValueKey('checkout-discount-remove-button'),
+                    onPressed: _isSubmitting ? null : _handleRemove,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: KkfcColors.danger,
+                      backgroundColor: KkfcColors.dangerBg,
+                      side: const BorderSide(
+                        color: KkfcColors.dangerBorder,
+                        width: KkfcBorderWidth.thin,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KkfcSpace.s12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(KkfcRadius.md),
+                      ),
+                    ),
+                    icon: const Icon(Icons.delete_outline, size: 18.0),
+                    label: const Text(
+                      'Remove Discount',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textSm,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: KkfcSpace.s8),
                 ],
@@ -440,9 +524,11 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                                 color: Colors.white,
                               ),
                             )
-                          : const Text(
-                              'Apply Discount',
-                              style: TextStyle(
+                          : Text(
+                              widget.hasExistingDiscount
+                                  ? 'Update Discount'
+                                  : 'Apply Discount',
+                              style: const TextStyle(
                                 fontFamily: KkfcFonts.ibmPlexSans,
                                 fontWeight: FontWeight.w700,
                               ),

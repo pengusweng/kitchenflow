@@ -33,9 +33,8 @@ class CheckoutScreen extends ConsumerStatefulWidget {
   ConsumerState<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
-class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final RecentOrder _effectiveOrder;
   Animation<double>? _routeAnimation;
   CurvedAnimation? _keypadCurve;
@@ -43,7 +42,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this, initialIndex: 1);
     _effectiveOrder = widget.order ?? _createFallbackSampleOrder();
   }
 
@@ -67,7 +65,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   @override
   void dispose() {
     _keypadCurve?.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -207,11 +204,36 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final isVertical = size.width < 720 || size.height > size.width;
     final checkoutState = ref.watch(checkoutProvider(_effectiveOrder));
     final displayOrder = checkoutState.order;
 
+    final orderLabel = displayOrder.orderCode.isNotEmpty
+        ? (displayOrder.orderCode.startsWith('Order')
+            ? displayOrder.orderCode
+            : 'Order ${displayOrder.orderCode}')
+        : 'Order ${displayOrder.ticketNumber}';
+
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: KkfcColors.canvas,
+      drawer: isVertical
+          ? Drawer(
+              key: const ValueKey('checkout-receipt-drawer'),
+              width: (size.width * 0.88).clamp(300.0, 420.0),
+              backgroundColor: KkfcColors.surface,
+              child: SafeArea(
+                child: CheckoutReceiptPane(
+                  order: displayOrder,
+                  vatExemptCentavos: checkoutState.vatExemptCentavos,
+                  appliedDiscountLabel:
+                      checkoutState.appliedDiscountType?.label,
+                  onBack: _handleBack,
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: Stack(
           children: [
@@ -221,8 +243,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
             // Main responsive layout
             LayoutBuilder(
               builder: (context, constraints) {
-                // Tablet / desktop widescreen layout (split 2 panes)
-                if (constraints.maxWidth >= 720) {
+                // Landscape tablet / desktop widescreen layout (split 2 panes)
+                if (!isVertical) {
                   return Row(
                     children: [
                       // Left Pane: Receipt Breakdown (~380-420px width)
@@ -262,39 +284,71 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
                   );
                 }
 
-                // Mobile narrow screen layout (Tabbed or toggleable)
+                // Vertical / portrait layout: keypad is primary, receipt pane is burgered in Drawer
                 return Column(
                   children: [
-                    Material(
-                      color: KkfcColors.surface,
-                      child: TabBar(
-                        controller: _tabController,
-                        indicatorColor: KkfcColors.action,
-                        indicatorWeight: 3.0,
-                        labelColor: KkfcColors.ink,
-                        unselectedLabelColor: KkfcColors.ink3,
-                        tabs: const [
-                          Tab(icon: Icon(Icons.receipt_long), text: 'Receipt'),
-                          Tab(icon: Icon(Icons.calculate), text: 'Keypad / Pay'),
+                    Container(
+                      color: KkfcColors.shell,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KkfcSpace.s8,
+                        vertical: KkfcSpace.s8,
+                      ),
+                      child: Row(
+                        children: [
+                          TextButton.icon(
+                            key: const ValueKey(
+                              'checkout-receipt-drawer-button',
+                            ),
+                            onPressed: () =>
+                                _scaffoldKey.currentState?.openDrawer(),
+                            icon: const Icon(
+                              Icons.menu,
+                              color: Colors.white,
+                              size: 22.0,
+                            ),
+                            label: const Text(
+                              'Receipt',
+                              style: TextStyle(
+                                fontFamily: KkfcFonts.ibmPlexSans,
+                                fontSize: KkfcTextSizes.textSm,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              orderLabel,
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: KkfcFonts.ibmPlexSans,
+                                fontSize: KkfcTextSizes.textBase,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('checkout-vertical-back-button'),
+                            tooltip: 'Back to Recent Orders',
+                            onPressed: _handleBack,
+                            icon: const Icon(
+                              Icons.arrow_back,
+                              color: Colors.white,
+                              size: 20.0,
+                            ),
+                          ),
                         ],
                       ),
                     ),
                     Expanded(
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          CheckoutReceiptPane(
-                            order: displayOrder,
-                            vatExemptCentavos: checkoutState.vatExemptCentavos,
-                            appliedDiscountLabel:
-                                checkoutState.appliedDiscountType?.label,
-                            onBack: _handleBack,
-                          ),
-                          CheckoutKeypadPane(
-                            order: _effectiveOrder,
-                            onPaymentSuccess: _handlePaymentSuccess,
-                          ),
-                        ],
+                      child: CheckoutKeypadPane(
+                        order: _effectiveOrder,
+                        onPaymentSuccess: _handlePaymentSuccess,
                       ),
                     ),
                   ],
@@ -308,6 +362,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen>
   }
 
   void _handleBack() {
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
     if (widget.onBack != null) {
       widget.onBack!();
     } else if (context.canPop()) {

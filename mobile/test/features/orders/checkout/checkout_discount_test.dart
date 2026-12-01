@@ -4,21 +4,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
 import 'package:mobile/features/orders/checkout/presentation/pages/checkout_screen.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_receipt_pane.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
-class _RecordingDiscountCheckoutRepository extends CheckoutRepository {
-  _RecordingDiscountCheckoutRepository({
+class _RecordingCheckoutRepository extends CheckoutRepository {
+  _RecordingCheckoutRepository({
     this.discountResponse,
     this.discountError,
+    this.paymentResponse,
   }) : super(Dio());
 
   final Map<String, dynamic>? discountResponse;
   final Object? discountError;
+  final Map<String, dynamic>? paymentResponse;
 
+  final List<String> callLog = [];
   String? lastOrderId;
   String? lastDiscountType;
   String? lastIdNumber;
   String? lastHolderName;
+  double? lastAmountTendered;
 
   @override
   Future<Map<String, dynamic>> applyDiscount({
@@ -27,6 +32,7 @@ class _RecordingDiscountCheckoutRepository extends CheckoutRepository {
     required String idNumber,
     required String holderName,
   }) async {
+    callLog.add('discount');
     lastOrderId = orderId;
     lastDiscountType = discountType;
     lastIdNumber = idNumber;
@@ -34,6 +40,18 @@ class _RecordingDiscountCheckoutRepository extends CheckoutRepository {
 
     if (discountError != null) throw discountError!;
     return discountResponse ?? <String, dynamic>{};
+  }
+
+  @override
+  Future<Map<String, dynamic>> processPayment({
+    required String orderId,
+    required String paymentMethod,
+    required double amountTendered,
+    String? paymentReference,
+  }) async {
+    callLog.add('payment');
+    lastAmountTendered = amountTendered;
+    return paymentResponse ?? {'change_amount': '0.00'};
   }
 }
 
@@ -49,7 +67,8 @@ RecentOrder _buildUuidOrder() {
     statusLabel: 'Completed',
     paymentStatus: 'UNPAID',
     createdAt: DateTime(2026, 12, 1, 13, 0),
-    subtotalCentavos: 11200, // ₱112.00 -> VAT-ex ₱100.00, VAT exempt ₱12.00, 20% off ₱20.00, total ₱80.00
+    subtotalCentavos:
+        11200, // ₱112.00 -> VAT-ex ₱100.00, VAT exempt ₱12.00, 20% off ₱20.00, total ₱80.00
     totalCentavos: 11200,
     items: const [
       RecentOrderItem(
@@ -63,22 +82,23 @@ RecentOrder _buildUuidOrder() {
 }
 
 void main() {
-  group('Checkout Discount Flow', () {
+  group('Checkout Deferred Discount Flow', () {
     testWidgets(
-      'opens discount popup, submits POST /orders/:orderId/discount, and updates left receipt pane',
+      'stages, changes, and removes discount locally, then commits POST /discount right before POST /payment',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        final repo = _RecordingDiscountCheckoutRepository(
+        final repo = _RecordingCheckoutRepository(
           discountResponse: {
             'order_discount_id': 'disc-1',
-            'discount_type': 'SENIOR_CITIZEN',
+            'discount_type': 'PWD',
             'vat_exempt_amount': '12.00',
             'discount_amount': '20.00',
             'total': '80.00',
           },
+          paymentResponse: {'change_amount': '20.00'},
         );
 
         await tester.pumpWidget(
@@ -89,108 +109,73 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Discount button sits next to quick peso denominations
         final discountButton = find.byKey(
           const ValueKey('checkout-discount-button'),
         );
         expect(discountButton, findsOneWidget);
-        expect(find.text('Discount'), findsOneWidget);
 
-        // Open popup
+        // 1. Stage Senior Citizen discount locally
         await tester.tap(discountButton);
         await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const ValueKey('checkout-discount-dialog')),
-          findsOneWidget,
-        );
-        expect(find.text('Senior Citizen'), findsOneWidget);
-        expect(find.text('PWD'), findsOneWidget);
-
-        // Select Senior Citizen option
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-option-senior_citizen')),
         );
         await tester.pumpAndSettle();
 
-        // Enter ID number and holder name
-        final idInput = find.byKey(const ValueKey('checkout-discount-id-input'));
-        final holderInput = find.byKey(
-          const ValueKey('checkout-discount-holder-input'),
-        );
         await tester.enterText(
-          find.descendant(of: idInput, matching: find.byType(TextField)),
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-id-input')),
+            matching: find.byType(TextField),
+          ),
           'OSCA-2026-001234',
         );
         await tester.enterText(
-          find.descendant(of: holderInput, matching: find.byType(TextField)),
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-holder-input')),
+            matching: find.byType(TextField),
+          ),
           'Juan Dela Cruz',
         );
         await tester.pumpAndSettle();
 
-        // Apply discount
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-apply-button')),
         );
         await tester.pumpAndSettle();
 
-        // Dialog closes and repository received exact API payload
-        expect(
-          find.byKey(const ValueKey('checkout-discount-dialog')),
-          findsNothing,
-        );
-        expect(repo.lastOrderId, '11111111-2222-3333-4444-555555555555');
-        expect(repo.lastDiscountType, 'SENIOR_CITIZEN');
-        expect(repo.lastIdNumber, 'OSCA-2026-001234');
-        expect(repo.lastHolderName, 'Juan Dela Cruz');
-
-        // Left receipt pane reflects VAT exempt, discount, and new discounted total/amount due
-        expect(
-          find.byKey(const ValueKey('checkout-vat-exempt-text')),
-          findsOneWidget,
-        );
+        // No network calls yet; left receipt pane already reflects discounted total
+        expect(repo.callLog, isEmpty);
         expect(find.text('-12.00'), findsOneWidget);
+        expect(find.text('-20.00'), findsOneWidget);
+        expect(find.text('80.00'), findsNWidgets(2));
+        expect(find.text('SC Discount'), findsOneWidget);
+
+        // 2. Remove the staged discount locally -> restores ₱112.00
+        await tester.ensureVisible(discountButton);
+        await tester.tap(discountButton);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-remove-button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.callLog, isEmpty);
+        expect(find.text('Discount'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('checkout-discount-text')),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('-20.00'), findsOneWidget);
-        expect(find.text('80.00'), findsNWidgets(2)); // Total & Amount Due
-        expect(find.text('Discounted'), findsOneWidget);
-      },
-    );
+        expect(find.text('112.00'), findsWidgets);
 
-    testWidgets(
-      'shows backend error inline inside discount dialog when request fails',
-      (tester) async {
-        tester.view.physicalSize = const Size(1200, 800);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-
-        final repo = _RecordingDiscountCheckoutRepository(
-          discountError: const CheckoutException(
-            'Order already has a discount.',
-            code: 'ORDER_ALREADY_DISCOUNTED',
-            statusCode: 409,
-          ),
-        );
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [checkoutRepositoryProvider.overrideWithValue(repo)],
-            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
-          ),
-        );
+        // 3. Stage PWD discount locally
+        await tester.ensureVisible(discountButton);
+        await tester.tap(discountButton);
         await tester.pumpAndSettle();
-
-        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
-        await tester.pumpAndSettle();
-
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-option-pwd')),
         );
         await tester.pumpAndSettle();
-
         await tester.enterText(
           find.descendant(
             of: find.byKey(const ValueKey('checkout-discount-id-input')),
@@ -206,22 +191,130 @@ void main() {
           'Maria Clara',
         );
         await tester.pumpAndSettle();
-
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-apply-button')),
         );
         await tester.pumpAndSettle();
 
-        // Dialog stays open and shows backend error
+        expect(repo.callLog, isEmpty);
+        expect(find.text('PWD Discount'), findsOneWidget);
+
+        // 4. Tender ₱100 and tap Complete Cash Tender -> commits POST /discount then POST /payment
+        await tester.tap(find.byKey(const ValueKey('checkout-denom-100')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-submit-payment-button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(repo.callLog, ['discount', 'payment']);
+        expect(repo.lastOrderId, '11111111-2222-3333-4444-555555555555');
+        expect(repo.lastDiscountType, 'PWD');
+        expect(repo.lastIdNumber, 'PWD-2026-999');
+        expect(repo.lastHolderName, 'Maria Clara');
+        expect(repo.lastAmountTendered, 100.0);
+        expect(find.text('Payment Complete'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'aborts payment and displays inline error banner if POST /discount fails on commit',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        final repo = _RecordingCheckoutRepository(
+          discountError: const CheckoutException(
+            'GrabFood orders cannot be discounted.',
+            code: 'DISCOUNT_NOT_ALLOWED_FOR_PLATFORM',
+            statusCode: 400,
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [checkoutRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Stage PWD discount
+        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-option-pwd')),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-id-input')),
+            matching: find.byType(TextField),
+          ),
+          'PWD-2026-999',
+        );
+        await tester.enterText(
+          find.descendant(
+            of: find.byKey(const ValueKey('checkout-discount-holder-input')),
+            matching: find.byType(TextField),
+          ),
+          'Maria Clara',
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-apply-button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Attempt payment
+        await tester.tap(find.byKey(const ValueKey('checkout-denom-100')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-submit-payment-button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Only discount was called; payment was aborted and error is shown inline
+        expect(repo.callLog, ['discount']);
+        expect(find.byKey(const ValueKey('checkout-error-banner')), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('checkout-discount-dialog')),
+          find.text('GrabFood orders cannot be discounted.'),
           findsOneWidget,
         );
+        expect(find.text('Payment Complete'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'burgers the left receipt pane into a slide-in drawer on vertical screens',
+      (tester) async {
+        tester.view.physicalSize = const Size(600, 1000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CheckoutReceiptPane), findsNothing);
+        final burgerButton = find.byKey(
+          const ValueKey('checkout-receipt-drawer-button'),
+        );
+        expect(burgerButton, findsOneWidget);
+
+        await tester.tap(burgerButton);
+        await tester.pumpAndSettle();
+
         expect(
-          find.byKey(const ValueKey('checkout-discount-error-banner')),
+          find.byKey(const ValueKey('checkout-receipt-drawer')),
           findsOneWidget,
         );
-        expect(find.text('Order already has a discount.'), findsOneWidget);
+        expect(find.byType(CheckoutReceiptPane), findsOneWidget);
+        expect(find.text('Chicken Inasal'), findsOneWidget);
       },
     );
   });

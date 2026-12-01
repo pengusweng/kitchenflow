@@ -9,7 +9,6 @@ import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_nu
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_tender_display.dart';
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
-import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
 /// Right pane of the Checkout screen providing calculator tender controls,
@@ -361,9 +360,13 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
   ) async {
     final subtotalCentavos =
         state.order.subtotalCentavos ?? state.order.totalCentavos;
-    final applied = await CheckoutDiscountDialog.show(
+    await CheckoutDiscountDialog.show(
       context,
       subtotalCentavos: subtotalCentavos,
+      hasExistingDiscount: state.hasDiscount,
+      initialDiscountType: state.appliedDiscountType,
+      initialIdNumber: state.appliedDiscountIdNumber,
+      initialHolderName: state.appliedDiscountHolderName,
       onApply: ({
         required discountType,
         required idNumber,
@@ -374,10 +377,10 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
             idNumber: idNumber,
             holderName: holderName,
           ),
+      onRemove: state.hasDiscount && !state.isDiscountPersisted
+          ? notifier.removeDiscount
+          : null,
     );
-    if (applied == true && mounted) {
-      ref.invalidate(recentOrdersProvider);
-    }
   }
 
   Widget _buildQuickDenominations(
@@ -407,9 +410,15 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
             const SizedBox(width: KkfcSpace.s8),
           ],
           // Discount button next to quick cash denominations
+          // Stays interactive to change/remove while staged locally before payment
           _buildDiscountChip(
             discountApplied: discountApplied,
-            enabled: !discountApplied && !state.isProcessing && !state.isSuccessful,
+            isPersisted: state.isDiscountPersisted,
+            appliedType: state.appliedDiscountType,
+            enabled:
+                !state.isDiscountPersisted &&
+                !state.isProcessing &&
+                !state.isSuccessful,
             onTap: () => _openDiscountDialog(state, notifier),
           ),
         ],
@@ -419,6 +428,8 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
 
   Widget _buildDiscountChip({
     required bool discountApplied,
+    required bool isPersisted,
+    CheckoutDiscountType? appliedType,
     required bool enabled,
     required VoidCallback onTap,
   }) {
@@ -428,6 +439,13 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
         discountApplied ? KkfcColors.successBorder : KkfcColors.action;
     final fgColor =
         discountApplied ? KkfcColors.success : KkfcColors.actionInk;
+    final chipText = discountApplied
+        ? switch (appliedType) {
+            CheckoutDiscountType.seniorCitizen => 'SC Discount',
+            CheckoutDiscountType.pwd => 'PWD Discount',
+            null => 'Discounted',
+          }
+        : 'Discount';
 
     return Material(
       color: Colors.transparent,
@@ -459,14 +477,16 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
               children: [
                 Icon(
                   discountApplied
-                      ? Icons.check_circle_outline
+                      ? (isPersisted
+                            ? Icons.check_circle_outline
+                            : Icons.edit_outlined)
                       : Icons.local_offer_outlined,
                   size: 16.0,
                   color: fgColor,
                 ),
                 const SizedBox(width: KkfcSpace.s4),
                 Text(
-                  discountApplied ? 'Discounted' : 'Discount',
+                  chipText,
                   style: TextStyle(
                     fontFamily: KkfcFonts.ibmPlexSans,
                     fontSize: KkfcTextSizes.textSm,
