@@ -63,34 +63,47 @@ class FailQcSendToReworkDialog extends ConsumerStatefulWidget {
 class _FailQcSendToReworkDialogState
     extends ConsumerState<FailQcSendToReworkDialog> {
   late final TextEditingController _reasonController;
-  late final TextEditingController _portionController;
+  late int _portionNumber;
   String? _errorMessage;
   bool _isSubmitting = false;
+
+  int get _maxPortion =>
+      widget.item != null && widget.item!.quantity > 0
+          ? widget.item!.quantity
+          : 99;
 
   @override
   void initState() {
     super.initState();
     _reasonController = TextEditingController(text: widget.initialReason ?? '');
-    _portionController = TextEditingController(
-      text: widget.initialPortionNumber?.toString() ?? '1',
-    );
+    _portionNumber = (widget.initialPortionNumber ?? 1).clamp(1, _maxPortion);
   }
 
   @override
   void dispose() {
     _reasonController.dispose();
-    _portionController.dispose();
     super.dispose();
+  }
+
+  void _decrementPortion() {
+    if (_isSubmitting || _portionNumber <= 1) return;
+    setState(() {
+      _portionNumber--;
+    });
+  }
+
+  void _incrementPortion() {
+    if (_isSubmitting || _portionNumber >= _maxPortion) return;
+    setState(() {
+      _portionNumber++;
+    });
   }
 
   void _handleTextChanged(String value) {
     if (_errorMessage != null) {
       final trimmed = _reasonController.text.trim();
-      final portion = int.tryParse(_portionController.text.trim());
       if (trimmed.isNotEmpty &&
-          trimmed.length <= FailQcSendToReworkDialog.maxReasonLength &&
-          portion != null &&
-          portion >= 1) {
+          trimmed.length <= FailQcSendToReworkDialog.maxReasonLength) {
         setState(() {
           _errorMessage = null;
         });
@@ -99,23 +112,7 @@ class _FailQcSendToReworkDialogState
   }
 
   Future<void> _handleSubmit() async {
-    final portionText = _portionController.text.trim();
-    final portion = int.tryParse(portionText);
-
-    if (portion == null || portion < 1) {
-      setState(() {
-        _errorMessage = 'Enter a valid portion number (at least 1).';
-      });
-      return;
-    }
-
-    if (widget.item != null && portion > widget.item!.quantity) {
-      setState(() {
-        _errorMessage =
-            'Portion number must not exceed item quantity (${widget.item!.quantity}).';
-      });
-      return;
-    }
+    final portion = _portionNumber;
 
     final reason = _reasonController.text.trim();
     if (reason.isEmpty) {
@@ -194,7 +191,7 @@ class _FailQcSendToReworkDialogState
         constraints: const BoxConstraints(
           maxWidth: FailQcSendToReworkDialog.maxDialogWidth,
         ),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(KkfcSpace.s24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -269,7 +266,7 @@ class _FailQcSendToReworkDialogState
 
               const SizedBox(height: KkfcSpace.s16),
 
-              // 4. Portion Number Field
+              // 4. Portion Number Stepper
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -295,52 +292,70 @@ class _FailQcSendToReworkDialogState
                 ],
               ),
               const SizedBox(height: KkfcSpace.s8),
-              TextField(
-                key: const ValueKey('fail-qc-portion-field'),
-                controller: _portionController,
-                keyboardType: TextInputType.number,
-                onChanged: _handleTextChanged,
-                style: const TextStyle(
-                  fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: KkfcTextSizes.textBase,
-                  color: KkfcColors.ink,
+              Container(
+                key: const ValueKey('fail-qc-portion-stepper'),
+                decoration: BoxDecoration(
+                  color: KkfcColors.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(KkfcRadius.sm),
+                  border: Border.all(
+                    color: KkfcColors.border,
+                    width: KkfcBorderWidth.thin,
+                  ),
                 ),
-                decoration: InputDecoration(
-                  hintText: '1',
-                  hintStyle: const TextStyle(
-                    fontFamily: KkfcFonts.ibmPlexSans,
-                    fontSize: KkfcTextSizes.textBase,
-                    fontWeight: KkfcFontWeights.regular,
-                    color: KkfcColors.ink3,
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: KkfcSpace.s12,
-                    vertical: KkfcSpace.s8,
-                  ),
-                  filled: true,
-                  fillColor: KkfcColors.surface,
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(KkfcRadius.sm),
-                    borderSide: BorderSide(
-                      color:
-                          hasError &&
-                              (_errorMessage?.contains('portion') ?? false)
-                          ? KkfcColors.dangerBorder
-                          : KkfcColors.border,
-                      width: KkfcBorderWidth.thin,
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: KkfcSizing.controlMd,
+                      height: KkfcSizing.controlMd,
+                      child: IconButton(
+                        key: const ValueKey('fail-qc-portion-decrement'),
+                        onPressed: (!_isSubmitting && _portionNumber > 1)
+                            ? _decrementPortion
+                            : null,
+                        icon: Icon(
+                          Icons.remove_rounded,
+                          size: 20,
+                          color: (!_isSubmitting && _portionNumber > 1)
+                              ? KkfcColors.ink
+                              : KkfcColors.ink3.withValues(alpha: 0.4),
+                        ),
+                      ),
                     ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(KkfcRadius.sm),
-                    borderSide: BorderSide(
-                      color:
-                          hasError &&
-                              (_errorMessage?.contains('portion') ?? false)
-                          ? KkfcColors.danger
-                          : KkfcColors.focus,
-                      width: KkfcBorderWidth.thick,
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          '$_portionNumber',
+                          key: const ValueKey('fail-qc-portion-value'),
+                          style: const TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: KkfcTextSizes.textLg,
+                            fontWeight: KkfcFontWeights.bold,
+                            color: KkfcColors.ink,
+                            fontFeatures: tabularNumberFeatures,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    SizedBox(
+                      width: KkfcSizing.controlMd,
+                      height: KkfcSizing.controlMd,
+                      child: IconButton(
+                        key: const ValueKey('fail-qc-portion-increment'),
+                        onPressed:
+                            (!_isSubmitting && _portionNumber < _maxPortion)
+                            ? _incrementPortion
+                            : null,
+                        icon: Icon(
+                          Icons.add_rounded,
+                          size: 20,
+                          color:
+                              (!_isSubmitting && _portionNumber < _maxPortion)
+                              ? KkfcColors.ink
+                              : KkfcColors.ink3.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -478,7 +493,7 @@ class _FailQcSendToReworkDialogState
                                 ),
                               )
                             : const Text(
-                                'Confirm QC failure',
+                                'Fail QC',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontFamily: KkfcFonts.ibmPlexSans,

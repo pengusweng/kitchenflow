@@ -225,10 +225,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                               },
                               child: KeyedSubtree(
                                 key: ValueKey(
-                                  selectedOrder?.id ?? 'empty-detail',
+                                  state.isLoading
+                                      ? 'loading-detail'
+                                      : (selectedOrder?.id ?? 'empty-detail'),
                                 ),
                                 child: RecentOrderDetailPane(
                                   order: selectedOrder,
+                                  isLoading: state.isLoading,
                                   showProceedToPayment: showProceedToPayment,
                                   showVoidOrder: showVoidOrder,
                                   onVoidOrder: selectedOrder == null
@@ -263,9 +266,14 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                         return FadeTransition(opacity: animation, child: child);
                       },
                       child: KeyedSubtree(
-                        key: ValueKey(selectedOrder?.id ?? 'empty-detail'),
+                        key: ValueKey(
+                          state.isLoading
+                              ? 'loading-detail'
+                              : (selectedOrder?.id ?? 'empty-detail'),
+                        ),
                         child: RecentOrderDetailPane(
                           order: selectedOrder,
+                          isLoading: state.isLoading,
                           showProceedToPayment: showProceedToPayment,
                           showVoidOrder: showVoidOrder,
                           onVoidOrder: selectedOrder == null

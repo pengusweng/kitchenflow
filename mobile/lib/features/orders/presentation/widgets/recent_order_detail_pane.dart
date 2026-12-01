@@ -9,6 +9,7 @@ import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider
 
 import 'recent_order_items_list.dart';
 import 'recent_order_metadata_card.dart';
+import 'recent_orders_skeleton.dart';
 
 /// Detail pane for Recent Orders, strictly aligned with the backend Orders API:
 /// - Hero summary (Order code, grand total, table/pickup/platform reference)
@@ -18,7 +19,8 @@ import 'recent_order_metadata_card.dart';
 class RecentOrderDetailPane extends StatelessWidget {
   const RecentOrderDetailPane({
     super.key,
-    required this.order,
+    this.order,
+    this.isLoading = false,
     this.onBack,
     this.onOpenDrawer,
     this.showProceedToPayment,
@@ -32,6 +34,7 @@ class RecentOrderDetailPane extends StatelessWidget {
   });
 
   final RecentOrder? order;
+  final bool isLoading;
   final VoidCallback? onBack;
   final VoidCallback? onOpenDrawer;
 
@@ -62,6 +65,13 @@ class RecentOrderDetailPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return RecentOrderDetailSkeleton(
+        onBack: onBack,
+        onOpenDrawer: onOpenDrawer,
+      );
+    }
+
     if (order == null) {
       return Container(
         color: KkfcColors.surface,

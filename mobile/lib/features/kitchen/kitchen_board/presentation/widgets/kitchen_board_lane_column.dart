@@ -22,6 +22,7 @@ class KitchenBoardLaneColumn extends StatelessWidget {
     this.onTicketAction,
     this.onTicketDetails,
     this.scrollable = true,
+    this.fullBleed = false,
   });
 
   final KitchenBoardLane lane;
@@ -32,6 +33,7 @@ class KitchenBoardLaneColumn extends StatelessWidget {
   final ValueChanged<KitchenBoardTicket>? onTicketAction;
   final ValueChanged<KitchenBoardTicket>? onTicketDetails;
   final bool scrollable;
+  final bool fullBleed;
 
   @override
   Widget build(BuildContext context) {
@@ -104,14 +106,20 @@ class KitchenBoardLaneColumn extends StatelessWidget {
     return Container(
       key: ValueKey('kitchen-lane-${lane.name}'),
       decoration: BoxDecoration(
-        color: KkfcColors.canvasSunken,
-        borderRadius: BorderRadius.circular(KkfcRadius.lg),
+        color: fullBleed ? Colors.transparent : KkfcColors.canvasSunken,
+        borderRadius: fullBleed
+            ? BorderRadius.zero
+            : BorderRadius.circular(KkfcRadius.lg),
       ),
       child: Column(
         mainAxisSize: scrollable ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KitchenBoardLaneHeader(lane: lane, count: tickets.length),
+          KitchenBoardLaneHeader(
+            lane: lane,
+            count: tickets.length,
+            fullBleed: fullBleed,
+          ),
           if (scrollable)
             Expanded(child: animatedBody)
           else

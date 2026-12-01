@@ -178,8 +178,9 @@ void main() {
         expect(repo.fetchCount, greaterThan(initialCount));
         expect(find.byType(OrdersScreen), findsOneWidget);
 
-        // Skeleton loading is actively displayed while completer is pending!
+        // Skeleton loading is actively displayed on both left list and right detail panel while pending
         expect(find.byType(RecentOrdersListSkeleton), findsOneWidget);
+        expect(find.byType(RecentOrderDetailSkeleton), findsOneWidget);
 
         // 3. Complete reload with fresh orders
         final freshOrders = [
@@ -202,10 +203,40 @@ void main() {
         completer.complete(freshOrders);
         await tester.pumpAndSettle();
 
-        // Skeleton is now replaced by loaded orders
+        // Skeletons are now replaced by loaded orders
         expect(find.byType(RecentOrdersListSkeleton), findsNothing);
+        expect(find.byType(RecentOrderDetailSkeleton), findsNothing);
         expect(find.text('#999-RELOAD'), findsOneWidget);
         expect(find.text('Dine In'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-ORDERS-SKEL-005 RecentOrderDetailSkeleton renders shimmer placeholders without overflow on narrow phone screens',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: MaterialApp(
+              home: Scaffold(
+                body: RecentOrderDetailSkeleton(onOpenDrawer: () {}),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(tester.takeException(), isNull);
+        expect(find.bySemanticsLabel('Loading order details'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('recent-order-detail-skeleton')),
+          findsOneWidget,
+        );
       },
     );
   });
