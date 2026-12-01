@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
 /// Discount types supported by `POST /orders/:orderId/discount`.
@@ -16,7 +17,7 @@ enum CheckoutDiscountType {
     apiValue: 'PWD',
     label: 'PWD',
     subtitle: '12% VAT Exempt + 20% Off',
-    idHint: 'e.g. PWD-2026-001234',
+    idHint: 'e.g. 13-7604-000-0000123',
   );
 
   const CheckoutDiscountType({
@@ -311,6 +312,10 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
     final trimmedHolder = holderName.trim();
     if (trimmedId.isEmpty) {
       return 'ID number must not be blank.';
+    }
+    if (discountType == CheckoutDiscountType.pwd &&
+        !isValidPwdIdNumber(trimmedId)) {
+      return 'PWD ID must match RR-PPMM-BBB-NNNNNNN (5–7 trailing digits).';
     }
     if (trimmedHolder.isEmpty) {
       return 'Holder name must not be blank.';

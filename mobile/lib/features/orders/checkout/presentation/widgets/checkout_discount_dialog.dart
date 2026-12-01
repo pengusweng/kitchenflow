@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
@@ -141,11 +142,25 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
     super.dispose();
   }
 
-  bool get _canSubmit =>
-      !_isSubmitting &&
-      _selectedType != null &&
-      _idNumberController.text.trim().isNotEmpty &&
-      _holderNameController.text.trim().isNotEmpty;
+  bool get _isPwd => _selectedType == CheckoutDiscountType.pwd;
+
+  String? get _idValidationError {
+    final value = _idNumberController.text.trim();
+    if (value.isEmpty) return null;
+    if (_isPwd && !isValidPwdIdNumber(value)) {
+      return 'Format: RR-PPMM-BBB-NNNNNNN (5–7 trailing digits)';
+    }
+    return null;
+  }
+
+  bool get _canSubmit {
+    if (_isSubmitting || _selectedType == null) return false;
+    final id = _idNumberController.text.trim();
+    final holder = _holderNameController.text.trim();
+    if (id.isEmpty || holder.isEmpty) return false;
+    if (_isPwd && !isValidPwdIdNumber(id)) return false;
+    return true;
+  }
 
   Future<void> _handleSubmit() async {
     final type = _selectedType;
@@ -392,15 +407,23 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                                 key: const ValueKey(
                                   'checkout-discount-id-input',
                                 ),
-                                label: 'ID Number',
+                                label: _isPwd ? 'PWD ID Number' : 'ID Number',
                                 controller: _idNumberController,
                                 hint: selectedType.idHint,
+                                helperText: _isPwd
+                                    ? 'PSGC format: RR-PPMM-BBB-NNNNNNN (5–7 trailing digits)'
+                                    : null,
+                                errorText: _idValidationError,
+                                hasError: _idValidationError != null,
                                 enabled: !_isSubmitting,
                                 autocorrect: false,
+                                keyboardType: _isPwd
+                                    ? TextInputType.number
+                                    : TextInputType.text,
                                 textInputAction: TextInputAction.next,
-                                inputFormatters: [
-                                  LengthLimitingTextInputFormatter(64),
-                                ],
+                                inputFormatters: _isPwd
+                                    ? const [PwdIdInputFormatter()]
+                                    : [LengthLimitingTextInputFormatter(64)],
                                 onChanged: (_) =>
                                     setState(() => _errorMessage = null),
                               ),
@@ -563,8 +586,22 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
             ? null
             : () {
                 setState(() {
+                  final switchingToPwd =
+                      type == CheckoutDiscountType.pwd &&
+                      _selectedType != CheckoutDiscountType.pwd;
                   _selectedType = type;
                   _errorMessage = null;
+                  if (switchingToPwd && _idNumberController.text.isNotEmpty) {
+                    final formatted = formatPwdIdDigits(
+                      _idNumberController.text,
+                    );
+                    _idNumberController.value = TextEditingValue(
+                      text: formatted,
+                      selection: TextSelection.collapsed(
+                        offset: formatted.length,
+                      ),
+                    );
+                  }
                 });
               },
         borderRadius: BorderRadius.circular(KkfcRadius.md),

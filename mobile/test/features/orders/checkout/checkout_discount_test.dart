@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
 import 'package:mobile/features/orders/checkout/presentation/pages/checkout_screen.dart';
 import 'package:mobile/features/orders/checkout/presentation/widgets/checkout_receipt_pane.dart';
+import 'package:mobile/features/orders/checkout/presentation/widgets/pwd_id_formatter.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
 class _RecordingCheckoutRepository extends CheckoutRepository {
@@ -168,7 +169,7 @@ void main() {
         );
         expect(find.text('112.00'), findsWidgets);
 
-        // 3. Stage PWD discount locally
+        // 3. Stage PWD discount locally with raw digits -> auto-hyphenated to PSGC format
         await tester.ensureVisible(discountButton);
         await tester.tap(discountButton);
         await tester.pumpAndSettle();
@@ -181,7 +182,7 @@ void main() {
             of: find.byKey(const ValueKey('checkout-discount-id-input')),
             matching: find.byType(TextField),
           ),
-          'PWD-2026-999',
+          '1376040000000123',
         );
         await tester.enterText(
           find.descendant(
@@ -191,6 +192,8 @@ void main() {
           'Maria Clara',
         );
         await tester.pumpAndSettle();
+        expect(find.text('13-7604-000-0000123'), findsOneWidget);
+
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-apply-button')),
         );
@@ -210,7 +213,7 @@ void main() {
         expect(repo.callLog, ['discount', 'payment']);
         expect(repo.lastOrderId, '11111111-2222-3333-4444-555555555555');
         expect(repo.lastDiscountType, 'PWD');
-        expect(repo.lastIdNumber, 'PWD-2026-999');
+        expect(repo.lastIdNumber, '13-7604-000-0000123');
         expect(repo.lastHolderName, 'Maria Clara');
         expect(repo.lastAmountTendered, 100.0);
         expect(find.text('Payment Complete'), findsOneWidget);
@@ -252,7 +255,7 @@ void main() {
             of: find.byKey(const ValueKey('checkout-discount-id-input')),
             matching: find.byType(TextField),
           ),
-          'PWD-2026-999',
+          '175307005000018',
         );
         await tester.enterText(
           find.descendant(
@@ -315,6 +318,77 @@ void main() {
         );
         expect(find.byType(CheckoutReceiptPane), findsOneWidget);
         expect(find.text('Chicken Inasal'), findsOneWidget);
+      },
+    );
+
+    test('PwdIdInputFormatter auto-hyphenates PSGC format and caps at 16 digits', () {
+      expect(formatPwdIdDigits('13'), '13');
+      expect(formatPwdIdDigits('137'), '13-7');
+      expect(formatPwdIdDigits('137604'), '13-7604');
+      expect(formatPwdIdDigits('137604000'), '13-7604-000');
+      expect(formatPwdIdDigits('1376040000000123'), '13-7604-000-0000123');
+      expect(formatPwdIdDigits('17-5307-005-000018'), '17-5307-005-000018');
+      // Strips non-digits and ignores digits beyond 16
+      expect(formatPwdIdDigits('ab13cd7604ef000gh0000123999'), '13-7604-000-0000123');
+
+      // Validation accepts 5, 6, and 7 trailing digits
+      expect(isValidPwdIdNumber('13-7604-000-0000123'), isTrue);
+      expect(isValidPwdIdNumber('17-5307-005-000018'), isTrue);
+      expect(isValidPwdIdNumber('17-5307-005-00018'), isTrue);
+
+      // Rejects too few trailing digits, missing segments, or non-digits
+      expect(isValidPwdIdNumber('17-5307-005-0018'), isFalse);
+      expect(isValidPwdIdNumber('13-7604-000'), isFalse);
+      expect(isValidPwdIdNumber('PWD-2026-999'), isFalse);
+    });
+
+    testWidgets(
+      'blocks applying PWD discount until ID matches RR-PPMM-BBB-NNNNNNN (5-7 trailing digits)',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(home: CheckoutScreen(order: _buildUuidOrder())),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-option-pwd')),
+        );
+        await tester.pumpAndSettle();
+
+        final idField = find.descendant(
+          of: find.byKey(const ValueKey('checkout-discount-id-input')),
+          matching: find.byType(TextField),
+        );
+        final holderField = find.descendant(
+          of: find.byKey(const ValueKey('checkout-discount-holder-input')),
+          matching: find.byType(TextField),
+        );
+        final applyBtn = find.byKey(
+          const ValueKey('checkout-discount-apply-button'),
+        );
+
+        // Incomplete PWD ID (only 4 trailing digits) keeps Apply disabled
+        await tester.enterText(idField, '1753070051234');
+        await tester.enterText(holderField, 'Maria Clara');
+        await tester.pumpAndSettle();
+
+        expect(find.text('17-5307-005-1234'), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(applyBtn).enabled, isFalse);
+
+        // 6 trailing digits (specimen format) enables Apply
+        await tester.enterText(idField, '175307005000018');
+        await tester.pumpAndSettle();
+
+        expect(find.text('17-5307-005-000018'), findsOneWidget);
+        expect(tester.widget<ElevatedButton>(applyBtn).enabled, isTrue);
       },
     );
   });
