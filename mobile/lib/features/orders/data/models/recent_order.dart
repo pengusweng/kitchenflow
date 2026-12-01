@@ -21,7 +21,9 @@ class RecentOrder {
     required this.statusLabel,
     required this.totalCentavos,
     this.subtotalCentavos,
+    this.vatExemptCentavos,
     this.discountAmountCentavos,
+    this.discountType,
     this.paymentStatus = 'UNPAID',
     this.notes,
     this.cancellationReason,
@@ -108,10 +110,24 @@ class RecentOrder {
         : (computedTotal > 0 ? computedTotal : fallbackTotal);
 
     final discountMap = json['discount_order'] ?? json['discount'];
+    final vatExemptCentavos = discountMap is Map
+        ? parsePesoToCentavos(
+            discountMap['vat_exempt_amount'] ?? discountMap['vatExemptAmount'],
+          )
+        : null;
     final discountAmountCentavos = discountMap is Map
         ? parsePesoToCentavos(
             discountMap['discount_amount'] ?? discountMap['discountAmount'],
           )
+        : null;
+    final rawDiscountType = discountMap is Map
+        ? (discountMap['discount_type'] ?? discountMap['discountType'])
+            ?.toString()
+            .trim()
+        : null;
+    final discountType =
+        (rawDiscountType != null && rawDiscountType.isNotEmpty)
+        ? rawDiscountType
         : null;
     final parsedSubtotal = parsePesoToCentavos(
       json['subtotal'] ?? json['subtotal_amount'],
@@ -148,7 +164,12 @@ class RecentOrder {
       statusLabel: statusLabel,
       totalCentavos: totalCentavos,
       subtotalCentavos: subtotalCentavos,
+      vatExemptCentavos:
+          (vatExemptCentavos != null && vatExemptCentavos > 0)
+          ? vatExemptCentavos
+          : null,
       discountAmountCentavos: discountAmountCentavos,
+      discountType: discountType,
       paymentStatus: paymentStatus,
       notes: (rawNotes != null && rawNotes.isNotEmpty) ? rawNotes : null,
       cancellationReason:
@@ -174,7 +195,9 @@ class RecentOrder {
   final String statusLabel;
   final int totalCentavos;
   final int? subtotalCentavos;
+  final int? vatExemptCentavos;
   final int? discountAmountCentavos;
+  final String? discountType;
   final String paymentStatus;
   final String? notes;
   final String? cancellationReason;
@@ -222,7 +245,9 @@ class RecentOrder {
     String? statusLabel,
     int? totalCentavos,
     int? subtotalCentavos,
+    int? vatExemptCentavos,
     int? discountAmountCentavos,
+    String? discountType,
     String? paymentStatus,
     String? notes,
     String? cancellationReason,
@@ -244,8 +269,10 @@ class RecentOrder {
       statusLabel: statusLabel ?? this.statusLabel,
       totalCentavos: totalCentavos ?? this.totalCentavos,
       subtotalCentavos: subtotalCentavos ?? this.subtotalCentavos,
+      vatExemptCentavos: vatExemptCentavos ?? this.vatExemptCentavos,
       discountAmountCentavos:
           discountAmountCentavos ?? this.discountAmountCentavos,
+      discountType: discountType ?? this.discountType,
       paymentStatus: paymentStatus ?? this.paymentStatus,
       notes: notes ?? this.notes,
       cancellationReason: cancellationReason ?? this.cancellationReason,

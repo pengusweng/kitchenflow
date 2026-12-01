@@ -16,10 +16,21 @@ import 'recent_order_metadata_card.dart';
 /// - Line item breakdown grouped by brand with indented modifiers and special notes
 /// - Pinned financial total breakdown and Proceed to Payment CTA
 class RecentOrderDetailPane extends ConsumerWidget {
-  const RecentOrderDetailPane({super.key, required this.order, this.onBack});
+  const RecentOrderDetailPane({
+    super.key,
+    required this.order,
+    this.onBack,
+    this.onOpenDrawer,
+    this.showProceedToPayment,
+  });
 
   final RecentOrder? order;
   final VoidCallback? onBack;
+  final VoidCallback? onOpenDrawer;
+
+  /// Controls whether the Proceed to Payment CTA is displayed.
+  /// Defaults to [RecentOrder.isEligibleForPayment] when omitted.
+  final bool? showProceedToPayment;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,27 +40,41 @@ class RecentOrderDetailPane extends ConsumerWidget {
     if (order == null) {
       return Container(
         color: KkfcColors.surface,
-        child: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.receipt_long_outlined,
-                size: 56.0,
-                color: KkfcColors.ink3,
-              ),
-              SizedBox(height: KkfcSpace.s12),
-              Text(
-                'Select an order to view details',
-                style: TextStyle(
-                  fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: KkfcTextSizes.textBase,
-                  color: KkfcColors.ink3,
-                  fontWeight: FontWeight.w500,
-                ),
+        child: Column(
+          children: [
+            if (onOpenDrawer != null || onBack != null) ...[
+              _buildActionBar(context),
+              const Divider(
+                height: 1.0,
+                thickness: KkfcBorderWidth.thin,
+                color: KkfcColors.divider,
               ),
             ],
-          ),
+            const Expanded(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.receipt_long_outlined,
+                      size: 56.0,
+                      color: KkfcColors.ink3,
+                    ),
+                    SizedBox(height: KkfcSpace.s12),
+                    Text(
+                      'Select an order to view details',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        color: KkfcColors.ink3,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -72,9 +97,9 @@ class RecentOrderDetailPane extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          // 1. Action Bar (shown when mobile Back is available)
-          if (onBack != null) ...[
-            _buildActionBar(context, ord),
+          // 1. Action Bar (shown when burger drawer or mobile Back is available)
+          if (onOpenDrawer != null || onBack != null) ...[
+            _buildActionBar(context),
             const Divider(
               height: 1.0,
               thickness: KkfcBorderWidth.thin,
@@ -180,8 +205,8 @@ class RecentOrderDetailPane extends ConsumerWidget {
               // Financial Total Breakdown
               _buildFinancialSummary(ord),
 
-              // Collect Payment CTA if order is unpaid and active
-              if (ord.isUnpaid && !ord.isCancelled) ...[
+              // Collect Payment CTA only for orders under the For Payment tab
+              if (showProceedToPayment ?? ord.isEligibleForPayment) ...[
                 const SizedBox(height: KkfcSpace.s16),
                 SizedBox(
                   width: double.infinity,
@@ -223,16 +248,38 @@ class RecentOrderDetailPane extends ConsumerWidget {
     );
   }
 
-  Widget _buildActionBar(BuildContext context, RecentOrder order) {
+  Widget _buildActionBar(BuildContext context) {
     return Container(
       color: KkfcColors.surface,
       padding: const EdgeInsets.symmetric(
-        horizontal: KkfcSpace.s20,
-        vertical: KkfcSpace.s12,
+        horizontal: KkfcSpace.s12,
+        vertical: KkfcSpace.s8,
       ),
       child: Row(
         children: [
-          if (onBack != null)
+          if (onOpenDrawer != null)
+            TextButton.icon(
+              key: const ValueKey('recent-orders-drawer-button'),
+              onPressed: onOpenDrawer,
+              icon: const Icon(Icons.menu, color: KkfcColors.ink, size: 22.0),
+              label: const Text(
+                'Orders',
+                style: TextStyle(
+                  fontFamily: KkfcFonts.ibmPlexSans,
+                  fontSize: KkfcTextSizes.textSm,
+                  fontWeight: FontWeight.w600,
+                  color: KkfcColors.ink,
+                ),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: KkfcColors.ink,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KkfcSpace.s12,
+                  vertical: KkfcSpace.s8,
+                ),
+              ),
+            ),
+          if (onOpenDrawer == null && onBack != null)
             IconButton(
               icon: const Icon(Icons.arrow_back, color: KkfcColors.ink),
               tooltip: 'Back to list',
@@ -293,22 +340,42 @@ class RecentOrderDetailPane extends ConsumerWidget {
 
   Widget _buildFinancialSummary(RecentOrder order) {
     final subtotal = order.subtotalCentavos;
-    final discount = order.discountAmountCentavos;
-    final showBreakdown = subtotal != null && discount != null && discount > 0;
+    final vatExempt = order.vatExemptCentavos ?? 0;
+    final discount = order.discountAmountCentavos ?? 0;
+    final hasDiscountBreakdown = vatExempt > 0 || discount > 0;
+    final showSubtotal = subtotal != null && hasDiscountBreakdown;
+
+    final discountLabel = switch (order.discountType?.toUpperCase()) {
+      'SENIOR_CITIZEN' => 'Discount (Senior Citizen):',
+      'PWD' => 'Discount (PWD):',
+      _ => 'Discount:',
+    };
 
     return Column(
       children: [
-        if (showBreakdown) ...[
+        if (showSubtotal) ...[
           _buildReceiptRow(
             label: 'Subtotal:',
             value: formatPeso(subtotal),
             isBold: false,
           ),
           const SizedBox(height: KkfcSpace.s8),
+        ],
+        if (vatExempt > 0) ...[
           _buildReceiptRow(
-            label: 'Discount:',
+            label: 'VAT Exempt (12%):',
+            value: '-${formatPeso(vatExempt)}',
+            isBold: false,
+            isDiscount: true,
+          ),
+          const SizedBox(height: KkfcSpace.s8),
+        ],
+        if (discount > 0) ...[
+          _buildReceiptRow(
+            label: discountLabel,
             value: '-${formatPeso(discount)}',
             isBold: false,
+            isDiscount: true,
           ),
           const SizedBox(height: KkfcSpace.s8),
         ],
@@ -326,21 +393,27 @@ class RecentOrderDetailPane extends ConsumerWidget {
     required String label,
     required String value,
     bool isBold = false,
+    bool isDiscount = false,
     double fontSize = KkfcTextSizes.textBase,
   }) {
+    final labelColor = isDiscount
+        ? KkfcColors.success
+        : (isBold ? KkfcColors.ink : KkfcColors.ink2);
+    final valueColor = isDiscount ? KkfcColors.success : KkfcColors.ink;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        SizedBox(
-          width: 150.0,
+        Flexible(
           child: Text(
             label,
             textAlign: TextAlign.right,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.w700 : FontWeight.w500,
-              color: isBold ? KkfcColors.ink : KkfcColors.ink2,
+              color: labelColor,
             ),
           ),
         ),
@@ -354,7 +427,7 @@ class RecentOrderDetailPane extends ConsumerWidget {
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: fontSize,
               fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-              color: KkfcColors.ink,
+              color: valueColor,
             ),
           ),
         ),

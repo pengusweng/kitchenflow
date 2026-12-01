@@ -195,11 +195,16 @@ class RecentOrderItemsList extends StatelessWidget {
 
   Widget _buildItemRow(RecentOrderItem item) {
     final unitFormatted = formatPeso(item.unitPriceCentavos);
+    final lineTotalFormatted = formatPeso(item.totalCentavos);
+    final hasModifierPrice = item.modifierPriceCentavos > 0;
+    final breakdownText = hasModifierPrice
+        ? '${item.quantity} × $unitFormatted (+${formatPeso(item.modifierPriceCentavos)} add-ons)'
+        : '${item.quantity} × $unitFormatted';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Name and Quantity x Price
+        // Name, unit/modifier pricing breakdown, and line total
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -215,14 +220,29 @@ class RecentOrderItemsList extends StatelessWidget {
               ),
             ),
             const SizedBox(width: KkfcSpace.s12),
-            Text(
-              '${item.quantity} × $unitFormatted',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textBase,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  lineTotalFormatted,
+                  style: const TextStyle(
+                    fontFamily: KkfcFonts.ibmPlexSans,
+                    fontSize: KkfcTextSizes.textBase,
+                    fontWeight: FontWeight.w700,
+                    color: KkfcColors.ink,
+                  ),
+                ),
+                const SizedBox(height: KkfcSpace.s2),
+                Text(
+                  breakdownText,
+                  style: const TextStyle(
+                    fontFamily: KkfcFonts.ibmPlexSans,
+                    fontSize: KkfcTextSizes.textXs,
+                    fontWeight: FontWeight.w500,
+                    color: KkfcColors.ink3,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
