@@ -52,10 +52,7 @@ class ReviewOrderItemsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12.0),
-        border: Border.all(
-          color: const Color(0xFFDDD6C9),
-          width: 1.0,
-        ),
+        border: Border.all(color: const Color(0xFFDDD6C9), width: 1.0),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,11 +73,7 @@ class ReviewOrderItemsCard extends StatelessWidget {
           for (final (gIdx, group) in brandGroups.indexed) ...[
             if (gIdx > 0) ...[
               const SizedBox(height: 16),
-              const Divider(
-                height: 1,
-                thickness: 1,
-                color: Color(0xFFEDE8DF),
-              ),
+              const Divider(height: 1, thickness: 1, color: Color(0xFFEDE8DF)),
               const SizedBox(height: 14),
             ],
 
@@ -97,10 +90,7 @@ class ReviewOrderItemsCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: const Color(0xFFF8F6F2),
                 borderRadius: BorderRadius.circular(8.0),
-                border: Border.all(
-                  color: const Color(0xFFE2DDD5),
-                  width: 1.0,
-                ),
+                border: Border.all(color: const Color(0xFFE2DDD5), width: 1.0),
               ),
               child: Row(
                 children: [
@@ -263,11 +253,7 @@ class ReviewOrderItemsCard extends StatelessWidget {
           ],
 
           const SizedBox(height: 18),
-          const Divider(
-            height: 1,
-            thickness: 1,
-            color: Color(0xFFEDE8DF),
-          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFEDE8DF)),
           const SizedBox(height: 14),
 
           // Subtotal Row

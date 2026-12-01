@@ -69,8 +69,7 @@ RecentOrder _buildUuidOrder() {
     statusLabel: 'Completed',
     paymentStatus: 'UNPAID',
     createdAt: DateTime(2026, 12, 1, 13, 0),
-    subtotalCentavos:
-        11200, // ₱112.00 -> VAT-ex ₱100.00, VAT exempt ₱12.00, 20% off ₱20.00, total ₱80.00
+    subtotalCentavos: 11200, // ₱112.00 -> VAT-ex ₱100.00, VAT exempt ₱12.00, 20% off ₱20.00, total ₱80.00
     totalCentavos: 11200,
     items: const [
       RecentOrderItem(
@@ -245,7 +244,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Stage PWD discount
-        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-button')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-option-pwd')),
@@ -281,7 +282,10 @@ void main() {
 
         // Only discount was called; payment was aborted and error is shown inline
         expect(repo.callLog, ['discount']);
-        expect(find.byKey(const ValueKey('checkout-error-banner')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-error-banner')),
+          findsOneWidget,
+        );
         expect(
           find.text('GrabFood orders cannot be discounted.'),
           findsOneWidget,
@@ -330,7 +334,10 @@ void main() {
       expect(formatPwdIdDigits('1376040000000123'), '13-7604-000-0000123');
       expect(formatPwdIdDigits('17-5307-005-000018'), '17-5307-005-000018');
       // Strips non-digits and ignores digits beyond 16
-      expect(formatPwdIdDigits('ab13cd7604ef000gh0000123999'), '13-7604-000-0000123');
+      expect(
+        formatPwdIdDigits('ab13cd7604ef000gh0000123999'),
+        '13-7604-000-0000123',
+      );
 
       // Validation accepts 5, 6, and 7 trailing digits
       expect(isValidPwdIdNumber('13-7604-000-0000123'), isTrue);
@@ -357,7 +364,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-button')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-option-pwd')),
@@ -393,32 +402,29 @@ void main() {
       },
     );
 
-    test(
-      'UT-MOB-CHECKOUT-DISCOUNT-002 SeniorCitizenIdInputFormatter auto-prefixes OSCA-, auto-hyphenates, and validates 5-7 trailing digits',
-      () {
-        expect(formatSeniorCitizenId(''), '');
-        expect(formatSeniorCitizenId('o'), 'O');
-        expect(formatSeniorCitizenId('os'), 'OS');
-        expect(formatSeniorCitizenId('osc'), 'OSC');
-        expect(formatSeniorCitizenId('osca'), 'OSCA');
-        expect(formatSeniorCitizenId('OSCA-'), 'OSCA-');
-        expect(formatSeniorCitizenId('2026'), 'OSCA-2026');
-        expect(formatSeniorCitizenId('20260'), 'OSCA-2026-0');
-        expect(formatSeniorCitizenId('2026001234'), 'OSCA-2026-001234');
-        expect(
-          formatSeniorCitizenId('osca-2026-0012345999'),
-          'OSCA-2026-0012345',
-        );
+    test('UT-MOB-CHECKOUT-DISCOUNT-002 SeniorCitizenIdInputFormatter auto-prefixes OSCA-, auto-hyphenates, and validates 5-7 trailing digits', () {
+      expect(formatSeniorCitizenId(''), '');
+      expect(formatSeniorCitizenId('o'), 'O');
+      expect(formatSeniorCitizenId('os'), 'OS');
+      expect(formatSeniorCitizenId('osc'), 'OSC');
+      expect(formatSeniorCitizenId('osca'), 'OSCA');
+      expect(formatSeniorCitizenId('OSCA-'), 'OSCA-');
+      expect(formatSeniorCitizenId('2026'), 'OSCA-2026');
+      expect(formatSeniorCitizenId('20260'), 'OSCA-2026-0');
+      expect(formatSeniorCitizenId('2026001234'), 'OSCA-2026-001234');
+      expect(
+        formatSeniorCitizenId('osca-2026-0012345999'),
+        'OSCA-2026-0012345',
+      );
 
-        expect(isValidSeniorCitizenIdNumber('OSCA-2026-00123'), isTrue);
-        expect(isValidSeniorCitizenIdNumber('OSCA-2026-001234'), isTrue);
-        expect(isValidSeniorCitizenIdNumber('OSCA-2026-0012345'), isTrue);
+      expect(isValidSeniorCitizenIdNumber('OSCA-2026-00123'), isTrue);
+      expect(isValidSeniorCitizenIdNumber('OSCA-2026-001234'), isTrue);
+      expect(isValidSeniorCitizenIdNumber('OSCA-2026-0012345'), isTrue);
 
-        expect(isValidSeniorCitizenIdNumber('OSCA-2026-1234'), isFalse);
-        expect(isValidSeniorCitizenIdNumber('OSCA-2026'), isFalse);
-        expect(isValidSeniorCitizenIdNumber('2026-001234'), isFalse);
-      },
-    );
+      expect(isValidSeniorCitizenIdNumber('OSCA-2026-1234'), isFalse);
+      expect(isValidSeniorCitizenIdNumber('OSCA-2026'), isFalse);
+      expect(isValidSeniorCitizenIdNumber('2026-001234'), isFalse);
+    });
 
     testWidgets(
       'WT-MOB-CHECKOUT-DISCOUNT-005 blocks applying Senior Citizen discount until OSCA ID matches OSCA-YYYY-NNNNNN (5-7 trailing digits)',
@@ -434,7 +440,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('checkout-discount-button')));
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-discount-button')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('checkout-discount-option-senior_citizen')),

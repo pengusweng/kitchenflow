@@ -52,7 +52,9 @@ void main() {
   group('KitchenHandoverApi Endpoints', () {
     test('UT-MOB-KITCHEN-CANCEL-003 cancelTicket posts to /orders/:orderId/cancel with cancellation_reason', () async {
       const orderId = '00000000-0000-4000-8000-000000000088';
-      final adapter = _RecordingAdapter((_) async => _json({'status': 'CANCELLED'}));
+      final adapter = _RecordingAdapter(
+        (_) async => _json({'status': 'CANCELLED'}),
+      );
       final dio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
         ..httpClientAdapter = adapter;
 

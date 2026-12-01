@@ -59,8 +59,8 @@ class CheckoutReceiptPane extends StatelessWidget {
   Widget _buildHeaderBanner(BuildContext context) {
     final title = order.orderCode.isNotEmpty
         ? (order.orderCode.startsWith('Order')
-            ? order.orderCode
-            : 'Order ${order.orderCode}')
+              ? order.orderCode
+              : 'Order ${order.orderCode}')
         : 'Order ${order.ticketNumber}';
 
     final channel = order.tableOrPickup.isNotEmpty
@@ -102,11 +102,7 @@ class CheckoutReceiptPane extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: const [
-                        Icon(
-                          Icons.arrow_back,
-                          color: Colors.white,
-                          size: 20.0,
-                        ),
+                        Icon(Icons.arrow_back, color: Colors.white, size: 20.0),
                         SizedBox(width: KkfcSpace.s8),
                         Text(
                           'Recent orders',
@@ -241,9 +237,7 @@ class CheckoutReceiptPane extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         color: KkfcColors.surfaceSubtle,
-        border: Border(
-          top: BorderSide(color: KkfcColors.divider, width: 1.0),
-        ),
+        border: Border(top: BorderSide(color: KkfcColors.divider, width: 1.0)),
       ),
       padding: const EdgeInsets.all(KkfcSpace.s20),
       child: Column(

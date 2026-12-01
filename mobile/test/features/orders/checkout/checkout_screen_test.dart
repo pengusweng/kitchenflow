@@ -52,10 +52,7 @@ RecentOrder _buildTestOrder() {
 Widget _buildTestApp({RecentOrder? order, VoidCallback? onBack}) {
   return ProviderScope(
     child: MaterialApp(
-      home: CheckoutScreen(
-        order: order ?? _buildTestOrder(),
-        onBack: onBack,
-      ),
+      home: CheckoutScreen(order: order ?? _buildTestOrder(), onBack: onBack),
     ),
   );
 }
@@ -74,8 +71,14 @@ void main() {
 
         expect(find.byType(CheckoutReceiptPane), findsOneWidget);
         expect(find.byType(CheckoutKeypadPane), findsOneWidget);
-        expect(find.byKey(const ValueKey('checkout-receipt-pane')), findsOneWidget);
-        expect(find.byKey(const ValueKey('checkout-order-title')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-receipt-pane')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('checkout-order-title')),
+          findsOneWidget,
+        );
         expect(find.text('Order 1001-16329'), findsOneWidget);
         expect(find.text('Pick Up'), findsWidgets);
 
@@ -128,9 +131,15 @@ void main() {
         expect(find.text('* Plus Tomato'), findsOneWidget);
 
         // Check summary breakdown
-        expect(find.byKey(const ValueKey('checkout-subtotal-text')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-subtotal-text')),
+          findsOneWidget,
+        );
         expect(find.text('43.00'), findsOneWidget); // subtotal
-        expect(find.byKey(const ValueKey('checkout-total-text')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-total-text')),
+          findsOneWidget,
+        );
         expect(find.text('45.81'), findsWidgets); // total & amount due
         expect(find.text('Amount Due:'), findsOneWidget);
       },
@@ -147,7 +156,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Submit button initially disabled (0.00 tendered < 45.81 total)
-        final submitFinder = find.byKey(const ValueKey('checkout-submit-payment-button'));
+        final submitFinder = find.byKey(
+          const ValueKey('checkout-submit-payment-button'),
+        );
         expect(submitFinder, findsOneWidget);
         expect(tester.widget<ElevatedButton>(submitFinder).enabled, isFalse);
 
@@ -158,9 +169,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tender screen should show '₱ 50' and Change: '₱4.19'
-        expect(find.byKey(const ValueKey('checkout-tender-amount-text')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-tender-amount-text')),
+          findsOneWidget,
+        );
         expect(find.text('₱ 50'), findsOneWidget);
-        expect(find.byKey(const ValueKey('checkout-change-text')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-change-text')),
+          findsOneWidget,
+        );
         expect(find.text('Change: ${formatPeso(419)}'), findsOneWidget);
 
         // Submit button is now enabled
@@ -273,7 +290,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap Complete Cash Tender
-        final submitFinder = find.byKey(const ValueKey('checkout-submit-payment-button'));
+        final submitFinder = find.byKey(
+          const ValueKey('checkout-submit-payment-button'),
+        );
         await tester.tap(submitFinder);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -282,10 +301,15 @@ void main() {
         // Completion Dialog appears
         expect(find.text('Payment Complete'), findsOneWidget);
         expect(find.text('Print Receipt'), findsNothing);
-        expect(find.byKey(const ValueKey('checkout-dialog-done-button')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-dialog-done-button')),
+          findsOneWidget,
+        );
 
         // Tap Done button
-        await tester.tap(find.byKey(const ValueKey('checkout-dialog-done-button')));
+        await tester.tap(
+          find.byKey(const ValueKey('checkout-dialog-done-button')),
+        );
         await tester.pumpAndSettle();
 
         expect(backInvoked, isTrue);
@@ -300,17 +324,20 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
-              home: Scaffold(
-                body: RecentOrderDetailPane(order: order),
-              ),
+              home: Scaffold(body: RecentOrderDetailPane(order: order)),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        final buttonFinder = find.byKey(const ValueKey('order-detail-checkout-button'));
+        final buttonFinder = find.byKey(
+          const ValueKey('order-detail-checkout-button'),
+        );
         expect(buttonFinder, findsOneWidget);
-        expect(find.text('Proceed to Payment (${formatPeso(order.totalCentavos)})'), findsOneWidget);
+        expect(
+          find.text('Proceed to Payment (${formatPeso(order.totalCentavos)})'),
+          findsOneWidget,
+        );
       },
     );
   });

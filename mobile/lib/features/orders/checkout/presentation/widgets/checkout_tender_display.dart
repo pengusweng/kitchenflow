@@ -31,10 +31,7 @@ class CheckoutTenderDisplay extends StatelessWidget {
       decoration: BoxDecoration(
         color: KkfcColors.surface,
         borderRadius: BorderRadius.circular(KkfcRadius.md),
-        border: Border.all(
-          color: KkfcColors.border,
-          width: 1.0,
-        ),
+        border: Border.all(color: KkfcColors.border, width: 1.0),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),

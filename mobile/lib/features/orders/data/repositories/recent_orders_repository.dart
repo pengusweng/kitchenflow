@@ -124,9 +124,7 @@ class RecentOrdersRepository {
     required String orderId,
   }) async {
     try {
-      final response = await _dio.get<Object?>(
-        '/orders/$orderId',
-      );
+      final response = await _dio.get<Object?>('/orders/$orderId');
       final data = response.data;
       if (data is Map<String, dynamic>) {
         return RecentOrder.fromApiJson(data);
@@ -148,11 +146,7 @@ class RecentOrdersRepository {
     required int limit,
   }) async {
     final needsHydration = orders
-        .where(
-          (o) =>
-              !o.hasLoadedDetails &&
-              _uuidRegex.hasMatch(o.id),
-        )
+        .where((o) => !o.hasLoadedDetails && _uuidRegex.hasMatch(o.id))
         .toList();
 
     if (needsHydration.isEmpty) return orders;

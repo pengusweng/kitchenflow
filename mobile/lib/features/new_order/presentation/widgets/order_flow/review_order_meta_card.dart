@@ -33,26 +33,16 @@ class ReviewOrderMetaCard extends StatelessWidget {
         // Info Banner
         Container(
           margin: const EdgeInsets.only(bottom: 14.0),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14.0,
-            vertical: 12.0,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
           decoration: BoxDecoration(
             color: const Color(0xFFE8F1FC),
             borderRadius: BorderRadius.circular(10.0),
-            border: Border.all(
-              color: const Color(0xFFB9D7F9),
-              width: 1.0,
-            ),
+            border: Border.all(color: const Color(0xFFB9D7F9), width: 1.0),
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(
-                Icons.info_outline,
-                color: Color(0xFF19293E),
-                size: 20.0,
-              ),
+              Icon(Icons.info_outline, color: Color(0xFF19293E), size: 20.0),
               SizedBox(width: 10.0),
               Expanded(
                 child: Text(
@@ -76,10 +66,7 @@ class ReviewOrderMetaCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12.0),
-            border: Border.all(
-              color: const Color(0xFFDDD6C9),
-              width: 1.0,
-            ),
+            border: Border.all(color: const Color(0xFFDDD6C9), width: 1.0),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -32,7 +32,9 @@ void main() {
         expect(checkoutBtn, findsNothing);
 
         // 2. For Payment tab: completed unpaid order MUST show Proceed to Payment
-        await tester.tap(find.byKey(const Key('recent-orders-tab-for-payment')));
+        await tester.tap(
+          find.byKey(const Key('recent-orders-tab-for-payment')),
+        );
         await tester.pumpAndSettle();
         expect(checkoutBtn, findsOneWidget);
 
@@ -128,7 +130,10 @@ void main() {
         await tester.tap(burgerButton);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('recent-orders-drawer')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('recent-orders-drawer')),
+          findsOneWidget,
+        );
         expect(find.byType(RecentOrdersMasterPane), findsOneWidget);
 
         // Selecting an order from the drawer closes the drawer

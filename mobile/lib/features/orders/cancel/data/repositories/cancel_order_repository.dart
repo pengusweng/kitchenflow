@@ -70,7 +70,8 @@ class CancelOrderRepository {
       final message = data['message'];
       if (code == 'CANCELLATION_REASON_REQUIRED' ||
           message == 'CANCELLATION_REASON_REQUIRED' ||
-          (message is String && message.contains('CANCELLATION_REASON_REQUIRED'))) {
+          (message is String &&
+              message.contains('CANCELLATION_REASON_REQUIRED'))) {
         return 'A cancellation reason is required once the order has a kitchen ticket.';
       }
       if (code == 'ORDER_ALREADY_CANCELLED' ||
@@ -85,7 +86,8 @@ class CancelOrderRepository {
       }
       if (code == 'KITCHEN_TICKET_INVALID_STATUS' ||
           message == 'KITCHEN_TICKET_INVALID_STATUS' ||
-          (message is String && message.contains('KITCHEN_TICKET_INVALID_STATUS'))) {
+          (message is String &&
+              message.contains('KITCHEN_TICKET_INVALID_STATUS'))) {
         return 'Cannot cancel ticket. Ticket has already been handed over.';
       }
       if (message is String && message.trim().isNotEmpty) return message;

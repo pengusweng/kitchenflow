@@ -11,7 +11,6 @@ import 'package:mobile/features/order_entry/data/repositories/order_entry_reposi
 import 'order_details_test_helpers.dart';
 
 void main() {
-
   testWidgets(
     'WT-MOB-ORDER-FLOW-003 Editing after review uses a new ID; unchanged review reuses its ID',
     (tester) async {
@@ -51,29 +50,28 @@ void main() {
     },
   );
 
-  testWidgets(
-    'WT-MOB-ORDER-FLOW-004 A failed request retries draft creation',
-    (tester) async {
-      final repo = MockOrderEntryRepository(shouldFailCreate: true);
-      final container = ProviderContainer(
-        overrides: [
-          orderEntryRepositoryProvider.overrideWithValue(repo),
-          assignedBrandsProvider.overrideWithValue([sampleBrand]),
-        ],
-      );
-      addTearDown(container.dispose);
-      container.read(cartProvider.notifier).add(sampleItem);
-      await tester.pumpWidget(createSubject(container));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'Table 1');
-      await tester.tap(find.text('Review order'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Review order'));
-      await tester.pumpAndSettle();
-      expect(repo.createCallCount, 2);
-      expect(repo.lastCreatePayload!['reference'], 'Table 1');
-    },
-  );
+  testWidgets('WT-MOB-ORDER-FLOW-004 A failed request retries draft creation', (
+    tester,
+  ) async {
+    final repo = MockOrderEntryRepository(shouldFailCreate: true);
+    final container = ProviderContainer(
+      overrides: [
+        orderEntryRepositoryProvider.overrideWithValue(repo),
+        assignedBrandsProvider.overrideWithValue([sampleBrand]),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(cartProvider.notifier).add(sampleItem);
+    await tester.pumpWidget(createSubject(container));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Table 1');
+    await tester.tap(find.text('Review order'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review order'));
+    await tester.pumpAndSettle();
+    expect(repo.createCallCount, 2);
+    expect(repo.lastCreatePayload!['reference'], 'Table 1');
+  });
 
   testWidgets(
     'WT-MOB-ORDER-FLOW-005 Step 3 submits multiple providers in one draft',

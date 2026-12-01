@@ -8,12 +8,11 @@ import 'package:mobile/features/orders/checkout/presentation/widgets/senior_citi
 import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart';
 import 'package:mobile/shared/widgets/kkfc_text_field.dart';
 
-typedef ApplyDiscountCallback =
-    Future<String?> Function({
-      required CheckoutDiscountType discountType,
-      required String idNumber,
-      required String holderName,
-    });
+typedef ApplyDiscountCallback = Future<String?> Function({
+  required CheckoutDiscountType discountType,
+  required String idNumber,
+  required String holderName,
+});
 
 typedef RemoveDiscountCallback = Future<String?> Function();
 
@@ -334,17 +333,19 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
 
                 // Smoothly unfolding ID & Holder Name form once an option is chosen
                 AnimatedSize(
-                  duration:
-                      reduceMotion ? Duration.zero : KkfcMotion.durLayout,
-                  reverseDuration:
-                      reduceMotion ? Duration.zero : KkfcMotion.durExit,
+                  duration: reduceMotion ? Duration.zero : KkfcMotion.durLayout,
+                  reverseDuration: reduceMotion
+                      ? Duration.zero
+                      : KkfcMotion.durExit,
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: AnimatedSwitcher(
-                    duration:
-                        reduceMotion ? Duration.zero : KkfcMotion.durScreen,
-                    reverseDuration:
-                        reduceMotion ? Duration.zero : KkfcMotion.durExit,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : KkfcMotion.durScreen,
+                    reverseDuration: reduceMotion
+                        ? Duration.zero
+                        : KkfcMotion.durExit,
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
                     transitionBuilder: (child, animation) {
@@ -460,13 +461,13 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
 
                 // Smoothly unfolding inline error banner
                 AnimatedSize(
-                  duration:
-                      reduceMotion ? Duration.zero : KkfcMotion.durMicro,
+                  duration: reduceMotion ? Duration.zero : KkfcMotion.durMicro,
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: AnimatedSwitcher(
-                    duration:
-                        reduceMotion ? Duration.zero : KkfcMotion.durMicro,
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : KkfcMotion.durMicro,
                     child: _errorMessage != null
                         ? Padding(
                             key: ValueKey('discount-err-$_errorMessage'),
@@ -590,7 +591,9 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        key: ValueKey('checkout-discount-option-${type.apiValue.toLowerCase()}'),
+        key: ValueKey(
+          'checkout-discount-option-${type.apiValue.toLowerCase()}',
+        ),
         onTap: _isSubmitting
             ? null
             : () {
@@ -616,7 +619,9 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
           duration: dur,
           curve: KkfcMotion.easeOut,
           decoration: BoxDecoration(
-            color: isSelected ? KkfcColors.actionTint : KkfcColors.surfaceSubtle,
+            color: isSelected
+                ? KkfcColors.actionTint
+                : KkfcColors.surfaceSubtle,
             borderRadius: BorderRadius.circular(KkfcRadius.md),
             border: Border.all(
               color: isSelected ? KkfcColors.action : KkfcColors.border,
@@ -645,7 +650,9 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
                         fontFamily: KkfcFonts.ibmPlexSans,
                         fontSize: KkfcTextSizes.textBase,
                         fontWeight: FontWeight.w700,
-                        color: isSelected ? KkfcColors.actionInk : KkfcColors.ink,
+                        color: isSelected
+                            ? KkfcColors.actionInk
+                            : KkfcColors.ink,
                       ),
                     ),
                     Text(
@@ -689,11 +696,7 @@ class _CheckoutDiscountDialogState extends State<CheckoutDiscountDialog> {
     );
   }
 
-  Widget _buildPreviewRow(
-    String label,
-    String value, {
-    bool isBold = false,
-  }) {
+  Widget _buildPreviewRow(String label, String value, {bool isBold = false}) {
     return Row(
       children: [
         Expanded(

@@ -70,8 +70,8 @@ class RecentOrderItemsList extends StatelessWidget {
       final resolved = brandLookup.resolve(item) ?? fallbackBrand;
       final groupKey = resolved != null
           ? (resolved.code.isNotEmpty
-              ? resolved.code.toUpperCase()
-              : resolved.name.toLowerCase())
+                ? resolved.code.toUpperCase()
+                : resolved.name.toLowerCase())
           : '__other__';
 
       final existing = grouped[groupKey];
@@ -114,8 +114,9 @@ class RecentOrderItemsList extends StatelessWidget {
     final tint = brand != null
         ? KkfcBrand.tintFor(brand.code, brand.name)
         : KkfcColors.surfaceSubtle;
-    final logoAsset =
-        brand != null ? KkfcBrand.logoFor(brand.code, brand.name) : null;
+    final logoAsset = brand != null
+        ? KkfcBrand.logoFor(brand.code, brand.name)
+        : null;
     final itemCount = group.items.fold<int>(0, (sum, i) => sum + i.quantity);
     final sectionTotalCentavos = group.items.fold<int>(
       0,
@@ -135,9 +136,7 @@ class RecentOrderItemsList extends StatelessWidget {
           decoration: BoxDecoration(
             color: tint,
             borderRadius: BorderRadius.circular(KkfcRadius.sm),
-            border: Border(
-              left: BorderSide(color: accent, width: 3.0),
-            ),
+            border: Border(left: BorderSide(color: accent, width: 3.0)),
           ),
           child: Row(
             children: [

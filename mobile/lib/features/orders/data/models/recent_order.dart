@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'recent_order_helpers.dart';
 import 'recent_order_item.dart';
 
@@ -122,18 +123,18 @@ class RecentOrder {
         : null;
     final rawDiscountType = discountMap is Map
         ? (discountMap['discount_type'] ?? discountMap['discountType'])
-            ?.toString()
-            .trim()
+              ?.toString()
+              .trim()
         : null;
-    final discountType =
-        (rawDiscountType != null && rawDiscountType.isNotEmpty)
+    final discountType = (rawDiscountType != null && rawDiscountType.isNotEmpty)
         ? rawDiscountType
         : null;
     final parsedSubtotal = parsePesoToCentavos(
       json['subtotal'] ?? json['subtotal_amount'],
     );
-    final subtotalCentavos =
-        parsedSubtotal > 0 ? parsedSubtotal : (computedTotal > 0 ? computedTotal : null);
+    final subtotalCentavos = parsedSubtotal > 0
+        ? parsedSubtotal
+        : (computedTotal > 0 ? computedTotal : null);
 
     final createdAtRaw =
         json['created_at']?.toString() ?? json['order_date']?.toString();
@@ -145,8 +146,9 @@ class RecentOrder {
         json['confirmed_at']?.toString() ??
         json['confirmedAt']?.toString() ??
         json['order_confirmed_at']?.toString();
-    final confirmedAt =
-        confirmedAtRaw != null ? DateTime.tryParse(confirmedAtRaw) : null;
+    final confirmedAt = confirmedAtRaw != null
+        ? DateTime.tryParse(confirmedAtRaw)
+        : null;
 
     final rawNotes = json['notes']?.toString().trim();
     final rawCancelReason = json['cancellation_reason']?.toString().trim();
@@ -164,8 +166,7 @@ class RecentOrder {
       statusLabel: statusLabel,
       totalCentavos: totalCentavos,
       subtotalCentavos: subtotalCentavos,
-      vatExemptCentavos:
-          (vatExemptCentavos != null && vatExemptCentavos > 0)
+      vatExemptCentavos: (vatExemptCentavos != null && vatExemptCentavos > 0)
           ? vatExemptCentavos
           : null,
       discountAmountCentavos: discountAmountCentavos,

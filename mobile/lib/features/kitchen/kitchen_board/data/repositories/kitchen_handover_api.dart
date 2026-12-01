@@ -168,9 +168,7 @@ class KitchenHandoverApi {
     required String orderId,
   }) async {
     try {
-      final response = await dio.get<Object?>(
-        endpoint('/orders/$orderId'),
-      );
+      final response = await dio.get<Object?>(endpoint('/orders/$orderId'));
       final data = response.data;
       if (data is Map<String, dynamic>) {
         return data;

@@ -100,10 +100,7 @@ class CancelOrderBottomBar extends StatelessWidget {
 /// Bottom action bar shown once cancellation is confirmed.
 /// Provides the "Back to menu" action button.
 class CancelOrderCancelledBar extends StatelessWidget {
-  const CancelOrderCancelledBar({
-    super.key,
-    required this.onBackToMenu,
-  });
+  const CancelOrderCancelledBar({super.key, required this.onBackToMenu});
 
   final VoidCallback onBackToMenu;
 

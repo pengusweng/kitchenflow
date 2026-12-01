@@ -113,66 +113,65 @@ void main() {
       expect(order.totalCentavos, 45000);
     });
 
-    testWidgets('WT-MOB-ORDERS-DETAIL-001 RecentOrderDetailPane shows loading indicator when not loaded and items list when loaded', (tester) async {
-      final summaryOrder = RecentOrder(
-        id: testOrderId,
-        orderCode: 'GC-00999',
-        ticketNumber: 'T-999',
-        channel: 'Dine In',
-        tableOrPickup: 'Table 5',
-        tab: RecentOrderTab.open,
-        statusLabel: 'Confirmed',
-        totalCentavos: 45000,
-        createdAt: DateTime(2026, 11, 30, 12, 0),
-        items: const [],
-        hasLoadedDetails: false,
-      );
+    testWidgets(
+      'WT-MOB-ORDERS-DETAIL-001 RecentOrderDetailPane shows loading indicator when not loaded and items list when loaded',
+      (tester) async {
+        final summaryOrder = RecentOrder(
+          id: testOrderId,
+          orderCode: 'GC-00999',
+          ticketNumber: 'T-999',
+          channel: 'Dine In',
+          tableOrPickup: 'Table 5',
+          tab: RecentOrderTab.open,
+          statusLabel: 'Confirmed',
+          totalCentavos: 45000,
+          createdAt: DateTime(2026, 11, 30, 12, 0),
+          items: const [],
+          hasLoadedDetails: false,
+        );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: counterTheme,
-          home: Scaffold(
-            body: RecentOrderDetailPane(order: summaryOrder),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: counterTheme,
+            home: Scaffold(body: RecentOrderDetailPane(order: summaryOrder)),
           ),
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // Displays grand total from summary
-      expect(find.text('₱450.00'), findsNWidgets(2)); // Hero + receipt
-      // Loading indicator for items is shown
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        // Displays grand total from summary
+        expect(find.text('₱450.00'), findsNWidgets(2)); // Hero + receipt
+        // Loading indicator for items is shown
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-      final detailedOrder = summaryOrder.copyWith(
-        hasLoadedDetails: true,
-        items: const [
-          RecentOrderItem(
-            id: 'item-111',
-            menuItemId: 'menu-111',
-            name: 'Soy Garlic Chicken',
-            quantity: 2,
-            unitPriceCentavos: 20000,
-            modifiers: ['Extra Rice'],
+        final detailedOrder = summaryOrder.copyWith(
+          hasLoadedDetails: true,
+          items: const [
+            RecentOrderItem(
+              id: 'item-111',
+              menuItemId: 'menu-111',
+              name: 'Soy Garlic Chicken',
+              quantity: 2,
+              unitPriceCentavos: 20000,
+              modifiers: ['Extra Rice'],
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: counterTheme,
+            home: Scaffold(body: RecentOrderDetailPane(order: detailedOrder)),
           ),
-        ],
-      );
+        );
+        await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: counterTheme,
-          home: Scaffold(
-            body: RecentOrderDetailPane(order: detailedOrder),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Loading indicator is gone and items are rendered
-      expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('Soy Garlic Chicken'), findsOneWidget);
-      expect(find.text('2 × ₱200.00'), findsOneWidget);
-      expect(find.text('- Extra Rice'), findsOneWidget);
-    });
+        // Loading indicator is gone and items are rendered
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+        expect(find.text('Soy Garlic Chicken'), findsOneWidget);
+        expect(find.text('2 × ₱200.00'), findsOneWidget);
+        expect(find.text('- Extra Rice'), findsOneWidget);
+      },
+    );
 
     test('UT-MOB-ORDERS-DETAIL-003 RecentOrdersNotifier hydrates order details for multi-brand orders without brandId', () async {
       final adapter = _TestStubAdapter((options) {
@@ -234,13 +233,13 @@ void main() {
       final repo = RecentOrdersRepository(dio);
 
       final container = ProviderContainer(
-        overrides: [
-          recentOrdersRepositoryProvider.overrideWithValue(repo),
-        ],
+        overrides: [recentOrdersRepositoryProvider.overrideWithValue(repo)],
       );
       addTearDown(container.dispose);
 
-      await container.read(recentOrdersProvider.notifier).loadOrders(force: true);
+      await container
+          .read(recentOrdersProvider.notifier)
+          .loadOrders(force: true);
       // Wait for async microtask hydration
       await Future<void>.delayed(const Duration(milliseconds: 50));
 

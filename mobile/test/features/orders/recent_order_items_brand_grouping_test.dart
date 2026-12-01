@@ -63,10 +63,7 @@ void main() {
           const MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: RecentOrderItemsList(
-                  items: items,
-                  brandLookup: lookup,
-                ),
+                child: RecentOrderItemsList(items: items, brandLookup: lookup),
               ),
             ),
           ),
@@ -99,19 +96,14 @@ void main() {
         expect(find.text('Gamcheon'), findsOneWidget);
         expect(find.text("Aurelia's Inasal"), findsOneWidget);
         expect(find.text('King Kungs Kafé'), findsOneWidget);
-        expect(
-          find.text('2 items · ${formatPeso(30000)}'),
-          findsOneWidget,
-        );
+        expect(find.text('2 items · ${formatPeso(30000)}'), findsOneWidget);
       },
     );
 
     testWidgets(
       'WT-MOB-ORDERS-BRAND-002 places unresolved items in Other Items when at least one brand is resolved',
       (tester) async {
-        const lookup = MenuItemBrandLookup(
-          byMenuItemId: {'mi-gc-1': gamcheon},
-        );
+        const lookup = MenuItemBrandLookup(byMenuItemId: {'mi-gc-1': gamcheon});
 
         const items = [
           RecentOrderItem(
@@ -134,10 +126,7 @@ void main() {
           const MaterialApp(
             home: Scaffold(
               body: SingleChildScrollView(
-                child: RecentOrderItemsList(
-                  items: items,
-                  brandLookup: lookup,
-                ),
+                child: RecentOrderItemsList(items: items, brandLookup: lookup),
               ),
             ),
           ),
@@ -163,9 +152,7 @@ void main() {
 
         await tester.pumpWidget(
           const MaterialApp(
-            home: Scaffold(
-              body: RecentOrderItemsList(items: items),
-            ),
+            home: Scaffold(body: RecentOrderItemsList(items: items)),
           ),
         );
 
@@ -182,11 +169,7 @@ void main() {
         'quantity': 2,
         'unit_price': 150,
         'menu_item': {
-          'brand': {
-            'brand_id': 'b-1',
-            'code': 'GC',
-            'name': 'Gamcheon',
-          },
+          'brand': {'brand_id': 'b-1', 'code': 'GC', 'name': 'Gamcheon'},
         },
       });
 

@@ -55,7 +55,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final isVertical = size.width < _kWideBreakpoint || size.height > size.width;
+    final isVertical =
+        size.width < _kWideBreakpoint || size.height > size.width;
     final isWide = !isVertical;
     final state = ref.watch(recentOrdersProvider);
     final brandLookup =

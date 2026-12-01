@@ -312,14 +312,15 @@ void main() {
     (tester) async {
       final repository = _FakeCancelRepository(
         CancelOrderAccepted(
-          const CancelOrderOutcome(
-            orderId: _liveOrderId,
-            status: 'CANCELLED',
-          ),
+          const CancelOrderOutcome(orderId: _liveOrderId, status: 'CANCELLED'),
         ),
       );
 
-      await pumpLiveCancelOrder(tester, repository, role: UserRole.cashierStaff);
+      await pumpLiveCancelOrder(
+        tester,
+        repository,
+        role: UserRole.cashierStaff,
+      );
 
       // OutlinedButton for submit cancel order has null onPressed
       final button = tester.widget<OutlinedButton>(

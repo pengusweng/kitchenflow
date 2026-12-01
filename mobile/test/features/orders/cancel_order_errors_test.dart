@@ -108,10 +108,7 @@ void main() {
         final repo = _FakeCancelRepository(
           const CancelOrderDenied('Not allowed', statusCode: 403),
         );
-        for (final allowedRole in [
-          UserRole.supervisor,
-          UserRole.superadmin,
-        ]) {
+        for (final allowedRole in [UserRole.supervisor, UserRole.superadmin]) {
           await pumpScreen(tester, repo, role: allowedRole);
 
           expect(
@@ -153,10 +150,7 @@ void main() {
       'WT-MOB-CANCEL-ERR-005 Maps raw ORDER_ALREADY_CANCELLED to readable message',
       (tester) async {
         final repo = _FakeCancelRepository(
-          const CancelOrderDenied(
-            'ORDER_ALREADY_CANCELLED',
-            statusCode: 409,
-          ),
+          const CancelOrderDenied('ORDER_ALREADY_CANCELLED', statusCode: 409),
         );
         await pumpScreen(tester, repo);
 

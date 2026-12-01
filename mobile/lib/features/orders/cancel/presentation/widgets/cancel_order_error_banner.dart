@@ -4,10 +4,7 @@ import 'package:mobile/app/theme/typography.dart';
 
 /// Error banner displayed when order cancellation fails or is rejected by server.
 class CancelOrderErrorBanner extends StatelessWidget {
-  const CancelOrderErrorBanner({
-    super.key,
-    required this.message,
-  });
+  const CancelOrderErrorBanner({super.key, required this.message});
 
   final String message;
 

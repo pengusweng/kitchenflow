@@ -336,9 +336,7 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
                   ),
                 ),
               ),
-              CancelOrderCancelledBar(
-                onBackToMenu: _handleBackToMenu,
-              ),
+              CancelOrderCancelledBar(onBackToMenu: _handleBackToMenu),
             ],
           ],
         ),

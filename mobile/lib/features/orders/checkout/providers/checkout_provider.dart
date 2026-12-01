@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/orders/checkout/data/repositories/checkout_repository.dart';
@@ -161,8 +162,9 @@ class CheckoutState {
       isSuccessful: isSuccessful ?? this.isSuccessful,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       changeGivenCentavos: changeGivenCentavos ?? this.changeGivenCentavos,
-      vatExemptCentavos:
-          clearDiscount ? null : (vatExemptCentavos ?? this.vatExemptCentavos),
+      vatExemptCentavos: clearDiscount
+          ? null
+          : (vatExemptCentavos ?? this.vatExemptCentavos),
       appliedDiscountType: clearDiscount
           ? null
           : (appliedDiscountType ?? this.appliedDiscountType),
@@ -181,8 +183,8 @@ class CheckoutState {
 
 final checkoutProvider =
     NotifierProvider.family<CheckoutNotifier, CheckoutState, RecentOrder>(
-  CheckoutNotifier.new,
-);
+      CheckoutNotifier.new,
+    );
 
 class CheckoutNotifier extends Notifier<CheckoutState> {
   CheckoutNotifier(this.order);
@@ -500,10 +502,7 @@ class CheckoutNotifier extends Notifier<CheckoutState> {
       );
       return true;
     } on CheckoutException catch (e) {
-      state = state.copyWith(
-        isProcessing: false,
-        errorMessage: e.message,
-      );
+      state = state.copyWith(isProcessing: false, errorMessage: e.message);
       return false;
     } catch (e) {
       state = state.copyWith(

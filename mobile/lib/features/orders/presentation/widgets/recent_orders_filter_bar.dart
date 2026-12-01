@@ -7,10 +7,7 @@ import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 
 /// Search input field and horizontal channel filter chips for Recent Orders.
 class RecentOrdersFilterBar extends ConsumerStatefulWidget {
-  const RecentOrdersFilterBar({
-    super.key,
-    this.searchController,
-  });
+  const RecentOrdersFilterBar({super.key, this.searchController});
 
   final TextEditingController? searchController;
 
@@ -95,9 +92,11 @@ class _RecentOrdersFilterBarState extends ConsumerState<RecentOrdersFilterBar> {
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.start,
               children: [
-                for (var i = 0;
-                    i < RecentOrdersFilterBar.channels.length;
-                    i++) ...[
+                for (
+                  var i = 0;
+                  i < RecentOrdersFilterBar.channels.length;
+                  i++
+                ) ...[
                   if (i > 0) const SizedBox(width: KkfcSpace.s8),
                   Center(
                     child: AnimatedScale(
@@ -137,9 +136,7 @@ class _RecentOrdersFilterBarState extends ConsumerState<RecentOrdersFilterBar> {
                         backgroundColor: KkfcColors.surfaceSubtle,
                         selectedColor: KkfcColors.shell,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            KkfcRadius.pill,
-                          ),
+                          borderRadius: BorderRadius.circular(KkfcRadius.pill),
                           side: BorderSide(
                             color:
                                 state.channelFilter.toLowerCase() ==

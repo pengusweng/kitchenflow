@@ -172,10 +172,7 @@ void main() {
         if (body != null && body.isNotEmpty) {
           capturedBody = jsonDecode(body) as Map<String, dynamic>;
         }
-        return _json({
-          'order_id': _orderUuid,
-          'status': 'CANCELLED',
-        });
+        return _json({'order_id': _orderUuid, 'status': 'CANCELLED'});
       });
 
       final dio = Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl))
@@ -186,7 +183,10 @@ void main() {
       await repo.cancelDraftOrder(orderId: _orderUuid);
       expect(capturedOptions.path, '/orders/$_orderUuid/cancel');
       expect(capturedOptions.method, 'POST');
-      expect(capturedBody?.containsKey('cancellation_reason') ?? false, isFalse);
+      expect(
+        capturedBody?.containsKey('cancellation_reason') ?? false,
+        isFalse,
+      );
 
       // 2. With reason
       await repo.cancelDraftOrder(
@@ -204,61 +204,71 @@ void main() {
       expect(UserRole.kitchenHead.canCancelOrder, isFalse);
     });
 
-    testWidgets('WT-MOB-ORDER-ENTRY-REPO-001 ReviewOrderStepView hides Cancel order button for Cashier Staff but shows for Supervisor', (tester) async {
-      final sampleBrand = const AssignedBrand(id: 'brand-gc', code: 'GC', name: 'Gamcheon');
+    testWidgets(
+      'WT-MOB-ORDER-ENTRY-REPO-001 ReviewOrderStepView hides Cancel order button for Cashier Staff but shows for Supervisor',
+      (tester) async {
+        final sampleBrand = const AssignedBrand(
+          id: 'brand-gc',
+          code: 'GC',
+          name: 'Gamcheon',
+        );
 
-      // 1. Cashier role: Cancel order button is hidden
-      final cashierContainer = ProviderContainer(
-        overrides: [
-          initialRoleProvider.overrideWithValue(UserRole.cashierStaff),
-          assignedBrandsProvider.overrideWithValue([sampleBrand]),
-          activeBrandProvider.overrideWith(() => FakeActiveBrandNotifier(sampleBrand)),
-        ],
-      );
-      addTearDown(cashierContainer.dispose);
-      cashierContainer.read(cartProvider.notifier).add(sampleItem);
+        // 1. Cashier role: Cancel order button is hidden
+        final cashierContainer = ProviderContainer(
+          overrides: [
+            initialRoleProvider.overrideWithValue(UserRole.cashierStaff),
+            assignedBrandsProvider.overrideWithValue([sampleBrand]),
+            activeBrandProvider.overrideWith(
+              () => FakeActiveBrandNotifier(sampleBrand),
+            ),
+          ],
+        );
+        addTearDown(cashierContainer.dispose);
+        cashierContainer.read(cartProvider.notifier).add(sampleItem);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: cashierContainer,
-          child: MaterialApp(
-            home: Scaffold(
-              body: ReviewOrderStepView(onConfirm: () {}),
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: cashierContainer,
+            child: MaterialApp(
+              home: Scaffold(body: ReviewOrderStepView(onConfirm: () {})),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Confirm and send'), findsOneWidget);
-      expect(find.byKey(const ValueKey('cancel-order-button')), findsNothing);
+        expect(find.text('Confirm and send'), findsOneWidget);
+        expect(find.byKey(const ValueKey('cancel-order-button')), findsNothing);
 
-      // 2. Supervisor role: Cancel order button is visible
-      final supervisorContainer = ProviderContainer(
-        overrides: [
-          initialRoleProvider.overrideWithValue(UserRole.supervisor),
-          assignedBrandsProvider.overrideWithValue([sampleBrand]),
-          activeBrandProvider.overrideWith(() => FakeActiveBrandNotifier(sampleBrand)),
-        ],
-      );
-      addTearDown(supervisorContainer.dispose);
-      supervisorContainer.read(cartProvider.notifier).add(sampleItem);
+        // 2. Supervisor role: Cancel order button is visible
+        final supervisorContainer = ProviderContainer(
+          overrides: [
+            initialRoleProvider.overrideWithValue(UserRole.supervisor),
+            assignedBrandsProvider.overrideWithValue([sampleBrand]),
+            activeBrandProvider.overrideWith(
+              () => FakeActiveBrandNotifier(sampleBrand),
+            ),
+          ],
+        );
+        addTearDown(supervisorContainer.dispose);
+        supervisorContainer.read(cartProvider.notifier).add(sampleItem);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: supervisorContainer,
-          child: MaterialApp(
-            home: Scaffold(
-              body: ReviewOrderStepView(onConfirm: () {}),
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: supervisorContainer,
+            child: MaterialApp(
+              home: Scaffold(body: ReviewOrderStepView(onConfirm: () {})),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Confirm and send'), findsOneWidget);
-      expect(find.byKey(const ValueKey('cancel-order-button')), findsOneWidget);
-    });
+        expect(find.text('Confirm and send'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('cancel-order-button')),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import 'recent_order_helpers.dart';
 
 /// A single item line inside a [RecentOrder].
@@ -80,7 +81,9 @@ class RecentOrderItem {
           final modName =
               modMap['modifier_name']?.toString() ??
               modMap['name']?.toString() ??
-              (modifierDetail is Map ? modifierDetail['name']?.toString() : null);
+              (modifierDetail is Map
+                  ? modifierDetail['name']?.toString()
+                  : null);
 
           final modPrice = parsePesoToCentavos(
             modMap['additional_price'] ??
@@ -117,10 +120,12 @@ class RecentOrderItem {
       id: id,
       menuItemId: menuItemId,
       brandId: brandId?.trim().isNotEmpty == true ? brandId!.trim() : null,
-      brandCode:
-          brandCode?.trim().isNotEmpty == true ? brandCode!.trim() : null,
-      brandName:
-          brandName?.trim().isNotEmpty == true ? brandName!.trim() : null,
+      brandCode: brandCode?.trim().isNotEmpty == true
+          ? brandCode!.trim()
+          : null,
+      brandName: brandName?.trim().isNotEmpty == true
+          ? brandName!.trim()
+          : null,
       name: name,
       quantity: quantity,
       unitPriceCentavos: unitPriceCentavos,

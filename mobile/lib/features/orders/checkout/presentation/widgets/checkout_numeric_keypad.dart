@@ -38,9 +38,11 @@ class CheckoutNumericKeypad extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (var colIndex = 0;
-                  colIndex < _rows[rowIndex].length;
-                  colIndex++) ...[
+              for (
+                var colIndex = 0;
+                colIndex < _rows[rowIndex].length;
+                colIndex++
+              ) ...[
                 if (colIndex > 0) const SizedBox(width: KkfcSpace.s16),
                 _buildKeyButton(context, _rows[rowIndex][colIndex]),
               ],
@@ -62,10 +64,7 @@ class CheckoutNumericKeypad extends StatelessWidget {
         decoration: BoxDecoration(
           color: isBackspace ? KkfcColors.canvasSunken : KkfcColors.surface,
           shape: BoxShape.circle,
-          border: Border.all(
-            color: KkfcColors.border,
-            width: 1.0,
-          ),
+          border: Border.all(color: KkfcColors.border, width: 1.0),
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.05),

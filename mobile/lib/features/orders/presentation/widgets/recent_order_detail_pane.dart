@@ -6,6 +6,7 @@ import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
+
 import 'recent_order_items_list.dart';
 import 'recent_order_metadata_card.dart';
 
@@ -226,10 +227,7 @@ class RecentOrderDetailPane extends StatelessWidget {
                       ),
                       elevation: 2.0,
                     ),
-                    icon: const Icon(
-                      Icons.point_of_sale_outlined,
-                      size: 20.0,
-                    ),
+                    icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
                     label: Text(
                       'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
                       style: const TextStyle(

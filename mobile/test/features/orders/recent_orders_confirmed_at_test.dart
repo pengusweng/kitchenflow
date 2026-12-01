@@ -64,9 +64,7 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: counterTheme,
-            home: Scaffold(
-              body: RecentOrderDetailPane(order: order),
-            ),
+            home: Scaffold(body: RecentOrderDetailPane(order: order)),
           ),
         );
         await tester.pumpAndSettle();

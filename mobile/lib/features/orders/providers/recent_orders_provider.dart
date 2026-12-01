@@ -98,13 +98,7 @@ class RecentOrdersState {
 
   int countForTab(RecentOrderTab tab) {
     if (tab == RecentOrderTab.forPayment) {
-      return orders
-          .where(
-            (o) =>
-                !o.isDraft &&
-                o.isEligibleForPayment,
-          )
-          .length;
+      return orders.where((o) => !o.isDraft && o.isEligibleForPayment).length;
     }
     if (tab == RecentOrderTab.closed) {
       return orders.where((o) => !o.isDraft && o.isEligibleForClosed).length;

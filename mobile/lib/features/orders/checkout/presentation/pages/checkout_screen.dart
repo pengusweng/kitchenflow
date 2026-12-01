@@ -20,11 +20,7 @@ import 'package:mobile/shared/widgets/wave_accents.dart';
 /// - Right pane: tactile numeric keypad, tender screen, quick peso bills, payment methods
 /// - Payment completion dialog with order status refresh
 class CheckoutScreen extends ConsumerStatefulWidget {
-  const CheckoutScreen({
-    super.key,
-    this.order,
-    this.onBack,
-  });
+  const CheckoutScreen({super.key, this.order, this.onBack});
 
   final RecentOrder? order;
   final VoidCallback? onBack;
@@ -57,7 +53,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           : CurvedAnimation(
               parent: routeAnimation,
               curve: const Interval(0.12, 1.0, curve: Curves.easeOutCubic),
-              reverseCurve: const Interval(0.0, 0.82, curve: Curves.easeInCubic),
+              reverseCurve: const Interval(
+                0.0,
+                0.82,
+                curve: Curves.easeInCubic,
+              ),
             );
     }
   }
@@ -211,8 +211,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     final orderLabel = displayOrder.orderCode.isNotEmpty
         ? (displayOrder.orderCode.startsWith('Order')
-            ? displayOrder.orderCode
-            : 'Order ${displayOrder.orderCode}')
+              ? displayOrder.orderCode
+              : 'Order ${displayOrder.orderCode}')
         : 'Order ${displayOrder.ticketNumber}';
 
     return Scaffold(
@@ -252,8 +252,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         width: constraints.maxWidth * 0.38 > 420.0
                             ? 420.0
                             : (constraints.maxWidth * 0.38 < 360.0
-                                ? 360.0
-                                : constraints.maxWidth * 0.38),
+                                  ? 360.0
+                                  : constraints.maxWidth * 0.38),
                         child: CheckoutReceiptPane(
                           order: displayOrder,
                           vatExemptCentavos: checkoutState.vatExemptCentavos,
@@ -333,7 +333,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                             ),
                           ),
                           IconButton(
-                            key: const ValueKey('checkout-vertical-back-button'),
+                            key: const ValueKey(
+                              'checkout-vertical-back-button',
+                            ),
                             tooltip: 'Back to Recent Orders',
                             onPressed: _handleBack,
                             icon: const Icon(

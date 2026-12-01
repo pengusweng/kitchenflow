@@ -173,18 +173,21 @@ void main() {
       }
 
       if (options.path == '/orders/$_unpaidOrderId') {
-        return _jsonResponse(200, _buildFullOrderJson(
-          orderId: _unpaidOrderId,
-          orderCode: 'GC-00001',
-          channel: 'DINE_IN',
-          status: 'PREPARING',
-          paymentStatus: 'UNPAID',
-          tableReference: '12',
-          ticketNumber: 'T-001',
-          ticketStatus: 'PREPARING',
-          notes: 'Serve hot',
-          items: [],
-        ));
+        return _jsonResponse(
+          200,
+          _buildFullOrderJson(
+            orderId: _unpaidOrderId,
+            orderCode: 'GC-00001',
+            channel: 'DINE_IN',
+            status: 'PREPARING',
+            paymentStatus: 'UNPAID',
+            tableReference: '12',
+            ticketNumber: 'T-001',
+            ticketStatus: 'PREPARING',
+            notes: 'Serve hot',
+            items: [],
+          ),
+        );
       }
 
       return _jsonResponse(404, {'message': 'Not found'});
@@ -290,31 +293,37 @@ void main() {
     expect(adapter.requests.first.path, '/orders');
   });
 
-  test('UT-MOB-ORDERS-REPO-004 fetchOrderDetail sends GET /orders/:orderId', () async {
-    final adapter = _StubAdapter((options) {
-      expect(options.path, '/orders/$_unpaidOrderId');
+  test(
+    'UT-MOB-ORDERS-REPO-004 fetchOrderDetail sends GET /orders/:orderId',
+    () async {
+      final adapter = _StubAdapter((options) {
+        expect(options.path, '/orders/$_unpaidOrderId');
 
-      return _jsonResponse(200, _buildFullOrderJson(
+        return _jsonResponse(
+          200,
+          _buildFullOrderJson(
+            orderId: _unpaidOrderId,
+            orderCode: 'GC-00101',
+            channel: 'DINE_IN',
+            status: 'CONFIRMED',
+            paymentStatus: 'UNPAID',
+            items: [],
+          ),
+        );
+      });
+
+      final dio = Dio()..httpClientAdapter = adapter;
+      final repo = RecentOrdersRepository(dio);
+
+      final order = await repo.fetchOrderDetail(
+        brandId: _brandId,
         orderId: _unpaidOrderId,
-        orderCode: 'GC-00101',
-        channel: 'DINE_IN',
-        status: 'CONFIRMED',
-        paymentStatus: 'UNPAID',
-        items: [],
-      ));
-    });
+      );
 
-    final dio = Dio()..httpClientAdapter = adapter;
-    final repo = RecentOrdersRepository(dio);
-
-    final order = await repo.fetchOrderDetail(
-      brandId: _brandId,
-      orderId: _unpaidOrderId,
-    );
-
-    expect(order.id, _unpaidOrderId);
-    expect(order.orderCode, 'GC-00101');
-    expect(adapter.requests, hasLength(1));
-    expect(adapter.requests.first.path, '/orders/$_unpaidOrderId');
-  });
+      expect(order.id, _unpaidOrderId);
+      expect(order.orderCode, 'GC-00101');
+      expect(adapter.requests, hasLength(1));
+      expect(adapter.requests.first.path, '/orders/$_unpaidOrderId');
+    },
+  );
 }

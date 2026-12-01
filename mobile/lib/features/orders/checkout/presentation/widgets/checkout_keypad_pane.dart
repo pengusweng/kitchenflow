@@ -75,10 +75,7 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. Top Tender Display Screen
-          CheckoutTenderDisplay(
-            state: state,
-            onClear: notifier.clearInput,
-          ),
+          CheckoutTenderDisplay(state: state, onClear: notifier.clearInput),
 
           const SizedBox(height: KkfcSpace.s16),
 
@@ -86,8 +83,9 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
           Expanded(
             child: AnimatedSwitcher(
               duration: reduceMotion ? Duration.zero : KkfcMotion.durScreen,
-              reverseDuration:
-                  reduceMotion ? Duration.zero : KkfcMotion.durExit,
+              reverseDuration: reduceMotion
+                  ? Duration.zero
+                  : KkfcMotion.durExit,
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               transitionBuilder: (child, animation) {
@@ -319,9 +317,7 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
                 enabled: !state.isProcessing && !state.isSuccessful,
                 autocorrect: false,
                 textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  LengthLimitingTextInputFormatter(255),
-                ],
+                inputFormatters: [LengthLimitingTextInputFormatter(255)],
                 onChanged: notifier.setPaymentReference,
                 onSubmitted: (_) async {
                   if (state.canSubmit && !state.isProcessing) {
@@ -394,16 +390,13 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
       initialDiscountType: state.appliedDiscountType,
       initialIdNumber: state.appliedDiscountIdNumber,
       initialHolderName: state.appliedDiscountHolderName,
-      onApply: ({
-        required discountType,
-        required idNumber,
-        required holderName,
-      }) =>
-          notifier.applyDiscount(
-            discountType: discountType,
-            idNumber: idNumber,
-            holderName: holderName,
-          ),
+      onApply:
+          ({required discountType, required idNumber, required holderName}) =>
+              notifier.applyDiscount(
+                discountType: discountType,
+                idNumber: idNumber,
+                holderName: holderName,
+              ),
       onRemove: state.hasDiscount && !state.isDiscountPersisted
           ? notifier.removeDiscount
           : null,
@@ -460,12 +453,13 @@ class _CheckoutKeypadPaneState extends ConsumerState<CheckoutKeypadPane> {
     required bool enabled,
     required VoidCallback onTap,
   }) {
-    final bgColor =
-        discountApplied ? KkfcColors.successBg : KkfcColors.actionTint;
-    final borderColor =
-        discountApplied ? KkfcColors.successBorder : KkfcColors.action;
-    final fgColor =
-        discountApplied ? KkfcColors.success : KkfcColors.actionInk;
+    final bgColor = discountApplied
+        ? KkfcColors.successBg
+        : KkfcColors.actionTint;
+    final borderColor = discountApplied
+        ? KkfcColors.successBorder
+        : KkfcColors.action;
+    final fgColor = discountApplied ? KkfcColors.success : KkfcColors.actionInk;
     final chipText = discountApplied
         ? switch (appliedType) {
             CheckoutDiscountType.seniorCitizen => 'SC Discount',

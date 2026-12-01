@@ -135,17 +135,15 @@ class RecentOrderMetadataCard extends StatelessWidget {
 
   Widget _buildPaymentBadge(bool isPaid) {
     final bgColor = isPaid ? KkfcColors.successBg : KkfcColors.warningBg;
-    final borderColor =
-        isPaid ? KkfcColors.successBorder : KkfcColors.warningBorder;
+    final borderColor = isPaid
+        ? KkfcColors.successBorder
+        : KkfcColors.warningBorder;
     final textColor = isPaid ? KkfcColors.success : KkfcColors.warning;
     final label = isPaid ? 'Paid' : 'Unpaid';
 
     return Container(
       key: ValueKey('detail-payment-badge-${label.toLowerCase()}'),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8.0,
-        vertical: 2.0,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(KkfcRadius.pill),
@@ -157,10 +155,7 @@ class RecentOrderMetadataCard extends StatelessWidget {
           Container(
             width: 6.0,
             height: 6.0,
-            decoration: BoxDecoration(
-              color: textColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: textColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 4.0),
           Text(

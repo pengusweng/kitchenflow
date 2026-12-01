@@ -8,10 +8,7 @@ import 'package:mobile/features/orders/checkout/providers/checkout_provider.dart
 import 'package:mobile/features/orders/data/models/recent_order.dart';
 
 class _StubCheckoutRepository extends CheckoutRepository {
-  _StubCheckoutRepository({
-    this.response,
-    this.error,
-  }) : super(Dio());
+  _StubCheckoutRepository({this.response, this.error}) : super(Dio());
 
   final Map<String, dynamic>? response;
   final Object? error;
@@ -113,7 +110,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('checkout-error-banner')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('checkout-error-banner')),
+          findsNothing,
+        );
 
         // Tender exact and attempt payment
         await tester.tap(find.byKey(const ValueKey('checkout-denom-exact')));
@@ -124,7 +124,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Error banner is visible with backend message
-        expect(find.byKey(const ValueKey('checkout-error-banner')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('checkout-error-banner')),
+          findsOneWidget,
+        );
         expect(find.text('Order is already paid.'), findsOneWidget);
 
         // Dismiss button clears the error banner
@@ -132,7 +135,10 @@ void main() {
           find.byKey(const ValueKey('checkout-error-dismiss-button')),
         );
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('checkout-error-banner')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('checkout-error-banner')),
+          findsNothing,
+        );
       },
     );
   });
