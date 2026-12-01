@@ -29,7 +29,7 @@ class OrderDetailsChannelCard extends StatelessWidget {
       case MenuChannel.dineIn:
         return 'Table';
       case MenuChannel.takeaway:
-        return 'Pickup reference';
+        return 'Customer name';
       case MenuChannel.grabFood:
         return 'GrabFood reference';
       case MenuChannel.foodpanda:
@@ -42,7 +42,7 @@ class OrderDetailsChannelCard extends StatelessWidget {
       case MenuChannel.dineIn:
         return 'For example: Table 4';
       case MenuChannel.takeaway:
-        return 'For example: Counter #12';
+        return 'For example: Juan Dela Cruz';
       case MenuChannel.grabFood:
         return 'For example: GF-1042';
       case MenuChannel.foodpanda:
