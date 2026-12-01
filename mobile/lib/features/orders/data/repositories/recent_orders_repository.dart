@@ -78,6 +78,42 @@ class RecentOrdersRepository {
     }
   }
 
+  /// Fetches today's unpaid orders (`CONFIRMED`, `PREPARING`, `COMPLETED`) from
+  /// `GET /orders/unpaid/today` and hydrates any summary rows missing details.
+  Future<List<RecentOrder>> fetchUnpaidTodayOrders({
+    int page = 1,
+    int limit = 50,
+    String? search,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final queryParams = <String, dynamic>{
+        'page': page,
+        'limit': limit,
+        if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      };
+
+      final response = await _dio.get<Object?>(
+        '/orders/unpaid/today',
+        queryParameters: queryParams,
+        cancelToken: cancelToken,
+      );
+
+      final rawOrders = _extractOrderList(response.data);
+      final parsed = rawOrders
+          .map(RecentOrder.fromApiJson)
+          .where((order) => !order.isDraft)
+          .toList();
+
+      return await _hydrateOrderDetails(parsed, limit: limit);
+    } on DioException catch (error) {
+      throw RecentOrdersException(
+        _errorMessage(error),
+        statusCode: error.response?.statusCode,
+      );
+    }
+  }
+
   /// Fetches orders from `GET /orders`, passing filters as query parameters.
   Future<List<RecentOrder>> fetchBrandOrders({
     String? brandId,

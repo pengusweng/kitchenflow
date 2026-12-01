@@ -129,16 +129,16 @@ void main() {
         await tester.tap(find.text('#1001-16330'));
         await tester.pumpAndSettle();
 
-        // Details of open order 1001-16330
+        // Details of open order 1001-16330 (PREPARING -> Cancel Order shown)
         expect(find.text('Order 1001-16330'), findsOneWidget);
         expect(find.text('Spicy Glazed Wings (6pcs)'), findsOneWidget);
-        expect(find.text('Cancel Order'), findsNothing);
+        expect(find.text('Cancel Order'), findsOneWidget);
 
         // Tap on Closed tab
         await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
         await tester.pumpAndSettle();
 
-        // Closed orders should appear
+        // Closed orders should appear (Cancel Order hidden)
         expect(find.text('#1001-16329'), findsOneWidget);
         expect(find.text('Cancel Order'), findsNothing);
         expect(find.text('#1001-16330'), findsNothing);
@@ -146,7 +146,7 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-ORDERS-PAGE-005 reopen order and cancel order buttons are removed from recent orders screen',
+      'WT-MOB-ORDERS-PAGE-005 reopen order is removed and cancel order only shows on eligible open orders',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -159,15 +159,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Initially open order #1001-16330 is selected: neither Cancel Order nor Reopen Order exist
-        expect(find.text('Cancel Order'), findsNothing);
+        // Initially open preparing order #1001-16330 is selected: Cancel Order shown, Reopen Order removed
+        expect(find.text('Cancel Order'), findsOneWidget);
         expect(find.text('Reopen Order'), findsNothing);
 
         // Switch to closed orders tab
         await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
         await tester.pumpAndSettle();
 
-        // Closed orders also have neither Reopen Order nor Cancel Order
+        // Closed orders have neither Reopen Order nor Cancel Order
         expect(find.text('Reopen Order'), findsNothing);
         expect(find.text('Cancel Order'), findsNothing);
 
@@ -175,8 +175,8 @@ void main() {
         await tester.tap(find.byKey(const Key('recent-orders-tab-open')));
         await tester.pumpAndSettle();
 
-        // Open orders also do not show Cancel Order
-        expect(find.text('Cancel Order'), findsNothing);
+        // Open preparing order shows Cancel Order, never Reopen Order
+        expect(find.text('Cancel Order'), findsOneWidget);
         expect(find.text('Reopen Order'), findsNothing);
       },
     );

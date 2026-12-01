@@ -331,9 +331,16 @@ class RecentOrder {
   }
 
   /// Whether this order belongs in the "For Payment" tab.
-  /// Per business requirement: FOR PAYMENT should only show COMPLETED orders that are UNPAID.
-  /// There must NOT be any paid orders in the For Payment tab.
-  bool get isEligibleForPayment => isCompleted && isUnpaid;
+  /// Matches `GET /orders/unpaid/today`: CONFIRMED, PREPARING, or COMPLETED
+  /// orders that are strictly UNPAID (never DRAFT, CANCELLED, VOIDED, PAID, or REFUNDED).
+  bool get isEligibleForPayment {
+    if (isDraft || isCancelled || isVoided) return false;
+    if (paymentStatus.trim().toUpperCase() != 'UNPAID') return false;
+    final normalized = orderStatus.trim().toUpperCase();
+    return normalized == 'CONFIRMED' ||
+        normalized == 'PREPARING' ||
+        normalized == 'COMPLETED';
+  }
 
   /// Whether this order belongs in the "Closed" tab.
   /// Per business requirement: The close tab shows paid completed, cancelled, and voided orders.

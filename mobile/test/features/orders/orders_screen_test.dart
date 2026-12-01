@@ -90,7 +90,7 @@ void main() {
   });
 
   testWidgets(
-    'WT-MOB-ORDERS-003 does not show Cancel Order button in recent orders detail pane',
+    'WT-MOB-ORDERS-003 shows Cancel Order button for preparing open orders in recent orders detail pane',
     (tester) async {
       final router = GoRouter(
         initialLocation: AppRoutes.orders,
@@ -110,7 +110,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Cancel Order'), findsNothing);
+      expect(find.text('Cancel Order'), findsOneWidget);
     },
   );
 
