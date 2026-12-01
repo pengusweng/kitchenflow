@@ -19,6 +19,7 @@ class RecentOrder {
     required this.tableOrPickup,
     required this.tab,
     this.orderStatus = 'CONFIRMED',
+    this.ticketStatus,
     required this.statusLabel,
     required this.totalCentavos,
     this.subtotalCentavos,
@@ -163,6 +164,7 @@ class RecentOrder {
       tableOrPickup: tableOrPickup,
       tab: tab,
       orderStatus: orderStatus,
+      ticketStatus: ticketStatus,
       statusLabel: statusLabel,
       totalCentavos: totalCentavos,
       subtotalCentavos: subtotalCentavos,
@@ -193,6 +195,7 @@ class RecentOrder {
   final String tableOrPickup;
   final RecentOrderTab tab;
   final String orderStatus;
+  final String? ticketStatus;
   final String statusLabel;
   final int totalCentavos;
   final int? subtotalCentavos;
@@ -214,7 +217,19 @@ class RecentOrder {
   bool get isCancelled =>
       orderStatus.trim().toUpperCase() == 'CANCELLED' ||
       statusLabel.trim().toUpperCase() == 'CANCELLED';
+  bool get isVoided =>
+      orderStatus.trim().toUpperCase() == 'VOIDED' ||
+      statusLabel.trim().toUpperCase() == 'VOIDED' ||
+      ticketStatus?.trim().toUpperCase() == 'VOIDED';
   bool get isRefunded => paymentStatus.trim().toUpperCase() == 'REFUNDED';
+  bool get isPlatformChannel {
+    final normalized = channel.trim().toUpperCase().replaceAll(' ', '_');
+    return normalized == 'GRABFOOD' ||
+        normalized == 'GRAB_FOOD' ||
+        normalized == 'FOODPANDA' ||
+        normalized == 'FOOD_PANDA';
+  }
+
   bool get isDraft =>
       orderStatus.trim().toUpperCase() == 'DRAFT' ||
       statusLabel.trim().toUpperCase() == 'DRAFT';
@@ -224,14 +239,48 @@ class RecentOrder {
       orderStatus.trim().toUpperCase() == 'COMPLETED' ||
       statusLabel.trim().toUpperCase() == 'COMPLETED';
 
+  /// Whether this order satisfies backend void requirements (`POST /orders/:orderId/void`):
+  /// - Non-platform channel (Dine In or Takeaway; never GrabFood / foodpanda)
+  /// - Order status is `DRAFT` or `CONFIRMED`
+  /// - Payment status is strictly `UNPAID` (not `PAID` or `REFUNDED`)
+  /// - Kitchen ticket (if present) is `QUEUED` or `ACKNOWLEDGED`
+  bool get isEligibleForVoid {
+    if (isPlatformChannel) return false;
+
+    final normalizedOrder = orderStatus.trim().toUpperCase();
+    if (normalizedOrder != 'CONFIRMED' && normalizedOrder != 'DRAFT') {
+      return false;
+    }
+
+    if (paymentStatus.trim().toUpperCase() != 'UNPAID') {
+      return false;
+    }
+
+    final normalizedTicket = ticketStatus?.trim().toUpperCase();
+    if (normalizedTicket != null && normalizedTicket.isNotEmpty) {
+      return normalizedTicket == 'QUEUED' || normalizedTicket == 'ACKNOWLEDGED';
+    }
+
+    // Summary rows from GET /orders omit kitchen_tickets_order until hydrated.
+    if (!hasLoadedDetails) return false;
+
+    final normalizedLabel = statusLabel.trim().toUpperCase();
+    return normalizedLabel == 'CONFIRMED' ||
+        normalizedLabel == 'QUEUED' ||
+        normalizedLabel == 'ACKNOWLEDGED' ||
+        normalizedLabel == 'ACKNOWLEDGED BY KITCHEN' ||
+        normalizedLabel == 'DRAFT';
+  }
+
   /// Whether this order belongs in the "For Payment" tab.
   /// Per business requirement: FOR PAYMENT should only show COMPLETED orders that are UNPAID.
   /// There must NOT be any paid orders in the For Payment tab.
   bool get isEligibleForPayment => isCompleted && isUnpaid;
 
   /// Whether this order belongs in the "Closed" tab.
-  /// Per business requirement: The close tab should only show paid completed and unpaid/paid cancelled orders.
-  bool get isEligibleForClosed => (isCompleted && isPaid) || isCancelled;
+  /// Per business requirement: The close tab shows paid completed, cancelled, and voided orders.
+  bool get isEligibleForClosed =>
+      (isCompleted && isPaid) || isCancelled || isVoided;
 
   RecentOrder copyWith({
     String? id,
@@ -243,6 +292,7 @@ class RecentOrder {
     String? tableOrPickup,
     RecentOrderTab? tab,
     String? orderStatus,
+    String? ticketStatus,
     String? statusLabel,
     int? totalCentavos,
     int? subtotalCentavos,
@@ -267,6 +317,7 @@ class RecentOrder {
       tableOrPickup: tableOrPickup ?? this.tableOrPickup,
       tab: tab ?? this.tab,
       orderStatus: orderStatus ?? this.orderStatus,
+      ticketStatus: ticketStatus ?? this.ticketStatus,
       statusLabel: statusLabel ?? this.statusLabel,
       totalCentavos: totalCentavos ?? this.totalCentavos,
       subtotalCentavos: subtotalCentavos ?? this.subtotalCentavos,

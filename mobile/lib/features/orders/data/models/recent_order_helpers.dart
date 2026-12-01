@@ -60,11 +60,13 @@ RecentOrderTab resolveOrderTab({
 
   final isCancelled =
       normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED';
+  final isVoided =
+      normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED';
   final isCompleted =
       normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER';
 
-  // The Closed tab should only show paid completed and unpaid/paid cancelled orders
-  if (isCancelled || (isCompleted && isPaid)) {
+  // The Closed tab shows paid completed, cancelled, and voided orders
+  if (isCancelled || isVoided || (isCompleted && isPaid)) {
     return RecentOrderTab.closed;
   }
 
@@ -86,6 +88,9 @@ String buildOrderStatusLabel({
 
   if (normalizedOrder == 'CANCELLED' || normalizedTicket == 'CANCELLED') {
     return 'Cancelled';
+  }
+  if (normalizedOrder == 'VOIDED' || normalizedTicket == 'VOIDED') {
+    return 'Voided';
   }
   if (normalizedOrder == 'COMPLETED' || normalizedTicket == 'HANDED_OVER') {
     return 'Completed';

@@ -141,6 +141,26 @@ class RecentOrdersRepository {
     }
   }
 
+  /// Voids an unpaid non-platform order via `POST /orders/:orderId/void`.
+  Future<RecentOrder> voidOrder({required String orderId}) async {
+    try {
+      final response = await _dio.post<Object?>('/orders/$orderId/void');
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        return RecentOrder.fromApiJson(data);
+      }
+      if (data is Map) {
+        return RecentOrder.fromApiJson(Map<String, dynamic>.from(data));
+      }
+      throw const FormatException('Invalid void order response.');
+    } on DioException catch (error) {
+      throw RecentOrdersException(
+        _voidErrorMessage(error),
+        statusCode: error.response?.statusCode,
+      );
+    }
+  }
+
   Future<List<RecentOrder>> _hydrateOrderDetails(
     List<RecentOrder> orders, {
     required int limit,
@@ -237,6 +257,26 @@ class RecentOrdersRepository {
       403 => 'You do not have permission to view orders.',
       404 => 'Order not found.',
       _ => 'Unable to load orders. Please try again.',
+    };
+  }
+
+  String _voidErrorMessage(DioException error) {
+    final data = error.response?.data;
+    if (data is Map) {
+      final msg = data['message'];
+      if (msg is String && msg.trim().isNotEmpty) return msg.trim();
+      if (msg is List && msg.isNotEmpty) return msg.first.toString();
+    }
+    if (error.response == null) {
+      return 'Unable to reach the server. Check your connection and try again.';
+    }
+    return switch (error.response?.statusCode) {
+      400 => 'Platform orders cannot be voided.',
+      401 => 'Your session expired. Sign in again.',
+      403 => 'You do not have permission to void orders.',
+      404 => 'Order not found.',
+      409 => 'This order can no longer be voided.',
+      _ => 'Unable to void order. Please try again.',
     };
   }
 }

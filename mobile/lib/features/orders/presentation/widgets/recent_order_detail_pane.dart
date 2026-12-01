@@ -22,6 +22,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     this.onBack,
     this.onOpenDrawer,
     this.showProceedToPayment,
+    this.showVoidOrder = false,
+    this.onVoidOrder,
     this.brandLookup = MenuItemBrandLookup.empty,
   });
 
@@ -32,6 +34,12 @@ class RecentOrderDetailPane extends StatelessWidget {
   /// Controls whether the Proceed to Payment CTA is displayed.
   /// Defaults to [RecentOrder.isEligibleForPayment] when omitted.
   final bool? showProceedToPayment;
+
+  /// Controls whether the Void Order CTA is displayed (Open tab + voidable order).
+  final bool showVoidOrder;
+
+  /// Callback invoked when the user taps the Void Order button.
+  final VoidCallback? onVoidOrder;
 
   /// Optional lookup table for grouping order items by brand.
   final MenuItemBrandLookup brandLookup;
@@ -205,6 +213,41 @@ class RecentOrderDetailPane extends StatelessWidget {
             children: [
               // Financial Total Breakdown
               _buildFinancialSummary(ord),
+
+              // Void Order CTA for eligible unpaid orders under the Open tab
+              if (showVoidOrder && onVoidOrder != null) ...[
+                const SizedBox(height: KkfcSpace.s16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('order-detail-void-button'),
+                    onPressed: onVoidOrder,
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: KkfcColors.dangerBg,
+                      foregroundColor: KkfcColors.danger,
+                      side: const BorderSide(
+                        color: KkfcColors.dangerBorder,
+                        width: KkfcBorderWidth.thin,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: KkfcSpace.s16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(KkfcRadius.md),
+                      ),
+                    ),
+                    icon: const Icon(Icons.block_outlined, size: 20.0),
+                    label: const Text(
+                      'Void Order',
+                      style: TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: KkfcTextSizes.textBase,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
 
               // Collect Payment CTA only for orders under the For Payment tab
               if (showProceedToPayment ?? ord.isEligibleForPayment) ...[

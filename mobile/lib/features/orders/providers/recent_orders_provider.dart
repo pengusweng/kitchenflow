@@ -46,8 +46,8 @@ class RecentOrdersState {
           return false;
         }
       } else {
-        // Open tab: active orders that are neither completed nor cancelled
-        if (order.isCompleted || order.isCancelled) {
+        // Open tab: active orders that are neither completed, cancelled, nor voided
+        if (order.isCompleted || order.isCancelled || order.isVoided) {
           return false;
         }
         if (order.tab != RecentOrderTab.open) {
@@ -109,6 +109,7 @@ class RecentOrdersState {
               !o.isDraft &&
               !o.isCompleted &&
               !o.isCancelled &&
+              !o.isVoided &&
               o.tab == RecentOrderTab.open,
         )
         .length;
@@ -234,6 +235,27 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
     if (selected != null && !selected.hasLoadedDetails) {
       unawaited(_hydrateOrderDetail(selected));
     }
+  }
+
+  /// Voids [order] via `POST /orders/:orderId/void` and updates local state
+  /// so the order immediately moves out of the Open tab into Closed.
+  Future<RecentOrder> voidOrder(RecentOrder order) async {
+    final repo = ref.read(recentOrdersRepositoryProvider);
+    final voided = await repo.voidOrder(orderId: order.id);
+    if (!ref.mounted) return voided;
+
+    final merged = voided.copyWith(
+      brandName: order.brandName ?? voided.brandName,
+    );
+    final updatedOrders = state.orders
+        .map((existing) => existing.id == order.id ? merged : existing)
+        .toList();
+
+    state = state.copyWith(
+      orders: updatedOrders,
+      clearSelectedOrderId: state.selectedOrderId == order.id,
+    );
+    return merged;
   }
 
   Future<void> _hydrateOrderDetail(RecentOrder order) async {
