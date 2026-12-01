@@ -110,7 +110,7 @@ void main() {
       },
     );
 
-    test('parses latest action timestamp across order and kitchen ticket fields', () {
+    test('UT-MOB-ORDERS-CONFIRMED-AT-002 parses latest action timestamp across order and kitchen ticket fields', () {
       final json = {
         'order_id': 'ord-test-002',
         'order_code': 'GC-00102',
@@ -138,7 +138,7 @@ void main() {
     });
 
     testWidgets(
-      'displays last action time and contextual prefix instead of confirmed time',
+      'WT-MOB-ORDERS-CONFIRMED-AT-003 displays last action time and contextual prefix instead of confirmed time',
       (tester) async {
         final confirmedAt = DateTime(2026, 11, 30, 10, 30);
         final voidedAt = DateTime(2026, 11, 30, 11, 15);

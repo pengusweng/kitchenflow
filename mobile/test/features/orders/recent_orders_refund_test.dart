@@ -102,7 +102,7 @@ void main() {
   });
 
   group('UserRole void & refund permissions - Unit Tests', () {
-    test('canRefundOrder allows only SUPERVISOR and SUPERADMIN', () {
+    test('UT-MOB-ORDERS-REFUND-001 canRefundOrder allows only SUPERVISOR and SUPERADMIN', () {
       expect(UserRole.supervisor.canRefundOrder, isTrue);
       expect(UserRole.superadmin.canRefundOrder, isTrue);
       expect(UserRole.cashierStaff.canRefundOrder, isFalse);
@@ -111,7 +111,7 @@ void main() {
       expect(UserRole.kitchenStaff.canRefundOrder, isFalse);
     });
 
-    test('canVoidOrder allows CASHIER_STAFF, SUPERVISOR, and SUPERADMIN only', () {
+    test('UT-MOB-ORDERS-REFUND-002 canVoidOrder allows CASHIER_STAFF, SUPERVISOR, and SUPERADMIN only', () {
       expect(UserRole.cashierStaff.canVoidOrder, isTrue);
       expect(UserRole.supervisor.canVoidOrder, isTrue);
       expect(UserRole.superadmin.canVoidOrder, isTrue);
@@ -154,7 +154,7 @@ void main() {
       );
     }
 
-    test('eligible only for non-platform PAID orders that are COMPLETED or CANCELLED', () {
+    test('UT-MOB-ORDERS-REFUND-003 eligible only for non-platform PAID orders that are COMPLETED or CANCELLED', () {
       expect(makeOrder(channel: 'Dine In', orderStatus: 'COMPLETED', paymentStatus: 'PAID').isEligibleForRefund, isTrue);
       expect(makeOrder(channel: 'Takeaway', orderStatus: 'CANCELLED', paymentStatus: 'PAID', ticketStatus: 'CANCELLED').isEligibleForRefund, isTrue);
 
@@ -174,7 +174,7 @@ void main() {
       expect(makeOrder(orderStatus: 'DRAFT', paymentStatus: 'PAID', ticketStatus: null).isEligibleForRefund, isFalse);
     });
 
-    test('refunded completed orders stay in Closed tab', () {
+    test('UT-MOB-ORDERS-REFUND-004 refunded completed orders stay in Closed tab', () {
       final refunded = makeOrder(
         orderStatus: 'COMPLETED',
         paymentStatus: 'REFUNDED',
@@ -187,7 +187,7 @@ void main() {
   });
 
   group('RecentOrdersRepository.refundOrder - Unit Tests', () {
-    test('calls POST /orders/:orderId/refund with refund_reason and parses refunded_at', () async {
+    test('UT-MOB-ORDERS-REFUND-005 calls POST /orders/:orderId/refund with refund_reason and parses refunded_at', () async {
       final adapter = _StubAdapter((options) {
         if (options.method == 'POST' &&
             options.path == '/orders/$_orderIdPaidCompleted/refund') {
@@ -220,7 +220,7 @@ void main() {
       });
     });
 
-    test('surfaces 409 conflict message when already refunded', () async {
+    test('UT-MOB-ORDERS-REFUND-006 surfaces 409 conflict message when already refunded', () async {
       final adapter = _StubAdapter((_) {
         return _jsonResponse(409, {
           'code': 'ORDER_ALREADY_REFUNDED',
@@ -348,7 +348,7 @@ void main() {
       });
     }
 
-    testWidgets('shows Refund button for Supervisor on non-platform PAID Closed order, hides on REFUNDED, GrabFood, and PREPARING orders', (tester) async {
+    testWidgets('WT-MOB-ORDERS-REFUND-001 shows Refund button for Supervisor on non-platform PAID Closed order, hides on REFUNDED, GrabFood, and PREPARING orders', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,
@@ -378,7 +378,7 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-refund-button')), findsNothing);
     });
 
-    testWidgets('hides Refund button for Cashier Staff and Void button for Manager', (tester) async {
+    testWidgets('WT-MOB-ORDERS-REFUND-002 hides Refund button for Cashier Staff and Void button for Manager', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,
@@ -399,7 +399,7 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-void-button')), findsNothing);
     });
 
-    testWidgets('validates required reason, submits refund, updates badge to Refunded, and shows toast', (tester) async {
+    testWidgets('WT-MOB-ORDERS-REFUND-003 validates required reason, submits refund, updates badge to Refunded, and shows toast', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,

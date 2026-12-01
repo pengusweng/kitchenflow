@@ -135,12 +135,12 @@ void main() {
       );
     }
 
-    test('eligible for unpaid non-platform CONFIRMED orders with QUEUED or ACKNOWLEDGED ticket', () {
+    test('UT-MOB-ORDERS-VOID-001 eligible for unpaid non-platform CONFIRMED orders with QUEUED or ACKNOWLEDGED ticket', () {
       expect(baseOrder(channel: 'Dine In', ticketStatus: 'QUEUED').isEligibleForVoid, isTrue);
       expect(baseOrder(channel: 'Takeaway', ticketStatus: 'ACKNOWLEDGED', statusLabel: 'Acknowledged by kitchen').isEligibleForVoid, isTrue);
     });
 
-    test('ineligible for platform channels, paid/refunded, preparing+, or unhydrated orders', () {
+    test('UT-MOB-ORDERS-VOID-002 ineligible for platform channels, paid/refunded, preparing+, or unhydrated orders', () {
       // Platform channels
       expect(baseOrder(channel: 'GrabFood').isEligibleForVoid, isFalse);
       expect(baseOrder(channel: 'foodpanda').isEligibleForVoid, isFalse);
@@ -181,7 +181,7 @@ void main() {
       );
     });
 
-    test('VOIDED orders route to Closed tab with Voided label and are excluded from Open tab', () {
+    test('UT-MOB-ORDERS-VOID-003 VOIDED orders route to Closed tab with Voided label and are excluded from Open tab', () {
       expect(
         resolveOrderTab(
           orderStatus: 'VOIDED',
@@ -219,7 +219,7 @@ void main() {
   });
 
   group('RecentOrdersRepository.voidOrder - Unit Tests', () {
-    test('calls POST /orders/:orderId/void and parses voided order', () async {
+    test('UT-MOB-ORDERS-VOID-004 calls POST /orders/:orderId/void and parses voided order', () async {
       final adapter = _StubAdapter((options) {
         if (options.method == 'POST' &&
             options.path == '/orders/$_orderIdVoidable/void') {
@@ -252,7 +252,7 @@ void main() {
       expect(adapter.requests.single.path, '/orders/$_orderIdVoidable/void');
     });
 
-    test('surfaces backend conflict message on 409', () async {
+    test('UT-MOB-ORDERS-VOID-005 surfaces backend conflict message on 409', () async {
       final adapter = _StubAdapter((options) {
         return _jsonResponse(409, {
           'code': 'KITCHEN_TICKET_INVALID_STATUS',
@@ -375,7 +375,7 @@ void main() {
       });
     }
 
-    testWidgets('shows Void button only for eligible Open orders, hidden for Preparing/GrabFood/For Payment', (tester) async {
+    testWidgets('WT-MOB-ORDERS-VOID-001 shows Void button only for eligible Open orders, hidden for Preparing/GrabFood/For Payment', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(tester, adapter: adapter);
 
@@ -399,7 +399,7 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-checkout-button')), findsOneWidget);
     });
 
-    testWidgets('cancelling confirmation popup does not void the order', (tester) async {
+    testWidgets('WT-MOB-ORDERS-VOID-002 cancelling confirmation popup does not void the order', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(tester, adapter: adapter);
 
@@ -421,7 +421,7 @@ void main() {
       expect(find.text('T-001'), findsOneWidget);
     });
 
-    testWidgets('confirming void calls API, moves order to Closed tab, and shows toast', (tester) async {
+    testWidgets('WT-MOB-ORDERS-VOID-003 confirming void calls API, moves order to Closed tab, and shows toast', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(tester, adapter: adapter);
 
@@ -454,7 +454,7 @@ void main() {
       expect(find.text('Voided'), findsWidgets);
     });
 
-    testWidgets('displays inline error in dialog when void API fails', (tester) async {
+    testWidgets('WT-MOB-ORDERS-VOID-004 displays inline error in dialog when void API fails', (tester) async {
       final adapter = buildDefaultAdapter(
         onVoid: (_) => _jsonResponse(409, {
           'code': 'KITCHEN_TICKET_INVALID_STATUS',

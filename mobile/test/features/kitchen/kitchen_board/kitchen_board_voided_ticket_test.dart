@@ -3,7 +3,7 @@ import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_
 
 void main() {
   group('KitchenBoardTicket voided ticket filtering', () {
-    test('returns null for tickets with VOIDED status', () {
+    test('UT-MOB-KITCHEN-VOID-001 returns null for tickets with VOIDED status', () {
       final ticket = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': '00000000-0000-4000-8000-000000000001',
         'order_id': '00000000-0000-4000-8000-000000000101',
@@ -16,7 +16,7 @@ void main() {
       expect(ticket, isNull);
     });
 
-    test('returns null when embedded order status is VOIDED', () {
+    test('UT-MOB-KITCHEN-VOID-002 returns null when embedded order status is VOIDED', () {
       final ticket = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': '00000000-0000-4000-8000-000000000002',
         'order_id': '00000000-0000-4000-8000-000000000102',
@@ -33,7 +33,7 @@ void main() {
       expect(ticket, isNull);
     });
 
-    test('keeps active QUEUED tickets on the board', () {
+    test('UT-MOB-KITCHEN-VOID-003 keeps active QUEUED tickets on the board', () {
       final ticket = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': '00000000-0000-4000-8000-000000000003',
         'order_id': '00000000-0000-4000-8000-000000000103',

@@ -136,7 +136,7 @@ void main() {
       );
     }
 
-    test('eligible for PREPARING, QC, REWORKING, READY, and platform CONFIRMED orders', () {
+    test('UT-MOB-ORDERS-CANCEL-001 eligible for PREPARING, QC, REWORKING, READY, and platform CONFIRMED orders', () {
       expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'PREPARING').isEligibleForCancel, isTrue);
       expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'FOR_CHECKING').isEligibleForCancel, isTrue);
       expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'REWORKING').isEligibleForCancel, isTrue);
@@ -152,7 +152,7 @@ void main() {
       );
     });
 
-    test('ineligible for COMPLETED, HANDED_OVER, CANCELLED, VOIDED, or DRAFT orders', () {
+    test('UT-MOB-ORDERS-CANCEL-002 ineligible for COMPLETED, HANDED_OVER, CANCELLED, VOIDED, or DRAFT orders', () {
       expect(makeOrder(orderStatus: 'COMPLETED', ticketStatus: 'HANDED_OVER', statusLabel: 'Completed').isEligibleForCancel, isFalse);
       expect(makeOrder(orderStatus: 'PREPARING', ticketStatus: 'HANDED_OVER').isEligibleForCancel, isFalse);
       expect(makeOrder(orderStatus: 'CANCELLED', ticketStatus: 'CANCELLED', statusLabel: 'Cancelled').isEligibleForCancel, isFalse);
@@ -162,7 +162,7 @@ void main() {
   });
 
   group('RecentOrdersRepository.cancelOrder - Unit Tests', () {
-    test('calls POST /orders/:orderId/cancel with cancellation_reason and parses cancelled order', () async {
+    test('UT-MOB-ORDERS-CANCEL-003 calls POST /orders/:orderId/cancel with cancellation_reason and parses cancelled order', () async {
       final adapter = _StubAdapter((options) {
         if (options.method == 'POST' &&
             options.path == '/orders/$_orderIdPreparing/cancel') {
@@ -301,7 +301,7 @@ void main() {
       });
     }
 
-    testWidgets('shows Cancel button for Supervisor on Preparing/GrabFood orders, Void on queued unpaid order, hidden for Cashier', (tester) async {
+    testWidgets('WT-MOB-ORDERS-CANCEL-001 shows Cancel button for Supervisor on Preparing/GrabFood orders, Void on queued unpaid order, hidden for Cashier', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,
@@ -331,7 +331,7 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-cancel-button')), findsNothing);
     });
 
-    testWidgets('hides Cancel button for Cashier Staff', (tester) async {
+    testWidgets('WT-MOB-ORDERS-CANCEL-002 hides Cancel button for Cashier Staff', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,
@@ -349,7 +349,7 @@ void main() {
       expect(find.byKey(const ValueKey('order-detail-void-button')), findsOneWidget);
     });
 
-    testWidgets('validates required reason, submits cancel, moves order to Closed tab, and shows toast', (tester) async {
+    testWidgets('WT-MOB-ORDERS-CANCEL-003 validates required reason, submits cancel, moves order to Closed tab, and shows toast', (tester) async {
       final adapter = buildDefaultAdapter();
       await pumpOrdersScreen(
         tester,
