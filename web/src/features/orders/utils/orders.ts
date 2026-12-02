@@ -33,6 +33,7 @@ export type OrderSummary = {
   confirmedAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
+  voidedAt: string | null;
   cancellationReason: string | null;
 };
 
@@ -51,6 +52,7 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   PREPARING: "Preparing",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
+  VOIDED: "Voided",
 };
 
 export const PAYMENT_LABEL: Record<PaymentStatus, string> = { PAID: "Paid", UNPAID: "Unpaid", REFUNDED: "Refunded" };
@@ -143,6 +145,7 @@ export function toOrderSummary(row: OrderSummaryRecord): OrderSummary {
     confirmedAt: row.confirmed_at,
     completedAt: row.completed_at,
     cancelledAt: row.cancelled_at,
+    voidedAt: row.voided_at,
     cancellationReason: row.cancellation_reason,
   };
 }
@@ -157,6 +160,7 @@ export function toOrderDetail(summary: OrderSummary, record: OrderDetailRecord):
     confirmedAt: record.confirmed_at,
     completedAt: record.completed_at,
     cancelledAt: record.cancelled_at,
+    voidedAt: record.voided_at,
     cancellationReason: record.cancellation_reason,
     items: record.order_items_order.map((line) => ({
       id: line.order_item_id,
@@ -291,6 +295,7 @@ export function orderTimeline(order: OrderDetail): OrderEvent[] {
           cancelled: true,
         }
       : null,
+    order.voidedAt ? { key: "voided", label: "Voided", time: order.voidedAt } : null,
   ];
   return steps
     .filter((step): step is OrderEvent => step !== null)

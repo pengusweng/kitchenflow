@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { OrderDetailRecord, OrderPaymentRecord, OrderSummaryRecord } from "../schemas/orderSchema";
+import { ordersPageSchema, type OrderDetailRecord, type OrderPaymentRecord, type OrderSummaryRecord } from "../schemas/orderSchema";
 import {
   lineTotal,
   orderTimeline,
@@ -30,6 +30,7 @@ const summaryRecord: OrderSummaryRecord = {
   confirmed_at: null,
   completed_at: null,
   cancelled_at: null,
+  voided_at: null,
   created_at: "2026-11-13T20:00:00.000Z",
 };
 
@@ -164,4 +165,34 @@ test("orderTimeline omits kitchen steps when the order has no ticket", () => {
   });
 
   expect(orderTimeline(detail).map(({ key }) => key)).toEqual(["placed", "confirmed"]);
+});
+
+test("ordersPageSchema accepts VOIDED orders and orderTimeline records voided_at", () => {
+  const voided = {
+    ...summaryRecord,
+    status: "VOIDED" as const,
+    voided_at: "2026-11-13T20:05:00.000Z",
+  };
+  const parsed = ordersPageSchema.safeParse({
+    data: [{ ...voided, total: "240.00" }],
+    meta: {
+      page: 1,
+      limit: 15,
+      total: 1,
+      totalPages: 1,
+      counts: { all: 1, DRAFT: 0, CONFIRMED: 0, PREPARING: 0, COMPLETED: 0, CANCELLED: 0, VOIDED: 1 },
+    },
+  });
+  expect(parsed.success).toBe(true);
+
+  const detail = toOrderDetail(toOrderSummary(voided), {
+    ...detailRecord,
+    status: "VOIDED",
+    cancelled_at: null,
+    cancellation_reason: null,
+    voided_at: "2026-11-13T20:05:00.000Z",
+    kitchen_tickets_order: null,
+  });
+  expect(orderTimeline(detail).map(({ key }) => key)).toEqual(["placed", "confirmed", "voided"]);
+  expect(orderTimeline(detail).at(-1)).toMatchObject({ label: "Voided", time: "2026-11-13T20:05:00.000Z" });
 });

@@ -121,6 +121,7 @@ describe("getPaidOrder", () => {
     confirmed_at: "2026-11-27T04:10:00.000Z",
     completed_at: "2026-11-27T04:30:00.000Z",
     cancelled_at: null,
+    voided_at: null,
     created_at: "2026-11-27T04:05:00.000Z",
     subtotal: "280.00",
     total: "250.00",

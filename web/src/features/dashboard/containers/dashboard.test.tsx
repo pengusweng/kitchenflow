@@ -142,7 +142,7 @@ function makeOrdersPage(total: number) {
       limit: 1,
       total,
       totalPages: total,
-      counts: { all: total, DRAFT: 0, CONFIRMED: 0, PREPARING: total, COMPLETED: 0, CANCELLED: 0 },
+      counts: { all: total, DRAFT: 0, CONFIRMED: 0, PREPARING: total, COMPLETED: 0, CANCELLED: 0, VOIDED: 0 },
     },
   };
 }

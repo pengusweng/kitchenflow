@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const orderChannelSchema = z.enum(["DINE_IN", "TAKEAWAY", "GRABFOOD", "FOODPANDA"]);
-export const orderStatusSchema = z.enum(["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"]);
+export const orderStatusSchema = z.enum(["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED", "VOIDED"]);
 export const paymentStatusSchema = z.enum(["UNPAID", "PAID", "REFUNDED"]);
 export const paymentMethodSchema = z.enum(["CASH", "E_WALLET", "CARD", "PLATFORM_SETTLED"]);
 export const discountTypeSchema = z.enum(["SENIOR_CITIZEN", "PWD"]);
@@ -31,6 +31,7 @@ const orderFields = {
   confirmed_at: timestamp.nullable(),
   completed_at: timestamp.nullable(),
   cancelled_at: timestamp.nullable(),
+  voided_at: timestamp.nullable(),
   created_at: timestamp,
 };
 
@@ -52,6 +53,7 @@ export const ordersPageSchema = z.object({
       PREPARING: z.number().int(),
       COMPLETED: z.number().int(),
       CANCELLED: z.number().int(),
+      VOIDED: z.number().int(),
     }),
   }),
 });

@@ -13,6 +13,7 @@ import {
   RefundPaymentDTO,
 } from '../../billing/payments/dto/payment.dto';
 import { ApplyDiscountDTO } from '../../billing/discounts/dto/apply-discount.dto';
+import { PaymentStatus } from '@prisma/client';
 
 @Injectable()
 export class OrderFlowService {
@@ -59,13 +60,12 @@ export class OrderFlowService {
   async cancel(orderId: string, actorId: string, dto: CancelOrderDTO) {
     const cancelledOrder = await this.prisma.$transaction(async (tx) => {
       const order = await this.ordersService.findOne(orderId, tx);
-      // before the ticket, so a finished order is reported as cancelled or
-      // completed rather than by its ticket's status
+
       this.ordersService.assertCancellable(order);
       const ticket = order.kitchen_tickets_order;
 
       if (!ticket) {
-        return this.ordersService.cancelDraft(orderId, actorId, tx);
+        return await this.ordersService.cancelDraft(orderId, actorId, tx);
       }
 
       if (!dto.cancellation_reason) {
@@ -78,6 +78,18 @@ export class OrderFlowService {
       }
 
       await this.kitchenTickets.cancel(ticket.kitchen_ticket_id, tx);
+
+      if (
+        order.payment_status === PaymentStatus.PAID &&
+        !isPlatformChannel(order.order_channel)
+      ) {
+        await this.payment.refund(
+          orderId,
+          actorId,
+          { refund_reason: dto.cancellation_reason.trim() },
+          tx,
+        );
+      }
 
       return this.ordersService.cancel(
         orderId,

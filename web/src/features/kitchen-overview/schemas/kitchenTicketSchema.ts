@@ -10,6 +10,7 @@ const STATUSES = [
   "READY",
   "HANDED_OVER",
   "CANCELLED",
+  "VOIDED",
 ] as const;
 
 const CHANNELS = ["DINE_IN", "TAKEAWAY", "GRABFOOD", "FOODPANDA"] as const;

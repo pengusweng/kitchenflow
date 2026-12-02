@@ -3,7 +3,7 @@ import FilterChip from "@/src/components/ui/atoms/filter-chip";
 import { STATUS_LABEL, type OrderStatus, type OrderStatusFilter } from "../../utils/orders";
 
 // Lifecycle order, so the chips read left to right the way an order moves.
-const STATUSES: OrderStatus[] = ["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"];
+const STATUSES: OrderStatus[] = ["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED", "VOIDED"];
 
 const FILTERS: { value: OrderStatusFilter; label: string }[] = [
   { value: "all", label: "All" },

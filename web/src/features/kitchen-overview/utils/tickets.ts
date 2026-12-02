@@ -1,6 +1,6 @@
 import type { OrderChannel } from "@/src/features/orders/utils/orders";
 
-/** Mirrors the server's KitchenTicketStatus, minus CANCELLED. Everything before HANDED_OVER is still open. */
+/** Mirrors the server's KitchenTicketStatus, minus CANCELLED and VOIDED. Everything before HANDED_OVER is still open. */
 export type TicketStage =
   "QUEUED" | "ACKNOWLEDGED" | "PREPARING" | "REWORKING" | "FOR_CHECKING" | "CHECKING" | "READY" | "HANDED_OVER";
 
