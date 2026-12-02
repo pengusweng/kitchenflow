@@ -60,11 +60,7 @@ void main() {
       final container = await loginForOrders(tester);
       await addOrderMenuItem(tester, orderItemId);
       await addOrderMenuItem(tester, orderItemId);
-      await fillOrderReference(
-        tester,
-        'Kitchen lifecycle pickup',
-        channel: MenuChannel.takeaway,
-      );
+      await selectOrderChannel(tester, MenuChannel.takeaway);
       final capture = _observePosts(container.read(dioProvider), _orders);
       final draft = await _reviewDraft(tester, capture);
       final id = draft['order_id'] as String;
@@ -90,11 +86,7 @@ void main() {
       final api = authenticatedOrderApi(container);
       await addOrderMenuItem(tester, orderItemId);
       await addOrderMenuItem(tester, orderItemId);
-      await fillOrderReference(
-        tester,
-        'Integration pickup',
-        channel: MenuChannel.takeaway,
-      );
+      await selectOrderChannel(tester, MenuChannel.takeaway);
       expect(container.read(cartTotalProvider), 25000);
       final capture = _observePosts(container.read(dioProvider), _orders);
       final draft = await _reviewDraft(tester, capture);
@@ -120,7 +112,7 @@ void main() {
         ticket['kitchen_ticket_id'],
       );
       expect(saved.data!['payment_status'], 'UNPAID');
-      await orderTap(tester, find.text('New order'));
+      await startNewOrder(tester);
       expect(container.read(cartProvider), isEmpty);
     },
   );
@@ -203,7 +195,7 @@ void main() {
         );
         expect(unavailable['code'], 'UNAVAILABLE_MENU_ITEM');
 
-        await fillOrderReference(tester, 'Availability test table');
+        await fillDineInTable(tester, 'Availability test table');
         final capture = _observePosts(container.read(dioProvider), _orders);
         await orderTap(tester, find.text('Review order'));
         await waitForOrderUi(
