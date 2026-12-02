@@ -200,199 +200,211 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 // 3. Menu Items Grid / List with native viewport virtualization (Zero shrinkWrap)
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-              KkfcSpace.s4,
-              isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-              hasPagination ? KkfcSpace.s12 : bottomPadding,
-            ),
-            sliver: visibleItems.when(
-              skipLoadingOnRefresh: false,
-              loading: () => SliverToBoxAdapter(
-                child: MenuGridSkeleton(isWide: isWide, viewMode: viewMode),
-              ),
-              error: (_, _) => SliverToBoxAdapter(
-                child: MenuMessageCard(
-                  icon: Icons.wifi_off,
-                  title: "Couldn't load the menu",
-                  body: 'Check the connection, then try again.',
-                  actionLabel: 'Try again',
-                  onAction: () {
-                    ref.invalidate(brandsListProvider);
-                    ref.invalidate(menuItemsProvider);
-                  },
-                ),
-              ),
-              data: (items) {
-                if (items.isEmpty) {
-                  final isSearching = ref
-                      .watch(menuSearchProvider)
-                      .trim()
-                      .isNotEmpty;
-                  final isHidingUnavailable = ref.watch(
-                    hideUnavailableProvider,
-                  );
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                    KkfcSpace.s4,
+                    isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                    hasPagination ? KkfcSpace.s12 : bottomPadding,
+                  ),
+                  sliver: visibleItems.when(
+                    skipLoadingOnRefresh: false,
+                    loading: () => SliverToBoxAdapter(
+                      child: MenuGridSkeleton(
+                        isWide: isWide,
+                        viewMode: viewMode,
+                      ),
+                    ),
+                    error: (_, _) => SliverToBoxAdapter(
+                      child: MenuMessageCard(
+                        icon: Icons.wifi_off,
+                        title: "Couldn't load the menu",
+                        body: 'Check the connection, then try again.',
+                        actionLabel: 'Try again',
+                        onAction: () {
+                          ref.invalidate(brandsListProvider);
+                          ref.invalidate(menuItemsProvider);
+                        },
+                      ),
+                    ),
+                    data: (items) {
+                      if (items.isEmpty) {
+                        final isSearching = ref
+                            .watch(menuSearchProvider)
+                            .trim()
+                            .isNotEmpty;
+                        final isHidingUnavailable = ref.watch(
+                          hideUnavailableProvider,
+                        );
 
-                  if (isSearching || isHidingUnavailable) {
-                    return SliverToBoxAdapter(
-                      child: Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(KkfcSpace.s40),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.search_off,
-                                size: 40,
-                                color: Color(0xFF76849A),
-                              ),
-                              const SizedBox(height: KkfcSpace.s12),
-                              const Text(
-                                'No items in this category or matching search',
-                                style: TextStyle(
-                                  fontFamily: KkfcFonts.ibmPlexSans,
-                                  color: Color(0xFF586579),
-                                  fontSize: 14,
+                        if (isSearching || isHidingUnavailable) {
+                          return SliverToBoxAdapter(
+                            child: Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(KkfcSpace.s40),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.search_off,
+                                      size: 40,
+                                      color: Color(0xFF76849A),
+                                    ),
+                                    const SizedBox(height: KkfcSpace.s12),
+                                    const Text(
+                                      'No items in this category or matching search',
+                                      style: TextStyle(
+                                        fontFamily: KkfcFonts.ibmPlexSans,
+                                        color: Color(0xFF586579),
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(height: KkfcSpace.s12),
+                                    TextButton(
+                                      onPressed: () {
+                                        ref
+                                            .read(menuSearchProvider.notifier)
+                                            .clear();
+                                        ref
+                                            .read(
+                                              hideUnavailableProvider.notifier,
+                                            )
+                                            .set(false);
+                                      },
+                                      child: const Text('Clear filters'),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: KkfcSpace.s12),
-                              TextButton(
-                                onPressed: () {
-                                  ref.read(menuSearchProvider.notifier).clear();
-                                  ref
-                                      .read(hideUnavailableProvider.notifier)
-                                      .set(false);
-                                },
-                                child: const Text('Clear filters'),
-                              ),
-                            ],
+                            ),
+                          );
+                        }
+
+                        return SliverToBoxAdapter(
+                          child: MenuMessageCard(
+                            icon: Icons.restaurant_menu_outlined,
+                            title: 'No menu items available',
+                            body: 'No items found in this brand catalog.',
+                            actionLabel: 'Refresh catalog',
+                            onAction: () => ref.invalidate(menuItemsProvider),
                           ),
-                        ),
-                      ),
-                    );
-                  }
+                        );
+                      }
 
-                  return SliverToBoxAdapter(
-                    child: MenuMessageCard(
-                      icon: Icons.restaurant_menu_outlined,
-                      title: 'No menu items available',
-                      body: 'No items found in this brand catalog.',
-                      actionLabel: 'Refresh catalog',
-                      onAction: () => ref.invalidate(menuItemsProvider),
-                    ),
-                  );
-                }
+                      if (pendingImageUrls.isNotEmpty) {
+                        _schedulePreload(pendingImageUrls);
+                        return SliverToBoxAdapter(
+                          child: MenuGridSkeleton(
+                            isWide: isWide,
+                            viewMode: viewMode,
+                          ),
+                        );
+                      }
 
-                if (pendingImageUrls.isNotEmpty) {
-                  _schedulePreload(pendingImageUrls);
-                  return SliverToBoxAdapter(
-                    child: MenuGridSkeleton(isWide: isWide, viewMode: viewMode),
-                  );
-                }
+                      if (viewMode == MenuViewMode.grid) {
+                        final screenWidth = MediaQuery.sizeOf(context).width;
+                        final isTabletOrDesktop = screenWidth >= 600.0;
 
-                if (viewMode == MenuViewMode.grid) {
-                  final screenWidth = MediaQuery.sizeOf(context).width;
-                  final isTabletOrDesktop = screenWidth >= 600.0;
-
-                  final gridDelegate = !isTabletOrDesktop
-                      ? const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12.0,
-                          mainAxisSpacing: 12.0,
-                          childAspectRatio: 1.0,
-                        )
-                      : (screenWidth >= 1400.0
-                            ? const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 220.0,
-                                crossAxisSpacing: 16.0,
-                                mainAxisSpacing: 16.0,
+                        final gridDelegate = !isTabletOrDesktop
+                            ? const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                crossAxisSpacing: 12.0,
+                                mainAxisSpacing: 12.0,
                                 childAspectRatio: 1.0,
                               )
-                            : const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 4,
-                                crossAxisSpacing: 16.0,
-                                mainAxisSpacing: 16.0,
-                                childAspectRatio: 1.0,
-                              ));
+                            : (screenWidth >= 1400.0
+                                  ? const SliverGridDelegateWithMaxCrossAxisExtent(
+                                      maxCrossAxisExtent: 220.0,
+                                      crossAxisSpacing: 16.0,
+                                      mainAxisSpacing: 16.0,
+                                      childAspectRatio: 1.0,
+                                    )
+                                  : const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 4,
+                                      crossAxisSpacing: 16.0,
+                                      mainAxisSpacing: 16.0,
+                                      childAspectRatio: 1.0,
+                                    ));
 
-                  return SliverGrid.builder(
-                    gridDelegate: gridDelegate,
-                    itemCount: pageItems.length,
-                    itemBuilder: (context, index) => _AnimatedCatalogItem(
-                      key: ValueKey('grid-$currentPage-${pageItems[index].id}'),
-                      index: index,
-                      child: MenuItemGridCard(
-                        item: pageItems[index],
-                        channel: selectedChannel,
+                        return SliverGrid.builder(
+                          gridDelegate: gridDelegate,
+                          itemCount: pageItems.length,
+                          itemBuilder: (context, index) => _AnimatedCatalogItem(
+                            key: ValueKey(
+                              'grid-$currentPage-${pageItems[index].id}',
+                            ),
+                            index: index,
+                            child: MenuItemGridCard(
+                              item: pageItems[index],
+                              channel: selectedChannel,
+                            ),
+                          ),
+                        );
+                      }
+
+                      return isWide
+                          ? SliverGrid.builder(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 16.0,
+                                    mainAxisSpacing: 16.0,
+                                    mainAxisExtent: 180.0,
+                                  ),
+                              itemCount: pageItems.length,
+                              itemBuilder: (context, index) => _AnimatedCatalogItem(
+                                key: ValueKey(
+                                  'list-wide-$currentPage-${pageItems[index].id}',
+                                ),
+                                index: index,
+                                child: MenuItemCard(
+                                  item: pageItems[index],
+                                  channel: selectedChannel,
+                                  compact: false,
+                                ),
+                              ),
+                            )
+                          : SliverList.separated(
+                              itemCount: pageItems.length,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(height: 12.0),
+                              itemBuilder: (context, index) => _AnimatedCatalogItem(
+                                key: ValueKey(
+                                  'list-compact-$currentPage-${pageItems[index].id}',
+                                ),
+                                index: index,
+                                child: MenuItemCard(
+                                  item: pageItems[index],
+                                  channel: selectedChannel,
+                                  compact: true,
+                                ),
+                              ),
+                            );
+                    },
+                  ),
+                ),
+
+                // 4. Pagination Footer Bar (16 items per page limit)
+                if (hasPagination)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                      0.0,
+                      isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                      bottomPadding,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: CatalogPaginationBar(
+                        currentPage: currentPage,
+                        totalPages: totalPages,
+                        totalItems: totalItems,
+                        onPageChanged: (page) {
+                          ref.read(menuPageProvider.notifier).setPage(page);
+                        },
                       ),
                     ),
-                  );
-                }
-
-                return isWide
-                    ? SliverGrid.builder(
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 16.0,
-                              mainAxisSpacing: 16.0,
-                              mainAxisExtent: 180.0,
-                            ),
-                        itemCount: pageItems.length,
-                        itemBuilder: (context, index) => _AnimatedCatalogItem(
-                          key: ValueKey(
-                            'list-wide-$currentPage-${pageItems[index].id}',
-                          ),
-                          index: index,
-                          child: MenuItemCard(
-                            item: pageItems[index],
-                            channel: selectedChannel,
-                            compact: false,
-                          ),
-                        ),
-                      )
-                    : SliverList.separated(
-                        itemCount: pageItems.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 12.0),
-                        itemBuilder: (context, index) => _AnimatedCatalogItem(
-                          key: ValueKey(
-                            'list-compact-$currentPage-${pageItems[index].id}',
-                          ),
-                          index: index,
-                          child: MenuItemCard(
-                            item: pageItems[index],
-                            channel: selectedChannel,
-                            compact: true,
-                          ),
-                        ),
-                      );
-              },
-            ),
-          ),
-
-          // 4. Pagination Footer Bar (16 items per page limit)
-          if (hasPagination)
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                0.0,
-                isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                bottomPadding,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: CatalogPaginationBar(
-                  currentPage: currentPage,
-                  totalPages: totalPages,
-                  totalItems: totalItems,
-                  onPageChanged: (page) {
-                    ref.read(menuPageProvider.notifier).setPage(page);
-                  },
-                ),
-              ),
-            ),
-        ],
+                  ),
+              ],
             ),
           ),
         ),

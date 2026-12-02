@@ -319,9 +319,7 @@ class _AvailabilityItemCardState extends ConsumerState<AvailabilityItemCard> {
                                 ),
                               )
                             : Row(
-                                key: ValueKey(
-                                  'label-${item.id}-$isAvailable',
-                                ),
+                                key: ValueKey('label-${item.id}-$isAvailable'),
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
