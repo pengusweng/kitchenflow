@@ -43,10 +43,10 @@ export default function LoginCard({
   const [returned, setReturned] = useState(false);
   if ((pinStep || pinSetup) && !returned) setReturned(true);
 
-  // Each block rises in slightly after the one above it.
+  // Each block rises in slightly after the one above it; step 0 paints immediately for LCP.
   const rise = (step: number): { className: string; style?: CSSProperties } => returned
     ? { className: "motion-safe:animate-page-in" }
-    : { className: "motion-safe:animate-rise", style: { animationDelay: `${180 + step * 70}ms` } };
+    : { className: "motion-safe:animate-rise", style: step === 0 ? undefined : { animationDelay: `${step * 45}ms` } };
 
   if (pinSetup) {
     return (

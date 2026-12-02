@@ -53,7 +53,7 @@ export default function LoginSide({ className }: { className?: string }) {
       </div>
 
       {/* Full bleed: the logos fade out at the rail's own edges, not inside its padding. */}
-      <div className="mx-[calc(var(--rail-pad)*-1)] motion-safe:animate-rise" style={{ animationDelay: "300ms" }}>
+      <div className="mx-[calc(var(--rail-pad)*-1)] motion-safe:animate-rise" style={{ animationDelay: "120ms" }}>
         <BrandMarquee />
       </div>
     </aside>

@@ -68,15 +68,24 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
 
     placedRef.current = true;
     highlight.style.clipPath = box("calc(100% - 0.75rem)");
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
+    let outerRaf = 0;
+    let innerRaf = 0;
+    const clearEntering = () => delete highlight.dataset.entering;
+    outerRaf = requestAnimationFrame(() => {
+      innerRaf = requestAnimationFrame(() => {
         highlight.dataset.ready = "";
         highlight.dataset.entering = "";
         highlight.style.clipPath = box("0.75rem");
         // From here on, moves use the shorter slide timing.
-        highlight.addEventListener("transitionend", () => delete highlight.dataset.entering, { once: true });
-      }),
-    );
+        highlight.addEventListener("transitionend", clearEntering, { once: true });
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(outerRaf);
+      cancelAnimationFrame(innerRaf);
+      highlight.removeEventListener("transitionend", clearEntering);
+    };
   }, [activeHref]);
 
   // Close the mobile menu and drop any pending click when the page is hidden

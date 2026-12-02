@@ -25,8 +25,11 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
   const error = edited ? null : step.error;
   const busy = pending || redirecting;
 
+  const focusRafRef = useRef(0);
+
   useEffect(() => {
     inputRef.current?.focus();
+    return () => cancelAnimationFrame(focusRafRef.current);
   }, []);
 
   async function submit(value: string) {
@@ -34,7 +37,8 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
     setEdited(false);
     if (await onSubmit(value)) return;
     setPin("");
-    requestAnimationFrame(() => inputRef.current?.focus());
+    cancelAnimationFrame(focusRafRef.current);
+    focusRafRef.current = requestAnimationFrame(() => inputRef.current?.focus());
   }
 
   return (

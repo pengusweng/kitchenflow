@@ -46,8 +46,11 @@ export default function LoginPinSetupStep({ username, step, pending, redirecting
   const error = invalid?.message ?? serverError;
   const busy = pending || redirecting;
 
+  const focusRafRef = useRef(0);
+
   useEffect(() => {
     pinRef.current?.focus();
+    return () => cancelAnimationFrame(focusRafRef.current);
   }, []);
 
   function edit<T>(set: (value: T) => void) {
@@ -70,7 +73,8 @@ export default function LoginPinSetupStep({ username, step, pending, redirecting
     if (await onSubmit({ pin, password })) return;
     // A wrong password is the only refusal that keeps this step: let them retype it.
     setPassword("");
-    requestAnimationFrame(() => passwordRef.current?.focus());
+    cancelAnimationFrame(focusRafRef.current);
+    focusRafRef.current = requestAnimationFrame(() => passwordRef.current?.focus());
   }
 
   const describedBy = (field: Field) => (error && (invalid ? invalid.field === field : field === "password") ? "login-pin-setup-error" : undefined);
