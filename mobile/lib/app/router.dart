@@ -154,13 +154,83 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.mobileOrderFlow,
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final extra = state.extra;
           final initialStep =
               extra is Map<String, dynamic> && extra['initialStep'] is int
               ? extra['initialStep'] as int
               : 3;
-          return MobileOrderFlowScreen(initialStep: initialStep);
+          return CustomTransitionPage<void>(
+            key: state.pageKey,
+            child: MobileOrderFlowScreen(initialStep: initialStep),
+            transitionDuration: KkfcMotion.durLayout,
+            reverseTransitionDuration: KkfcMotion.durScreen,
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+                  if (MediaQuery.disableAnimationsOf(context)) {
+                    return child;
+                  }
+
+                  final moveCurve = CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                    reverseCurve: Curves.easeInCubic,
+                  );
+                  final fadeCurve = CurvedAnimation(
+                    parent: animation,
+                    curve: const Interval(0.0, 0.70, curve: Curves.easeOut),
+                    reverseCurve: const Interval(
+                      0.15,
+                      1.0,
+                      curve: Curves.easeIn,
+                    ),
+                  );
+
+                  return SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0.07, 0.0),
+                      end: Offset.zero,
+                    ).animate(moveCurve),
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.985,
+                        end: 1.0,
+                      ).animate(moveCurve),
+                      child: FadeTransition(
+                        opacity: fadeCurve,
+                        child: AnimatedBuilder(
+                          animation: animation,
+                          builder: (context, content) {
+                            final inFlight =
+                                animation.value > 0.0 && animation.value < 1.0;
+                            if (!inFlight) {
+                              return content!;
+                            }
+                            final shadowStrength =
+                                (1.0 - (animation.value - 0.5).abs() * 2.0)
+                                    .clamp(0.0, 1.0);
+                            return DecoratedBox(
+                              decoration: BoxDecoration(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: KkfcElevation.shadowColor.withValues(
+                                      alpha: 0.16 * shadowStrength,
+                                    ),
+                                    blurRadius: 28.0,
+                                    offset: const Offset(-6.0, 0.0),
+                                  ),
+                                ],
+                              ),
+                              child: content,
+                            );
+                          },
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+          );
         },
       ),
       GoRoute(
