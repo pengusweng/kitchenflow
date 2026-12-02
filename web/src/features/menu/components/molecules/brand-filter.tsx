@@ -1,5 +1,5 @@
-import { useId } from "react";
 import FilterChip from "@/src/components/ui/atoms/filter-chip";
+import FilterChipGroup from "@/src/components/ui/molecules/filter-chip-group";
 import type { MenuBrand, MenuCounts } from "../../utils/menu";
 
 type BrandFilterProps = {
@@ -15,14 +15,13 @@ type BrandFilterProps = {
 // behind a select. Each chip also says how many of its items are off, so a
 // shortage in one brand shows even while looking at another.
 export default function BrandFilter({ brands, value, onChange, counts }: BrandFilterProps) {
-  const pillId = useId();
   const chips = [
     { code: undefined, label: "All brands", key: "all" },
     ...brands.map((brand) => ({ code: brand.code, label: brand.name, key: brand.code })),
   ];
 
   return (
-    <div role="group" aria-label="Filter by brand" className="isolate flex flex-wrap gap-2">
+    <FilterChipGroup label="Filter by brand">
       {chips.map((chip) => {
         const count = counts ? (counts[chip.key] ?? { total: 0, unavailable: 0 }) : undefined;
         return (
@@ -32,10 +31,9 @@ export default function BrandFilter({ brands, value, onChange, counts }: BrandFi
             count={count?.total}
             selected={value === chip.code}
             onClick={() => onChange(chip.code)}
-            pillId={pillId}
           />
         );
       })}
-    </div>
+    </FilterChipGroup>
   );
 }
