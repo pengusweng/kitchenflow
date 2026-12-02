@@ -647,7 +647,7 @@
       "description": "Rice bowl with vegetables, egg and gochujang",
       "serving_description": "1 bowl",
       "base_price": 229,
-      "img_url": "https://images.example.invalid/menu-items/gc-bibimbap.jpg",
+      "img_url": "https://imglink.cc/cdn/qw-DoTXvE8.jpg",
       "is_active": true,
       "channels": [
         {
@@ -713,7 +713,7 @@
       "description": "Double-fried wings with yangnyeom side sauce",
       "serving_description": "6 pieces with side sauce",
       "base_price": 220,
-      "img_url": "https://images.example.invalid/menu-items/gc-korean-fried-chicken-6-pc.jpg",
+      "img_url": "https://imglink.cc/cdn/blOmAMCaPj.jpg",
       "is_active": true,
       "channels": [
         {
@@ -746,7 +746,7 @@
       "description": "Glass noodles with vegetables",
       "serving_description": "1 plate",
       "base_price": 179,
-      "img_url": "https://images.example.invalid/menu-items/gc-japchae.jpg",
+      "img_url": "https://imglink.cc/cdn/j0U__1_Ats.jpg",
       "is_active": true,
       "channels": [
         {
@@ -812,7 +812,7 @@
       "description": "Grilled chicken leg quarter, inasal style",
       "serving_description": "1 leg quarter with rice",
       "base_price": 179,
-      "img_url": "https://images.example.invalid/menu-items/ai-paa-inasal.jpg",
+      "img_url": "https://imglink.cc/cdn/WKmAAzVm8-.jpg",
       "is_active": true,
       "channels": [
         {
@@ -878,7 +878,7 @@
       "description": "Grilled pork belly, inasal style",
       "serving_description": "1 serving with rice",
       "base_price": 199,
-      "img_url": "https://images.example.invalid/menu-items/ai-pork-inasal.jpg",
+      "img_url": "https://imglink.cc/cdn/qYOoBexecz.jpg",
       "is_active": true,
       "channels": [
         {
