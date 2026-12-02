@@ -13,6 +13,7 @@ import 'package:mobile/features/new_order/presentation/widgets/order_flow/review
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/features/new_order/providers/order_draft_provider.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -247,6 +248,7 @@ class _MobileOrderFlowScreenState extends ConsumerState<MobileOrderFlowScreen> {
       topSafeArea: false,
       bottomSafeArea: false,
       statusBarIconBrightness: Brightness.light,
+      drawer: const KkfcNavigationDrawer(),
       body: ColoredBox(
         color: KkfcColors.shell,
         child: Column(

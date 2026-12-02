@@ -164,7 +164,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-WORKSPACE-006 role pill text remains visible alongside compact switcher and logout in phone view',
+    'WT-MOB-WORKSPACE-006 AppHeader omits WorkspaceSwitcher while keeping role pill and logout visible in phone view',
     (tester) async {
       for (final phoneSize in [const Size(390, 844), const Size(360, 800)]) {
         tester.view.physicalSize = phoneSize;
@@ -193,11 +193,8 @@ void main() {
         // Check no layout overflow occurred
         expect(tester.takeException(), isNull);
 
-        // Verify WorkspaceSwitcher, LogoutButton, and AppHeaderRoleChip are present
-        expect(
-          find.byKey(const ValueKey('workspace-switcher')),
-          findsOneWidget,
-        );
+        // WorkspaceSwitcher is removed from AppHeader; role chip and logout remain
+        expect(find.byKey(const ValueKey('workspace-switcher')), findsNothing);
         expect(find.byType(LogoutButton), findsOneWidget);
         expect(find.byType(AppHeaderRoleChip), findsOneWidget);
 
@@ -213,16 +210,6 @@ void main() {
           roleTextSize.width,
           greaterThan(30.0),
           reason: 'Role pill text must not be crushed or hidden on $phoneSize',
-        );
-
-        // WorkspaceSwitcher is compact
-        final switcherSize = tester.getSize(
-          find.byKey(const ValueKey('workspace-switcher')),
-        );
-        expect(
-          switcherSize.width,
-          lessThan(90.0),
-          reason: 'WorkspaceSwitcher should have compact footprint',
         );
 
         // LogoutButton is compact

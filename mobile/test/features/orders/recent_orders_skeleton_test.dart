@@ -163,12 +163,10 @@ void main() {
         completer = Completer<List<RecentOrder>>();
         repo.completer = completer;
 
-        // 2. Tap floating Recent Orders button to navigate to OrdersScreen
-        final recentOrdersButton = find.byKey(
-          const ValueKey('recent-orders-floating-button'),
-        );
-        expect(recentOrdersButton, findsOneWidget);
-        await tester.tap(recentOrdersButton);
+        // 2. Open navigation drawer and tap Recent Orders to navigate to OrdersScreen
+        await tester.tap(find.byKey(const ValueKey('app-header-nav-button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-orders')));
         await tester.pump();
 
         // Advance into the transition

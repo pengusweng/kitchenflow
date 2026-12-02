@@ -14,6 +14,7 @@ import 'package:mobile/features/orders/presentation/widgets/void_order_confirm_d
 import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/toast/kkfc_toaster.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
@@ -181,11 +182,17 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 ),
               ),
             )
-          : null,
+          : const KkfcNavigationDrawer(),
       body: Column(
         children: [
           // App header matching the MenuScreen setup
-          AppHeader(title: 'Recent Orders', compact: !isWide),
+          AppHeader(
+            title: 'Recent Orders',
+            compact: !isWide,
+            onNavigationTap: isVertical
+                ? () => KkfcNavigationDrawer.show(context)
+                : null,
+          ),
 
           // Main body with canvas waves background
           Expanded(

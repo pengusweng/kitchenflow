@@ -393,40 +393,20 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-MENU-023 menu screen renders floating recent orders button with slightly transparent background and no-op tap',
+      'WT-MOB-MENU-023 menu screen does not render floating recent orders button or header workspace switcher',
       (tester) async {
-        final container = await _pumpMenu(tester, _phone);
+        await _pumpMenu(tester, _phone);
 
-        final fabFinder = find.byKey(
-          const ValueKey('recent-orders-floating-button'),
-        );
-        expect(fabFinder, findsOneWidget);
-        expect(find.byType(FloatingActionButton), findsOneWidget);
-        expect(find.text('Recent orders'), findsOneWidget);
-        expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
-
-        // Verify background is slightly transparent (alpha < 1.0)
-        final fab = tester.widget<FloatingActionButton>(fabFinder);
-        expect(fab.backgroundColor, isNotNull);
-        expect(fab.backgroundColor!.a, lessThan(1.0));
-        expect(fab.backgroundColor!.a, greaterThan(0.5));
-
-        // Verify tapping does nothing (does not crash or navigate away)
-        await tester.tap(fabFinder);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
         expect(
           find.byKey(const ValueKey('recent-orders-floating-button')),
+          findsNothing,
+        );
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byKey(const ValueKey('workspace-switcher')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('app-header-nav-button')),
           findsOneWidget,
         );
-
-        // Add item to cart and verify button position glides above CartBar
-        final initialBottom = tester.getBottomLeft(fabFinder).dy;
-        container.read(cartProvider.notifier).add(sampleMenu[0]);
-        await tester.pumpAndSettle();
-
-        final activeBottom = tester.getBottomLeft(fabFinder).dy;
-        expect(activeBottom, lessThan(initialBottom)); // Moved up above CartBar
       },
     );
 
@@ -539,6 +519,58 @@ void main() {
         expect(
           tester.getTopLeft(find.byType(CartPanel)).dy,
           greaterThanOrEqualTo(tester.getBottomLeft(headerFinder).dy),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-026 AppHeader centers the KitchenFlow logo on phone screens',
+      (tester) async {
+        await _pumpMenu(tester, const Size(412, 840));
+
+        final headerFinder = find.byType(AppHeader);
+        final logoFinder = find.descendant(
+          of: headerFinder,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/images/logo_light.png',
+          ),
+        );
+        expect(logoFinder, findsOneWidget);
+
+        expect(
+          tester.getCenter(logoFinder).dx,
+          closeTo(tester.getCenter(headerFinder).dx, 1.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-027 AppHeader centers the KitchenFlow logo on iPad screens',
+      (tester) async {
+        await _pumpMenu(tester, const Size(1024, 768));
+
+        final headerFinder = find.byType(AppHeader);
+        final logoFinder = find.descendant(
+          of: headerFinder,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/images/logo_light.png',
+          ),
+        );
+        expect(logoFinder, findsOneWidget);
+
+        expect(
+          tester.getCenter(logoFinder).dx,
+          closeTo(tester.getCenter(headerFinder).dx, 1.5),
         );
         expect(tester.takeException(), isNull);
       },

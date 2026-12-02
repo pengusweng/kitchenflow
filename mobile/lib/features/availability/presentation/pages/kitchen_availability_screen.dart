@@ -14,6 +14,7 @@ import 'package:mobile/features/new_order/presentation/widgets/menu_selector/cur
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -74,6 +75,7 @@ class _KitchenAvailabilityScreenState
     final isWide = width >= 850.0;
 
     return KkfcScaffold(
+      drawer: const KkfcNavigationDrawer(),
       body: ColoredBox(
         color: KkfcColors.canvas,
         child: Column(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
@@ -8,7 +9,6 @@ import 'package:mobile/features/new_order/presentation/widgets/channel_tabs.dart
 import 'package:mobile/shared/menu_channel_mapping.dart';
 import 'package:mobile/shared/widgets/logout_button.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
-import 'package:mobile/shared/widgets/workspace_switcher.dart';
 
 /// The application top bar matching the KKFC POS design system.
 ///
@@ -22,6 +22,8 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     this.role,
     this.onRoleTap,
     this.leading,
+    this.showNavigationButton,
+    this.onNavigationTap,
     this.trailing,
     this.actions,
     this.height = KkfcSizing.appBar,
@@ -54,6 +56,16 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
 
   /// Custom leading widget placed before the 'KKFC POS' text.
   final Widget? leading;
+
+  /// Whether to show the burger navigation button on the left side of the
+  /// header. Defaults to showing automatically when [leading] is null and
+  /// either [onNavigationTap] is provided or the enclosing [Scaffold] has a
+  /// drawer.
+  final bool? showNavigationButton;
+
+  /// Custom callback when the burger navigation button is tapped.
+  /// Defaults to calling `Scaffold.maybeOf(context)?.openDrawer()`.
+  final VoidCallback? onNavigationTap;
 
   /// Custom trailing widget. If provided, replaces the default role pill.
   final Widget? trailing;
@@ -118,98 +130,182 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
           )
         : null;
 
+    final scaffoldState = Scaffold.maybeOf(context);
+    final shouldShowNavButton =
+        showNavigationButton ??
+        (leading == null &&
+            (onNavigationTap != null || (scaffoldState?.hasDrawer ?? false)));
+
+    final Widget? effectiveLeading =
+        leading ??
+        (shouldShowNavButton
+            ? IconButton(
+                key: const ValueKey('app-header-nav-button'),
+                tooltip: 'Open navigation',
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  if (onNavigationTap != null) {
+                    onNavigationTap!();
+                  } else {
+                    Scaffold.maybeOf(context)?.openDrawer();
+                  }
+                },
+                constraints: BoxConstraints(
+                  minWidth: isCompact ? 32.0 : 40.0,
+                  minHeight: isCompact ? 32.0 : 40.0,
+                ),
+                padding: EdgeInsets.zero,
+                visualDensity: isCompact ? VisualDensity.compact : null,
+                style: IconButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: Size(
+                    isCompact ? 32.0 : 40.0,
+                    isCompact ? 32.0 : 40.0,
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: Icon(
+                  Icons.menu_rounded,
+                  color: Colors.white,
+                  size: isCompact ? 20.0 : 22.0,
+                ),
+              )
+            : null);
+
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isVeryNarrow = screenWidth < 360.0;
+    final showCenteredLogo = channelWidget == null;
+
+    final logoWidget = ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: isCompact ? (isVeryNarrow ? 64.0 : 116.0) : 180.0,
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Image.asset(
+          'assets/images/logo_light.png',
+          height: isCompact ? 22.0 : 28.0,
+          fit: BoxFit.contain,
+          semanticLabel: 'KitchenFlow',
+          errorBuilder: (context, error, stackTrace) => const Text(
+            'KKFC POS',
+            style: TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textXs,
+              fontWeight: KkfcFontWeights.bold,
+              letterSpacing: 1.0,
+              color: KkfcColors.shellMutedText,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final leftSection = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (effectiveLeading != null) ...[
+          effectiveLeading,
+          SizedBox(
+            width: isCompact
+                ? (isVeryNarrow ? KkfcSpace.s4 : KkfcSpace.s8)
+                : KkfcSpace.s12,
+          ),
+        ],
+        if (!showCenteredLogo && !isCompact) ...[
+          logoWidget,
+          const SizedBox(width: KkfcSpace.s16),
+        ],
+        if (titleWidget != null) ...[
+          Flexible(child: titleWidget!),
+        ] else if (title != null && title!.isNotEmpty) ...[
+          Flexible(
+            child: Text(
+              title!,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: KkfcFonts.ibmPlexSans,
+                fontSize: isCompact ? 16.0 : KkfcTextSizes.textLg,
+                fontWeight: KkfcFontWeights.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+
+    final rightSection = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ...?actions,
+        if (trailing != null)
+          trailing!
+        else if (effectiveRole.isNotEmpty)
+          Flexible(
+            child: AppHeaderRoleChip(
+              role: effectiveRole,
+              onTap: onRoleTap,
+              compact: isCompact,
+            ),
+          ),
+        if (showLogout) ...[
+          SizedBox(
+            width: isCompact
+                ? (isVeryNarrow ? KkfcSpace.s2 : KkfcSpace.s4)
+                : KkfcSpace.s8,
+          ),
+          LogoutButton(color: Colors.white, compact: isCompact),
+        ],
+      ],
+    );
+
     final headerRow = Padding(
       padding:
           padding ??
           EdgeInsets.symmetric(
-            horizontal: isCompact ? KkfcSpace.s16 : KkfcSpace.s20,
+            horizontal: isCompact
+                ? (isVeryNarrow ? KkfcSpace.s12 : KkfcSpace.s16)
+                : KkfcSpace.s20,
           ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Left side: [optional leading] + [KKFC POS if !isCompact] + [title / titleWidget]
-          Flexible(
-            flex: isCompact ? 2 : 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+      child: showCenteredLogo
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                if (leading != null) ...[
-                  leading!,
-                  SizedBox(width: isCompact ? KkfcSpace.s8 : KkfcSpace.s12),
-                ],
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: leftSection,
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? KkfcSpace.s4 : KkfcSpace.s12,
+                  ),
+                  child: logoWidget,
+                ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: rightSection,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(flex: isCompact ? 2 : 1, child: leftSection),
                 if (!isCompact) ...[
-                  Image.asset(
-                    'assets/images/logo_light.png',
-                    height: 26.0,
-                    fit: BoxFit.contain,
-                    semanticLabel: 'KKFC POS',
-                    errorBuilder: (context, error, stackTrace) => const Text(
-                      'KKFC POS',
-                      style: TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: KkfcTextSizes.textXs,
-                        fontWeight: KkfcFontWeights.bold,
-                        letterSpacing: 1.0,
-                        color: KkfcColors.shellMutedText,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: KkfcSpace.s16),
+                  const SizedBox(width: KkfcSpace.s12),
+                  Flexible(child: channelWidget),
+                  const SizedBox(width: KkfcSpace.s12),
                 ],
-                if (titleWidget != null) ...[
-                  Flexible(child: titleWidget!),
-                ] else if (title != null && title!.isNotEmpty) ...[
-                  Flexible(
-                    child: Text(
-                      title!,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: isCompact ? 16.0 : KkfcTextSizes.textLg,
-                        fontWeight: KkfcFontWeights.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
+                Flexible(flex: isCompact ? 3 : 1, child: rightSection),
               ],
             ),
-          ),
-
-          if (!isCompact && channelWidget != null) ...[
-            const SizedBox(width: KkfcSpace.s12),
-            Flexible(child: channelWidget),
-            const SizedBox(width: KkfcSpace.s12),
-          ],
-
-          // Right side: [actions] + [trailing or role badge] + [logout]
-          Flexible(
-            flex: isCompact ? 3 : 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                WorkspaceSwitcher(compact: isCompact),
-                ...?actions,
-                if (trailing != null)
-                  trailing!
-                else if (effectiveRole.isNotEmpty)
-                  Flexible(
-                    child: AppHeaderRoleChip(
-                      role: effectiveRole,
-                      onTap: onRoleTap,
-                      compact: isCompact,
-                    ),
-                  ),
-                if (showLogout) ...[
-                  SizedBox(width: isCompact ? KkfcSpace.s4 : KkfcSpace.s8),
-                  LogoutButton(color: Colors.white, compact: isCompact),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
     );
 
     final scaledHeaderRow = contentScale == 1.0

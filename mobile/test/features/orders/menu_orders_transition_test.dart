@@ -50,12 +50,10 @@ void main() {
       expect(find.byType(MenuScreen), findsOneWidget);
       expect(find.byType(OrdersScreen), findsNothing);
 
-      // 2. Tap floating Recent Orders button to navigate forward
-      final recentOrdersButton = find.byKey(
-        const ValueKey('recent-orders-floating-button'),
-      );
-      expect(recentOrdersButton, findsOneWidget);
-      await tester.tap(recentOrdersButton);
+      // 2. Open navigation drawer and tap Recent Orders to navigate forward
+      await tester.tap(find.byKey(const ValueKey('app-header-nav-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-orders')));
       await tester.pump();
 
       // Advance halfway through the 320ms entrance animation
@@ -132,10 +130,10 @@ void main() {
 
       expect(find.byType(MenuScreen), findsOneWidget);
 
-      // Tap Recent Orders button
-      await tester.tap(
-        find.byKey(const ValueKey('recent-orders-floating-button')),
-      );
+      // Open navigation drawer and tap Recent Orders
+      await tester.tap(find.byKey(const ValueKey('app-header-nav-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-orders')));
       await tester.pumpAndSettle();
 
       // Immediately lands on OrdersScreen without transition delays

@@ -14,6 +14,7 @@ import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitch
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_status_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/providers/kitchen_board_providers.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -141,6 +142,7 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return KkfcScaffold(
+      drawer: const KkfcNavigationDrawer(),
       body: ColoredBox(
         color: KkfcColors.canvas,
         child: Column(
