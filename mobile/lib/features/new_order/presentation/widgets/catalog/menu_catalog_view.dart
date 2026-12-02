@@ -119,86 +119,87 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
         pendingImageUrls.isEmpty;
     final viewMode = ref.watch(menuViewModeProvider);
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        setState(() {
-          _settledImageUrls.clear();
-        });
-        try {
-          ref.invalidate(brandsListProvider);
-          ref.invalidate(menuItemsProvider);
-          await ref.read(menuItemsProvider.future);
-        } catch (_) {
-          // The catalog's error state provides the retry action.
-        }
-      },
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                KkfcSpace.s16,
-                isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                KkfcSpace.s8,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const OptionalUpdateNotice(),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final isSingleRow = constraints.maxWidth >= 720.0;
-
-                      const menuCard = KkfcBrandPicker();
-
-                      if (isSingleRow) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: 140.0,
-                                maxWidth: 220.0,
-                              ),
-                              child: menuCard,
-                            ),
-                            const SizedBox(width: 8.0),
-                            const Expanded(child: CatalogSearchBar()),
-                            const SizedBox(width: 8.0),
-                            const CatalogViewModeToggle(),
-                          ],
-                        );
-                      }
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: menuCard),
-                              const SizedBox(width: 8.0),
-                              const Expanded(
-                                child: CatalogViewModeToggle(
-                                  showLabels: true,
-                                  expand: true,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8.0),
-                          const CatalogSearchBar(equalColumns: true),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+            KkfcSpace.s16,
+            isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+            KkfcSpace.s8,
           ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const OptionalUpdateNotice(),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final isSingleRow = constraints.maxWidth >= 720.0;
 
-          // 3. Menu Items Grid / List with native viewport virtualization (Zero shrinkWrap)
+                  const menuCard = KkfcBrandPicker();
+
+                  if (isSingleRow) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 140.0,
+                            maxWidth: 220.0,
+                          ),
+                          child: menuCard,
+                        ),
+                        const SizedBox(width: 8.0),
+                        const Expanded(child: CatalogSearchBar()),
+                        const SizedBox(width: 8.0),
+                        const CatalogViewModeToggle(),
+                      ],
+                    );
+                  }
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: menuCard),
+                          const SizedBox(width: 8.0),
+                          const Expanded(
+                            child: CatalogViewModeToggle(
+                              showLabels: true,
+                              expand: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8.0),
+                      const CatalogSearchBar(equalColumns: true),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              setState(() {
+                _settledImageUrls.clear();
+              });
+              try {
+                ref.invalidate(brandsListProvider);
+                ref.invalidate(menuItemsProvider);
+                await ref.read(menuItemsProvider.future);
+              } catch (_) {
+                // The catalog's error state provides the retry action.
+              }
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                // 3. Menu Items Grid / List with native viewport virtualization (Zero shrinkWrap)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
               isWide ? KkfcSpace.s20 : KkfcSpace.s16,
@@ -392,7 +393,10 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
               ),
             ),
         ],
-      ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
