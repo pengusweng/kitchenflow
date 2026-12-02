@@ -1,8 +1,7 @@
 import { Suspense } from "react";
 import LoginPage from "@/src/features/auth/containers/login";
-import { validateCookie } from "@/src/features/auth/services/auth.service";
+import { getSessionUser } from "@/src/features/auth/services/viewer";
 import { WEB_ROLES } from "@/src/features/auth/utils/webRoles";
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 export const instant = false;
@@ -27,10 +26,7 @@ export default function Login({ searchParams }: LoginProps) {
 async function RedirectSignedIn({ searchParams }: LoginProps) {
   if ((await searchParams).switchAccount === "1") return null;
 
-  const token = (await cookies()).get("kkfc_session")?.value;
-  if (!token) return null;
-
-  const user = await validateCookie(token);
+  const user = await getSessionUser();
   if (!user) return null;
 
   redirect(WEB_ROLES.has(user.role) ? "/dashboard" : "/unauthorized");

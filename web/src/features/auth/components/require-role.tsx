@@ -1,8 +1,7 @@
 import { LockKeyhole } from "lucide-react";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { validateCookie } from "@/src/features/auth/services/auth.service";
+import type { validateCookie } from "@/src/features/auth/services/auth.service";
+import { requireViewer } from "@/src/features/auth/services/viewer";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 
 type Restriction = {
@@ -40,11 +39,7 @@ export function AccessRestricted({ title, heading, body }: Restriction) {
 }
 
 async function RoleCheck({ roles, children, ...restriction }: RequireRoleProps) {
-  const token = (await cookies()).get("kkfc_session")?.value;
-  if (!token) redirect("/login");
-
-  const user = await validateCookie(token);
-  if (!user) redirect("/login");
+  const user = await requireViewer();
   if (!roles.has(user.role)) return <AccessRestricted {...restriction} />;
 
   return typeof children === "function" ? children(user) : children;
