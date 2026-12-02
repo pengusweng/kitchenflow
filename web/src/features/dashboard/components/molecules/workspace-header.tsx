@@ -50,7 +50,7 @@ export default function WorkspaceHeader({
           onClick={() => { if (!isRefreshing) onRefresh(); }}
           aria-disabled={isRefreshing}
           aria-label="Refresh workspace data"
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted aria-disabled:cursor-wait aria-disabled:text-ink-muted"
+          className="inline-flex min-h-11 min-w-[7.5rem] shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted aria-disabled:cursor-wait aria-disabled:text-ink-muted"
         >
           <RefreshCw className={cn("size-4 text-ink-muted", isRefreshing && "motion-safe:animate-spin")} aria-hidden="true" />
           {isRefreshing ? "Refreshing" : "Refresh"}
