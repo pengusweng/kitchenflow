@@ -249,6 +249,7 @@ export function summarizeKitchenActivity(tickets: KitchenTicket[], now: number):
 export type BrandOperationRow = {
   brand: WorkspaceBrand;
   unavailableItems: number | null;
+  availableItems: number | null;
 };
 
 export function summarizeBrandOperations({
@@ -258,10 +259,14 @@ export function summarizeBrandOperations({
   brands: WorkspaceBrand[];
   menuBrandCounts: Record<string, { total: number; unavailable: number }> | undefined;
 }): BrandOperationRow[] {
-  return brands.map((brand) => ({
-    brand,
-    unavailableItems: menuBrandCounts ? (menuBrandCounts[brand.id]?.unavailable ?? 0) : null,
-  }));
+  return brands.map((brand) => {
+    const counts = menuBrandCounts?.[brand.id];
+    return {
+      brand,
+      unavailableItems: menuBrandCounts ? (counts?.unavailable ?? 0) : null,
+      availableItems: menuBrandCounts ? Math.max((counts?.total ?? 0) - (counts?.unavailable ?? 0), 0) : null,
+    };
+  });
 }
 
 export function ordersHref({
