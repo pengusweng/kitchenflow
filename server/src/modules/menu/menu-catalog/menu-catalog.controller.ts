@@ -4,7 +4,6 @@ import {
   fromResult,
 } from '../../../shared/audit/audit.decorator';
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -73,11 +72,15 @@ export class MenuCatalogController {
     @UploadedFile() file: AssetUpload | undefined,
     @Req() request: AuthenticatedRequest,
   ) {
-    if (!file) {
-      throw new BadRequestException('An image file is required');
+    // JSON requests carry an image URL or upload key (validated by the DTO);
+    // multipart requests upload the file and use its stored key.
+    if (file) {
+      const asset = await this.assetsService.upload(
+        request.session.user_id,
+        file,
+      );
+      dto = { ...dto, menu_item: { ...dto.menu_item, img_url: asset.key } };
     }
-    const asset = await this.assetsService.upload(request.session.user_id, file);
-    dto = { ...dto, menu_item: { ...dto.menu_item, img_url: asset.key } };
     return this.menuCatalogService.create(dto, request.session.user_id);
   }
 
