@@ -8,6 +8,7 @@ import 'package:mobile/features/new_order/presentation/pages/mobile_order_flow_s
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/order_flow_stepper.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/features/order_entry/data/repositories/order_entry_repository.dart';
+import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
 class FakeOrderEntryRepository implements OrderEntryRepository {
@@ -324,6 +325,68 @@ void main() {
 
       expect(find.byType(KkfcCanvasWaves), findsOneWidget);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'WT-MOB-ORDER-FLOW-003 MobileOrderFlowScreen renders curved sheet and squishes header on scroll across mobile and iPad',
+    (tester) async {
+      for (final entry in [
+        (size: const Size(412, 560), expanded: 72.0, collapsed: 44.0),
+        (size: const Size(1024, 560), expanded: 76.0, collapsed: 48.0),
+      ]) {
+        tester.view.physicalSize = entry.size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          overrides: [
+            orderEntryRepositoryProvider.overrideWithValue(
+              FakeOrderEntryRepository(),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(cartProvider.notifier).add(sampleItem);
+
+        await tester.pumpWidget(createSubject(container));
+        await tester.pumpAndSettle();
+
+        final headerFinder = find.byType(AppHeader);
+        final sheetFinder = find.byKey(
+          const ValueKey('order-flow-curved-sheet'),
+        );
+        expect(headerFinder, findsOneWidget);
+        expect(sheetFinder, findsOneWidget);
+
+        final initialHeight = tester.getSize(headerFinder).height;
+        expect(initialHeight, closeTo(entry.expanded, 0.5));
+
+        final initialClip = tester.widget<ClipRRect>(sheetFinder);
+        expect(
+          initialClip.borderRadius,
+          const BorderRadius.vertical(top: Radius.circular(24.0)),
+        );
+
+        // Scroll down inside the step body to squish the header
+        final stepScrollable = find.byType(ListView).first;
+        await tester.drag(stepScrollable, const Offset(0, -240));
+        await tester.pumpAndSettle();
+
+        final squishedHeight = tester.getSize(headerFinder).height;
+        expect(squishedHeight, lessThan(initialHeight));
+        expect(squishedHeight, greaterThanOrEqualTo(entry.collapsed - 0.5));
+        expect(tester.takeException(), isNull);
+
+        // Scroll back to top and verify header expands again
+        await tester.drag(stepScrollable, const Offset(0, 320));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSize(headerFinder).height,
+          closeTo(entry.expanded, 1.0),
+        );
+      }
     },
   );
 }
