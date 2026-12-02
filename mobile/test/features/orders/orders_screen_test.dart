@@ -192,7 +192,7 @@ void main() {
       // Scroll down the left orders list to squish the header
       await tester.drag(
         find.byKey(const ValueKey('orders-list-view')),
-        const Offset(0, -180),
+        const Offset(0, -140),
       );
       await tester.pumpAndSettle();
 

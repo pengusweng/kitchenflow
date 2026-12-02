@@ -46,40 +46,79 @@ class _RecentOrdersMasterPaneState
     final filteredOrders = state.filteredOrders;
     final selectedOrder = state.selectedOrder;
 
+    final isClosedTab = state.selectedTab == RecentOrderTab.closed;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return Container(
       color: Colors.transparent,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Tab Bar (Open / Closed)
+          // 1. Tab Bar (Open / Closed) with sliding navy indicator
           Container(
             width: double.infinity,
-            alignment: Alignment.centerLeft,
             color: Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: KkfcSpace.s16),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  _buildTabItem(
-                    key: const Key('recent-orders-tab-open'),
-                    tab: RecentOrderTab.open,
-                    isSelected: state.selectedTab != RecentOrderTab.closed,
-                    count: state.countForTab(RecentOrderTab.open),
-                    onTap: () => notifier.setTab(RecentOrderTab.open),
+            padding: const EdgeInsets.symmetric(horizontal: KkfcSpace.s12),
+            child: Stack(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildTabItem(
+                        key: const Key('recent-orders-tab-open'),
+                        tab: RecentOrderTab.open,
+                        isSelected: !isClosedTab,
+                        count: state.countForTab(RecentOrderTab.open),
+                        onTap: () => notifier.setTab(RecentOrderTab.open),
+                      ),
+                    ),
+                    const SizedBox(width: KkfcSpace.s8),
+                    Expanded(
+                      child: _buildTabItem(
+                        key: const Key('recent-orders-tab-closed'),
+                        tab: RecentOrderTab.closed,
+                        isSelected: isClosedTab,
+                        count: state.countForTab(RecentOrderTab.closed),
+                        onTap: () => notifier.setTab(RecentOrderTab.closed),
+                      ),
+                    ),
+                  ],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final tabWidth =
+                            (constraints.maxWidth - KkfcSpace.s8) / 2;
+                        return AnimatedAlign(
+                          key: const Key('recent-orders-tab-indicator'),
+                          alignment: isClosedTab
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : KkfcMotion.durScreen,
+                          curve: KkfcMotion.easeOut,
+                          child: Container(
+                            key: const Key('recent-orders-tab-indicator-bar'),
+                            width: tabWidth > 0 ? tabWidth : 0,
+                            height: 3.5,
+                            decoration: const BoxDecoration(
+                              color: KkfcColors.shell,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(KkfcRadius.pill),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                  const SizedBox(width: KkfcSpace.s16),
-                  _buildTabItem(
-                    key: const Key('recent-orders-tab-closed'),
-                    tab: RecentOrderTab.closed,
-                    isSelected: state.selectedTab == RecentOrderTab.closed,
-                    count: state.countForTab(RecentOrderTab.closed),
-                    onTap: () => notifier.setTab(RecentOrderTab.closed),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -214,42 +253,35 @@ class _RecentOrdersMasterPaneState
       key: key,
       onTap: onTap,
       borderRadius: BorderRadius.circular(KkfcRadius.sm),
-      child: AnimatedContainer(
-        duration: KkfcMotion.durMicro,
-        curve: KkfcMotion.easeOut,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 52.0),
+        alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(
-          vertical: KkfcSpace.s12,
-          horizontal: 2.0,
-        ),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: isSelected ? const Color(0xFF6E8B3D) : Colors.transparent,
-              width: 3.0,
-            ),
-          ),
+          vertical: KkfcSpace.s16,
+          horizontal: KkfcSpace.s12,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedDefaultTextStyle(
               duration: KkfcMotion.durMicro,
               curve: KkfcMotion.easeOut,
               style: TextStyle(
                 fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: 13.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: KkfcTextSizes.textBase,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                 color: isSelected ? KkfcColors.ink : KkfcColors.ink3,
               ),
               child: Text(tab.label),
             ),
-            const SizedBox(width: 4.0),
+            const SizedBox(width: KkfcSpace.s8),
             AnimatedContainer(
               duration: KkfcMotion.durMicro,
               curve: KkfcMotion.easeOut,
               padding: const EdgeInsets.symmetric(
-                horizontal: 5.0,
-                vertical: 1.5,
+                horizontal: 8.0,
+                vertical: 2.5,
               ),
               decoration: BoxDecoration(
                 color: isSelected ? KkfcColors.shell : KkfcColors.surfaceSubtle,
@@ -264,7 +296,7 @@ class _RecentOrdersMasterPaneState
                 curve: KkfcMotion.easeOut,
                 style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: 10.5,
+                  fontSize: KkfcTextSizes.textXs,
                   fontWeight: FontWeight.w600,
                   color: isSelected ? Colors.white : KkfcColors.ink3,
                 ),
