@@ -295,7 +295,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-MENU-023 Keeps skeleton visible while network item images preload then shows cards',
+    'WT-MOB-MENU-028 Keeps skeleton visible while network item images preload then shows cards',
     (tester) async {
       const networkItem = MenuItem(
         id: 'net-meal',
