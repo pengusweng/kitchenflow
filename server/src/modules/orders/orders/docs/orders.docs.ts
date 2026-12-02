@@ -165,7 +165,7 @@ export function FindAllOrdersDocs() {
     ApiOperation({
       summary: 'List orders',
       description:
-        'For the back-office orders list. Paginated with page (default 1) and limit (default 10, maximum 100). Optional search (order_code, case-insensitive partial), status, payment_status and an Asia/Manila from/to order_date range; filters combine using AND. Sorted by created_at descending, then order_id ascending. Rows have no lines or kitchen ticket; read one order through GET /orders/{orderId} for those.',
+        'For the back-office orders list. Paginated with page (default 1) and limit (default 10, maximum 100). Optional search (order_code, case-insensitive partial), status, payment_status and an Asia/Manila from/to order_date range; filters combine using AND. payment_status=UNPAID leaves out CANCELLED and VOIDED orders, which will never be paid, from the rows and every count. Sorted by created_at descending, then order_id ascending. Rows have no lines or kitchen ticket; read one order through GET /orders/{orderId} for those.',
     }),
     ApiResponse({
       status: 200,

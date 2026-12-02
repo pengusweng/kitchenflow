@@ -1526,6 +1526,57 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     ).toEqual([newest]);
   });
 
+  it('IT-ORD-059: Given unpaid orders that were cancelled or voided, When listing GET /orders with payment_status=UNPAID, Then they are left out of the rows and every count', async () => {
+    const confirmNew = async () => {
+      const order = await draft();
+      expect((await confirm(order.order_id)).status).toBe(200);
+      return order.order_id;
+    };
+    const open = await confirmNew();
+    const cancelled = await confirmNew();
+    const voided = await confirmNew();
+    await prisma.order.update({
+      where: { order_id: cancelled },
+      data: { status: 'CANCELLED' },
+    });
+    await prisma.order.update({
+      where: { order_id: voided },
+      data: { status: 'VOIDED' },
+    });
+
+    type Page = {
+      data: { order_id: string }[];
+      meta: { total: number; counts: Record<string, number> };
+    };
+    const list = async (query: string) => {
+      const response = await request(`/orders?${query}`);
+      expect(response.status).toBe(200);
+      return (await response.json()) as Page;
+    };
+    const ours = (page: Page) =>
+      page.data
+        .map((row) => row.order_id)
+        .filter((id) => [open, cancelled, voided].includes(id));
+
+    const unpaid = await list('payment_status=UNPAID&limit=100');
+    expect(ours(unpaid)).toEqual([open]);
+    expect(unpaid.meta.counts.CANCELLED).toBe(0);
+    expect(unpaid.meta.counts.VOIDED).toBe(0);
+    expect(unpaid.meta.counts.all).toBe(unpaid.meta.total);
+
+    // Asking for those statuses directly still finds nothing unpaid.
+    expect(
+      ours(await list('status=CANCELLED&payment_status=UNPAID&limit=100')),
+    ).toEqual([]);
+    expect(
+      ours(await list('status=VOIDED&payment_status=UNPAID&limit=100')),
+    ).toEqual([]);
+
+    // Without the payment filter they're still listed under their own status.
+    expect(ours(await list('status=CANCELLED&limit=100'))).toEqual([cancelled]);
+    expect(ours(await list('status=VOIDED&limit=100'))).toEqual([voided]);
+  });
+
   it('IT-ORD-021: assigns consecutive daily codes across channels and keeps cancelled draft numbers', async () => {
     await channel();
     const first = await draft();

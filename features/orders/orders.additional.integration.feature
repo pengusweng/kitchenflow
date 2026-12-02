@@ -253,6 +253,16 @@ Feature: Additional orders integration coverage
     And a trimmed, case-insensitive code search finds one order
 
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Context: Orders HTTP endpoints (PostgreSQL integration)
+  @IT-ORD-059
+  Scenario: Leaves cancelled and voided orders out of the unpaid filter
+    Test Case ID: IT-ORD-059
+    Given a confirmed unpaid order, a cancelled unpaid order and a voided unpaid order
+    When GET /orders is called with payment_status=UNPAID, alone and with status=CANCELLED or status=VOIDED
+    Then only the open order is returned and the CANCELLED and VOIDED counts are zero
+    And without the payment filter the cancelled and voided orders are still listed under their own status
+
+  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
   # Context: All orders HTTP API
   @IT-ORD-051
   Scenario: Restricts today's unpaid orders to order roles

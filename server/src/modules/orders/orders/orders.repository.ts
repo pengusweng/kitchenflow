@@ -40,6 +40,12 @@ export type OrderOverviewFilters = {
 
 const ORDER_STATUSES = Object.values(OrderStatus);
 
+/** Statuses an order can't be paid from, so an UNPAID filter leaves them out. */
+const NEVER_PAID_STATUSES: OrderStatus[] = [
+  OrderStatus.CANCELLED,
+  OrderStatus.VOIDED,
+];
+
 @Injectable()
 export class OrdersRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -260,6 +266,12 @@ function overviewWhere({
       ? { order_code: { contains: search, mode: 'insensitive' as const } }
       : {}),
     ...(payment_status ? { payment_status } : {}),
+    // A cancelled or voided order will never be paid, so it isn't "unpaid".
+    // NOT rather than a status condition: findOverview sets `status` per
+    // status count, which would otherwise overwrite this exclusion.
+    ...(payment_status === PaymentStatus.UNPAID
+      ? { NOT: { status: { in: NEVER_PAID_STATUSES } } }
+      : {}),
     ...(from || to
       ? {
           order_date: {

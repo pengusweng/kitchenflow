@@ -229,14 +229,18 @@ describe("WorkspacePage", () => {
     expect(paidLink.getAttribute("href")).toContain("payment=PAID");
 
     const brandsSection = screen.getByRole("heading", { name: "Your brands" }).closest("section")!;
+    // Tickets are open, so the brands are compact rows in the side column: each
+    // still shows its logo, then links to its unavailable items.
     expect(within(brandsSection).getByRole("img", { name: "Gamcheon" })).toBeInTheDocument();
     expect(within(brandsSection).getByRole("img", { name: "Aurelia's Inasal" })).toBeInTheDocument();
     expect(within(brandsSection).getByRole("img", { name: "King Kungs Kafé" })).toBeInTheDocument();
     expect(within(brandsSection).queryByText("GC")).not.toBeInTheDocument();
     expect(within(brandsSection).queryByText("AI")).not.toBeInTheDocument();
     expect(within(brandsSection).queryByText("KK")).not.toBeInTheDocument();
-    expect(within(brandsSection).getByRole("heading", { name: "Gamcheon", level: 3 })).toBeInTheDocument();
-    expect(within(brandsSection).getByRole("link", { name: /Unavailable items for Gamcheon/i })).toBeInTheDocument();
+    expect(within(brandsSection).getAllByRole("link", { name: /^Unavailable items for / })).toHaveLength(3);
+    expect(
+      within(brandsSection).getByRole("link", { name: /Unavailable items for Gamcheon/i }).getAttribute("href"),
+    ).toContain("availability=unavailable");
 
     // Verify dynamic segment bar widths: Preparing (2/5 = 40%), Queued/Rework/Ready (1/5 = 20% each)
     expect(screen.getByText("Connecting")).toBeInTheDocument();
@@ -246,6 +250,8 @@ describe("WorkspacePage", () => {
     expect(kitchenSection.querySelector('[data-stage="PREPARING"]')).toHaveStyle({ flexGrow: 2 });
     expect(kitchenSection.querySelector('[data-stage="QUEUED"]')).toHaveStyle({ flexGrow: 1 });
     expect(kitchenSection.querySelector('[data-stage="ACKNOWLEDGED"]')).toBeNull();
+    // 5 of a 20-ticket line: the coloured part takes a quarter, the rest stays empty.
+    expect(kitchenSection.querySelector('[data-stage="spare"]')).toHaveStyle({ flexGrow: 15 });
 
     // Live SSE opens and streams a status update changing Preparing -> Ready
     act(() => {
@@ -399,7 +405,7 @@ describe("WorkspacePage", () => {
     });
     expect(screen.getAllByLabelText("Unavailable")).toHaveLength(3);
     expect(screen.getByText("0 open")).toBeInTheDocument();
-    expect(screen.getByText("No active kitchen tickets.")).toBeInTheDocument();
+    expect(screen.getByText("No open tickets. The line is clear.")).toBeInTheDocument();
   });
 
   test("rolls orders, kitchen and links over to the new Manila day", async () => {
@@ -431,13 +437,13 @@ describe("WorkspacePage", () => {
       window.dispatchEvent(new Event("pageshow"));
     });
 
-    expect(await screen.findByText("No active kitchen tickets.")).toBeInTheDocument();
+    expect(await screen.findByText("No open tickets. The line is clear.")).toBeInTheDocument();
     expect(oldStream.readyState).toBe(MockEventSource.CLOSED);
     expect(eventSources).toHaveLength(2);
     expect(visitedDays).toEqual(["2026-11-27", "2026-11-28"]);
     expect(orderDates).toContain("2026-11-28");
     expect(screen.getByLabelText(/^Manila business date/)).toHaveAttribute("datetime", "2026-11-28");
-    expect(screen.getByRole("link", { name: "View board" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Kitchen overview" })).toHaveAttribute(
       "href",
       "/dashboard/kitchen-overview?day=2026-11-28",
     );

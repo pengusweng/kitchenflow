@@ -76,6 +76,52 @@ function BrandCard({ brand, children }: { brand: WorkspaceBrand; children: React
   );
 }
 
+/**
+ * One line per brand: its logo at row size, then how many of its items are
+ * off. Fits a narrow side column and stays one short list however many brands
+ * there are.
+ */
+function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]; menuLoading: boolean; menuError: boolean }) {
+  return (
+    <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-card px-2">
+      {rows.map(({ brand, unavailableItems }) => {
+        const reading = menuLoading
+          ? "Loading"
+          : menuError || unavailableItems === null
+            ? "Unavailable"
+            : unavailableItems.toLocaleString();
+        const off = unavailableItems !== null && unavailableItems > 0;
+        return (
+          <li key={brand.id}>
+            <Link
+              href={menuHref({ brandCode: brand.code, availability: "unavailable" })}
+              aria-label={`Unavailable items for ${brand.name}, ${reading}`}
+              className="group my-1 flex min-h-14 items-center justify-between gap-3 rounded-md px-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <BrandMark code={brand.code} name={brand.name} logoUrl={brand.logoUrl} size="sm" />
+                {brand.isActive ? null : <span className="text-xs text-ink-muted">Inactive</span>}
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5 text-ink-muted">
+                {menuLoading ? (
+                  <SkeletonBar className="h-4 w-16" />
+                ) : menuError || unavailableItems === null ? (
+                  <span>—</span>
+                ) : (
+                  <span className={cn("tabular-nums", off ? "font-semibold text-primary-ink" : undefined)}>
+                    {off ? `${unavailableItems.toLocaleString()} off` : "All on"}
+                  </span>
+                )}
+                <ChevronRight className="size-3.5 group-hover:text-ink" aria-hidden="true" />
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 type BrandOperationsSectionProps =
   | {
       mode: "operations";
@@ -85,6 +131,8 @@ type BrandOperationsSectionProps =
       menuLoading: boolean;
       menuError: boolean;
       onRetry: () => void;
+      /** "rows" stacks one short line per brand for a side column; "cards" (default) for a full-width band. */
+      layout?: "cards" | "rows";
     }
   | {
       mode: "recipes";
@@ -96,6 +144,7 @@ type BrandOperationsSectionProps =
 
 export default function BrandOperationsSection(props: BrandOperationsSectionProps) {
   const { brandsLoading, brandsError, onRetry } = props;
+  const asRows = props.mode === "operations" && props.layout === "rows";
 
   return (
     <section aria-labelledby="workspace-brands-heading" className="space-y-2">
@@ -103,7 +152,13 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
         Your brands
       </h2>
 
-      {brandsLoading ? (
+      {brandsLoading && asRows ? (
+        <div className="space-y-2 rounded-xl border border-hairline bg-card p-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <SkeletonBar key={i} className="h-9 w-full" />
+          ))}
+        </div>
+      ) : brandsLoading ? (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3">
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="space-y-2.5 rounded-xl border border-hairline bg-card px-4 py-3">
@@ -132,6 +187,8 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
         <div className="rounded-xl border border-hairline bg-card px-5 py-6 text-sm text-ink-muted">
           No restaurant brands are available.
         </div>
+      ) : props.mode === "operations" && asRows ? (
+        <BrandRows rows={props.rows} menuLoading={props.menuLoading} menuError={props.menuError} />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3">
           {props.mode === "operations"

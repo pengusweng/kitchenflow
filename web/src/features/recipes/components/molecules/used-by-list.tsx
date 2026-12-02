@@ -42,7 +42,13 @@ export default function UsedByList({ items, menuHref, total = items.length, noti
               className="flex items-center justify-between gap-3 border-t border-hairline py-2.5 first:border-t-0"
             >
               <span className="flex min-w-0 flex-col">
-                <span className="text-sm font-semibold text-ink">{item.name}</span>
+                {/* Opens the item's Menu & availability modal, wherever it sits in the table. */}
+                <Link
+                  href={`/dashboard/menu?item=${encodeURIComponent(item.code)}`}
+                  className="w-fit rounded-sm text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {item.name}
+                </Link>
                 <span className="font-mono text-xs break-words text-ink-muted">{item.code}</span>
               </span>
               {item.active ? null : (

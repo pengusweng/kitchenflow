@@ -120,7 +120,7 @@ export default function EditRecipe({ id }: { id: string }) {
         <>
           {back}
           <header className="mt-2">
-            <PageTitle>Edit recipe</PageTitle>
+            <PageTitle>{`Edit ${detail.name}`}</PageTitle>
             <p className="mt-1 text-sm text-ink-muted">
               Saving makes this version {detail.version + 1}. Version {detail.version} stays in the history.
             </p>
