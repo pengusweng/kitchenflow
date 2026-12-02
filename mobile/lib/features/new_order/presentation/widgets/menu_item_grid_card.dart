@@ -95,16 +95,17 @@ class _MenuItemGridCardState extends ConsumerState<MenuItemGridCard> {
                   ),
                 ],
               ),
-              padding: const EdgeInsets.all(8.0),
               child: Opacity(
                 opacity: orderable ? 1.0 : 0.70,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Menu item image fills top available space of the box
+                    // 1. Menu item image fills top edge-to-edge of the card
                     Expanded(
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(KkfcRadius.sm - 2),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(KkfcRadius.sm - 1),
+                        ),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -121,32 +122,37 @@ class _MenuItemGridCardState extends ConsumerState<MenuItemGridCard> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 6.0),
 
-                    // 2. Menu item name
-                    Text(
-                      item.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF19293E),
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 2.0),
-
-                    // 3. Menu item price
-                    Text(
-                      price,
-                      style: const TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF19293E),
-                        fontFeatures: [FontFeature.tabularFigures()],
+                    // 2. Menu item name and price
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8.0, 6.0, 8.0, 8.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: KkfcFonts.ibmPlexSans,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF19293E),
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2.0),
+                          Text(
+                            price,
+                            style: const TextStyle(
+                              fontFamily: KkfcFonts.ibmPlexSans,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF19293E),
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
