@@ -429,5 +429,119 @@ void main() {
         expect(activeBottom, lessThan(initialBottom)); // Moved up above CartBar
       },
     );
+
+    testWidgets(
+      'WT-MOB-MENU-024 mobile menu renders curved sheet and squishes header when scrolling down',
+      (tester) async {
+        final longMenu = List<MenuItem>.generate(
+          16,
+          (i) => MenuItem(
+            id: 'item-$i',
+            name: 'Menu Item $i',
+            description: 'Description $i',
+            pricesCentavos: const {MenuChannel.dineIn: 15000},
+          ),
+        );
+        tester.view.physicalSize = const Size(412, 680);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          overrides: [menuItemsProvider.overrideWith((ref) async => longMenu)],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(theme: counterTheme, home: const MenuScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final headerFinder = find.byType(AppHeader);
+        final sheetFinder = find.byKey(const ValueKey('menu-curved-sheet'));
+        expect(headerFinder, findsOneWidget);
+        expect(sheetFinder, findsOneWidget);
+
+        final initialHeight = tester.getSize(headerFinder).height;
+        expect(initialHeight, closeTo(72.0, 0.5));
+
+        final initialClip = tester.widget<ClipRRect>(sheetFinder);
+        expect(
+          initialClip.borderRadius,
+          const BorderRadius.vertical(top: Radius.circular(24.0)),
+        );
+
+        // Scroll down the menu catalog
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+
+        final squishedHeight = tester.getSize(headerFinder).height;
+        expect(squishedHeight, lessThan(initialHeight));
+        expect(squishedHeight, closeTo(44.0, 1.0));
+        expect(tester.takeException(), isNull);
+
+        // Scroll back to top and verify header expands again
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, 320));
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(headerFinder).height, closeTo(72.0, 1.0));
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-025 iPad menu reflects curved sheet and squishes header when scrolling down',
+      (tester) async {
+        final longMenu = List<MenuItem>.generate(
+          16,
+          (i) => MenuItem(
+            id: 'ipad-item-$i',
+            name: 'iPad Menu Item $i',
+            description: 'Description $i',
+            pricesCentavos: const {MenuChannel.dineIn: 18000},
+          ),
+        );
+        tester.view.physicalSize = const Size(1024, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          overrides: [menuItemsProvider.overrideWith((ref) async => longMenu)],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(theme: counterTheme, home: const MenuScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final headerFinder = find.byType(AppHeader);
+        final sheetFinder = find.byKey(const ValueKey('menu-curved-sheet'));
+        expect(headerFinder, findsOneWidget);
+        expect(sheetFinder, findsOneWidget);
+        expect(find.byType(CartPanel), findsOneWidget);
+
+        final initialHeight = tester.getSize(headerFinder).height;
+        expect(initialHeight, closeTo(76.0, 0.5));
+
+        // Scroll down the catalog on iPad
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+
+        final squishedHeight = tester.getSize(headerFinder).height;
+        expect(squishedHeight, lessThan(initialHeight));
+        expect(squishedHeight, closeTo(48.0, 1.0));
+        expect(tester.getSize(headerFinder).width, 1024.0);
+        expect(
+          tester.getTopLeft(find.byType(CartPanel)).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(headerFinder).dy),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

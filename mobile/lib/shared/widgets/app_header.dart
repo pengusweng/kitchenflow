@@ -25,6 +25,8 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     this.trailing,
     this.actions,
     this.height = KkfcSizing.appBar,
+    this.topPadding = 0.0,
+    this.contentScale = 1.0,
     this.padding,
     this.backgroundColor,
     this.showLogout = true,
@@ -59,8 +61,17 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   /// Additional action widgets placed before the trailing / role widget.
   final List<Widget>? actions;
 
-  /// Total height of the app header. Defaults to [KkfcSizing.appBar] (56px).
+  /// Total height of the app header bar (excluding [topPadding]).
+  /// Defaults to [KkfcSizing.appBar] (56px).
   final double height;
+
+  /// Optional top inset padding (e.g., status bar safe area) painted with the
+  /// same header background and wave accents.
+  final double topPadding;
+
+  /// Optional uniform scale applied to the header row content (e.g., when
+  /// compressing the header during scroll).
+  final double contentScale;
 
   /// Inset padding for the header row. Defaults to 20px horizontal.
   final EdgeInsetsGeometry? padding;
@@ -90,7 +101,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
   final String? staffRole;
 
   @override
-  Size get preferredSize => Size.fromHeight(height);
+  Size get preferredSize => Size.fromHeight(height + topPadding);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -201,12 +212,20 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       ),
     );
 
-    final Widget content;
+    final scaledHeaderRow = contentScale == 1.0
+        ? headerRow
+        : Transform.scale(
+            scale: contentScale,
+            alignment: Alignment.center,
+            child: headerRow,
+          );
+
+    final Widget innerContent;
     if (isCompact && channelWidget != null) {
-      content = Column(
+      innerContent = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(height: height, child: headerRow),
+          SizedBox(height: height, child: scaledHeaderRow),
           Padding(
             padding: const EdgeInsets.only(
               left: KkfcSpace.s16,
@@ -218,8 +237,12 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
         ],
       );
     } else {
-      content = SizedBox(height: height, child: headerRow);
+      innerContent = SizedBox(height: height, child: scaledHeaderRow);
     }
+
+    final Widget content = topPadding > 0.0
+        ? Padding(padding: EdgeInsets.only(top: topPadding), child: innerContent)
+        : innerContent;
 
     final background = backgroundColor ?? KkfcColors.shell;
     final isNavy = background == KkfcColors.shell;

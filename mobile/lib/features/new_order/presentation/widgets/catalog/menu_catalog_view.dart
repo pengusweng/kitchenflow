@@ -58,7 +58,7 @@ class MenuCatalogView extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                KkfcSpace.s12,
+                KkfcSpace.s16,
                 isWide ? KkfcSpace.s20 : KkfcSpace.s16,
                 KkfcSpace.s8,
               ),
