@@ -74,11 +74,12 @@ void main() {
       expect(find.text('#1001-16330'), findsOneWidget);
       expect(find.text('#1001-16331'), findsOneWidget);
 
-      // Find and tap Takeaway filter chip
-      final takeawayChip = find.widgetWithText(FilterChip, 'Takeaway');
-      expect(takeawayChip, findsOneWidget);
-      await tester.ensureVisible(takeawayChip);
-      await tester.tap(takeawayChip, warnIfMissed: false);
+      // Open smart filter dropdown and tap Takeaway
+      await tester.tap(find.byKey(const ValueKey('orders-smart-filter-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('orders-filter-channel-takeaway')),
+      );
 
       // Advance halfway through transition (240ms)
       await tester.pump(const Duration(milliseconds: 120));

@@ -327,15 +327,27 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Filter by Dine In -> includes unpaid completed #1001-16326, excludes Takeaway #1001-16321
-        await tester.tap(find.widgetWithText(FilterChip, 'Dine In'));
+        // Filter by Dine In via smart filter dropdown -> includes #1001-16326, excludes Takeaway #1001-16321
+        await tester.tap(
+          find.byKey(const ValueKey('orders-smart-filter-button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('orders-filter-channel-dine in')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('#1001-16326'), findsOneWidget);
         expect(find.text('#1001-16321'), findsNothing);
 
-        // Filter by Takeaway -> includes unpaid completed #1001-16321, excludes Dine In #1001-16326
-        await tester.tap(find.widgetWithText(FilterChip, 'Takeaway'));
+        // Filter by Takeaway via smart filter dropdown -> includes #1001-16321, excludes Dine In #1001-16326
+        await tester.tap(
+          find.byKey(const ValueKey('orders-smart-filter-button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('orders-filter-channel-takeaway')),
+        );
         await tester.pumpAndSettle();
 
         expect(find.text('#1001-16326'), findsNothing);

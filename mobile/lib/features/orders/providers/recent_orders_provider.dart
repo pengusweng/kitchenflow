@@ -16,6 +16,8 @@ class RecentOrdersState {
     this.selectedTab = RecentOrderTab.open,
     this.searchQuery = '',
     this.channelFilter = 'All',
+    this.paymentFilter = 'All',
+    this.statusFilter = 'All',
     this.selectedOrderId,
     this.isLoading = false,
     this.errorMessage,
@@ -31,9 +33,19 @@ class RecentOrdersState {
   final RecentOrderTab selectedTab;
   final String searchQuery;
   final String channelFilter;
+  final String paymentFilter;
+  final String statusFilter;
   final String? selectedOrderId;
   final bool isLoading;
   final String? errorMessage;
+
+  int get activeFilterCount {
+    var count = 0;
+    if (channelFilter != 'All') count++;
+    if (paymentFilter != 'All') count++;
+    if (statusFilter != 'All') count++;
+    return count;
+  }
 
   /// All non-draft orders merged with any additional orders returned by
   /// `GET /orders/unpaid/today` (deduplicated by order ID).
@@ -87,6 +99,41 @@ class RecentOrdersState {
       if (channelFilter != 'All' &&
           order.channel.toLowerCase() != channelFilter.toLowerCase()) {
         return false;
+      }
+
+      // 2b. Payment filter
+      if (paymentFilter != 'All') {
+        final matchesPayment = switch (paymentFilter.toLowerCase()) {
+          'unpaid' => order.isUnpaid && !order.isRefunded,
+          'paid' => order.isPaid,
+          'refunded' => order.isRefunded,
+          'out of window' =>
+            order.isEligibleForPayment && !isInPaymentWindow(order),
+          _ => true,
+        };
+        if (!matchesPayment) return false;
+      }
+
+      // 2c. Status filter
+      if (statusFilter != 'All') {
+        final label = order.statusLabel.toLowerCase();
+        final matchesStatus = switch (statusFilter.toLowerCase()) {
+          'confirmed' =>
+            !order.isCompleted &&
+                !order.isCancelled &&
+                !order.isVoided &&
+                (label.contains('confirmed') || label.contains('acknowledged')),
+          'preparing' =>
+            label.contains('preparing') ||
+                label.contains('rework') ||
+                label.contains('quality'),
+          'ready' => label.contains('ready'),
+          'completed' => order.isCompleted,
+          'cancelled' => order.isCancelled,
+          'voided' => order.isVoided,
+          _ => true,
+        };
+        if (!matchesStatus) return false;
       }
 
       // 3. Search query filter
@@ -153,6 +200,8 @@ class RecentOrdersState {
     RecentOrderTab? selectedTab,
     String? searchQuery,
     String? channelFilter,
+    String? paymentFilter,
+    String? statusFilter,
     String? selectedOrderId,
     bool clearSelectedOrderId = false,
     bool? isLoading,
@@ -167,6 +216,8 @@ class RecentOrdersState {
       selectedTab: selectedTab ?? this.selectedTab,
       searchQuery: searchQuery ?? this.searchQuery,
       channelFilter: channelFilter ?? this.channelFilter,
+      paymentFilter: paymentFilter ?? this.paymentFilter,
+      statusFilter: statusFilter ?? this.statusFilter,
       selectedOrderId: clearSelectedOrderId
           ? null
           : (selectedOrderId ?? this.selectedOrderId),
@@ -279,7 +330,12 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
         ? RecentOrderTab.open
         : tab;
     if (state.selectedTab == normalized) return;
-    state = state.copyWith(selectedTab: normalized, clearSelectedOrderId: true);
+    state = state.copyWith(
+      selectedTab: normalized,
+      paymentFilter: 'All',
+      statusFilter: 'All',
+      clearSelectedOrderId: true,
+    );
     if (normalized == RecentOrderTab.open) {
       unawaited(loadUnpaidTodayOrders());
     }
@@ -295,6 +351,22 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
 
   void setChannelFilter(String channel) {
     state = state.copyWith(channelFilter: channel);
+  }
+
+  void setPaymentFilter(String payment) {
+    state = state.copyWith(paymentFilter: payment);
+  }
+
+  void setStatusFilter(String status) {
+    state = state.copyWith(statusFilter: status);
+  }
+
+  void clearFilters() {
+    state = state.copyWith(
+      channelFilter: 'All',
+      paymentFilter: 'All',
+      statusFilter: 'All',
+    );
   }
 
   void selectOrder(String orderId) {

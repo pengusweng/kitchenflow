@@ -128,7 +128,7 @@ class _RecentOrdersMasterPaneState
                 key: ValueKey(
                   state.isLoading
                       ? 'orders-list-loading'
-                      : 'orders-list-${state.selectedTab.name}-${state.channelFilter}',
+                      : 'orders-list-${state.selectedTab.name}-${state.channelFilter}-${state.paymentFilter}-${state.statusFilter}',
                 ),
                 child: state.isLoading
                     ? const RecentOrdersListSkeleton()
