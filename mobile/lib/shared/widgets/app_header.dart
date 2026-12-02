@@ -177,28 +177,36 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     final isVeryNarrow = screenWidth < 360.0;
     final showCenteredLogo = channelWidget == null;
 
+    final logoImage = Image.asset(
+      'assets/images/logo_light.png',
+      height: isCompact ? 28.0 : 34.0,
+      fit: BoxFit.contain,
+      semanticLabel: 'KitchenFlow',
+      errorBuilder: (context, error, stackTrace) => const Text(
+        'KKFC POS',
+        style: TextStyle(
+          fontFamily: KkfcFonts.ibmPlexSans,
+          fontSize: KkfcTextSizes.textXs,
+          fontWeight: KkfcFontWeights.bold,
+          letterSpacing: 1.0,
+          color: KkfcColors.shellMutedText,
+        ),
+      ),
+    );
+
     final logoWidget = ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: isCompact ? (isVeryNarrow ? 74.0 : 148.0) : 220.0,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Image.asset(
-          'assets/images/logo_light.png',
-          height: isCompact ? 28.0 : 34.0,
-          fit: BoxFit.contain,
-          semanticLabel: 'KitchenFlow',
-          errorBuilder: (context, error, stackTrace) => const Text(
-            'KKFC POS',
-            style: TextStyle(
-              fontFamily: KkfcFonts.ibmPlexSans,
-              fontSize: KkfcTextSizes.textXs,
-              fontWeight: KkfcFontWeights.bold,
-              letterSpacing: 1.0,
-              color: KkfcColors.shellMutedText,
-            ),
-          ),
-        ),
+        child: contentScale == 1.0
+            ? logoImage
+            : Transform.scale(
+                scale: contentScale,
+                alignment: Alignment.center,
+                child: logoImage,
+              ),
       ),
     );
 
@@ -308,20 +316,12 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
             ),
     );
 
-    final scaledHeaderRow = contentScale == 1.0
-        ? headerRow
-        : Transform.scale(
-            scale: contentScale,
-            alignment: Alignment.center,
-            child: headerRow,
-          );
-
     final Widget innerContent;
     if (isCompact && channelWidget != null) {
       innerContent = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(height: height, child: scaledHeaderRow),
+          SizedBox(height: height, child: headerRow),
           Padding(
             padding: const EdgeInsets.only(
               left: KkfcSpace.s16,
@@ -333,7 +333,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
         ],
       );
     } else {
-      innerContent = SizedBox(height: height, child: scaledHeaderRow);
+      innerContent = SizedBox(height: height, child: headerRow);
     }
 
     final Widget content = topPadding > 0.0

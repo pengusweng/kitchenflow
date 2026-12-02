@@ -445,6 +445,12 @@ void main() {
         expect(sheetFinder, findsOneWidget);
 
         final initialHeight = tester.getSize(headerFinder).height;
+        final initialBurgerDx = tester
+            .getTopLeft(find.byKey(const ValueKey('app-header-nav-button')))
+            .dx;
+        final initialLogoutDx = tester
+            .getTopRight(find.byType(LogoutButton))
+            .dx;
         expect(initialHeight, closeTo(72.0, 0.5));
 
         final initialClip = tester.widget<ClipRRect>(sheetFinder);
@@ -460,6 +466,17 @@ void main() {
         final squishedHeight = tester.getSize(headerFinder).height;
         expect(squishedHeight, lessThan(initialHeight));
         expect(squishedHeight, closeTo(44.0, 1.0));
+        // Header controls compress vertically only — zero horizontal drift
+        expect(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('app-header-nav-button')))
+              .dx,
+          closeTo(initialBurgerDx, 0.5),
+        );
+        expect(
+          tester.getTopRight(find.byType(LogoutButton)).dx,
+          closeTo(initialLogoutDx, 0.5),
+        );
         expect(tester.takeException(), isNull);
 
         // Scroll back to top and verify header expands again

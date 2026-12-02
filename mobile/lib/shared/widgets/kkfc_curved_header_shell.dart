@@ -32,14 +32,14 @@ class KkfcHeaderCollapseController extends ValueNotifier<double> {
   }
 
   bool handleScroll(ScrollNotification notification) {
-    if (notification.depth == 0) {
+    if (notification.depth == 0 && notification is ScrollUpdateNotification) {
       updateFromMetrics(notification.metrics);
     }
     return false;
   }
 
   bool handleMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) {
+    if (notification.depth == 0 && notification.metrics.maxScrollExtent <= 0) {
       updateFromMetrics(notification.metrics);
     }
     return false;
@@ -200,10 +200,7 @@ class _KkfcCurvedHeaderShellState extends State<KkfcCurvedHeaderShell> {
     if (widget.listenToBodyScroll) {
       sheetChild = NotificationListener<ScrollNotification>(
         onNotification: controller.handleScroll,
-        child: NotificationListener<ScrollMetricsNotification>(
-          onNotification: controller.handleMetrics,
-          child: sheetChild,
-        ),
+        child: sheetChild,
       );
     }
 
