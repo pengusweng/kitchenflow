@@ -31,13 +31,13 @@ test("keeps the operations links in order and drops empty groups for a superviso
 
   expect(groups[1].items.map(({ label, href }) => [label, href])).toEqual([
     ["Orders", "/dashboard/orders"],
-    ["Menu & Availability", "/dashboard/menu"],
-    ["Kitchen Overview", "/dashboard/kitchen-overview"],
+    ["Payments", "/dashboard/payments"],
+    ["Menu & availability", "/dashboard/menu"],
+    ["Kitchen overview", "/dashboard/kitchen-overview"],
   ]);
 
   expect(groups[2].items.map(({ label, href }) => [label, href])).toEqual([
     ["Recipes", "/dashboard/recipes"],
-    ["Audit History", "/dashboard/audit-history"],
   ]);
 });
 
@@ -46,11 +46,8 @@ test("hides every role-gated link for an unknown role", () => {
 
   expect(labels).toEqual([
     "Workspace",
-    "Orders",
-    "Menu & Availability",
-    "Kitchen Overview",
+    "Menu & availability",
     "Recipes",
-    "Audit History",
   ]);
 });
 

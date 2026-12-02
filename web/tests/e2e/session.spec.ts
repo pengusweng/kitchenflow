@@ -77,7 +77,20 @@ test("sets the session cookie with HTTP-only and same-site protections", async (
 });
 
 test("redirects signed-out visitors from every server-guarded management page", { tag: "@smoke" }, async ({ page }) => {
-  for (const path of ["/dashboard/brands", "/dashboard/modifiers", "/dashboard/menu", "/dashboard/staff"]) {
+  for (const path of [
+    "/dashboard",
+    "/dashboard/orders",
+    "/dashboard/payments",
+    "/dashboard/menu",
+    "/dashboard/kitchen-overview",
+    "/dashboard/recipes",
+    "/dashboard/recipes/new",
+    "/dashboard/modifiers",
+    "/dashboard/audit-history",
+    "/dashboard/brands",
+    "/dashboard/staff",
+    "/unauthorized",
+  ]) {
     await page.goto(path);
     await expect(page, path).toHaveURL(/\/login$/);
   }

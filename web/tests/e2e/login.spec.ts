@@ -4,7 +4,7 @@ import { signIn } from "./helpers";
 test("opens the login form from home and toggles password visibility", { tag: "@smoke" }, async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   const password = page.getByLabel("Password", { exact: true });
   await password.fill("example-password");
@@ -29,10 +29,10 @@ test("rejects empty credentials locally before making a request", { tag: "@smoke
   });
 
   await page.goto("/login");
-  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
   await expect(page.getByText("Username is required.")).toBeVisible();
-  await expect(page.getByText("Password must be at least 8 characters.")).toBeVisible();
+  await expect(page.getByText("Enter your password.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
   expect(requests).toEqual([]);
 });
@@ -43,12 +43,13 @@ test("shows only role-appropriate dashboard links after sign-in", async ({ page 
 
   const nav = page.getByRole("navigation", { name: "Dashboard" });
   await expect(nav.getByRole("link", { name: "Orders" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Menu & Availability" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Kitchen Overview" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Payments" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Menu & availability" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Kitchen overview" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Recipes" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Audit History" })).toBeVisible();
 
+  await expect(nav.getByRole("link", { name: "Audit history" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Brands" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Modifiers" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Staff Accounts" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Staff accounts" })).toHaveCount(0);
 });

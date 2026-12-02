@@ -71,7 +71,7 @@ test("shows client validation errors without calling the API", async () => {
   await user.click(screen.getByRole("button", { name: /sign in/i }));
 
   expect(await screen.findByText("Username is required.")).toBeInTheDocument();
-  expect(screen.getByText("Password must be at least 8 characters.")).toBeInTheDocument();
+  expect(screen.getByText("Enter your password.")).toBeInTheDocument();
   expect(called).toBe(false);
 });
 
