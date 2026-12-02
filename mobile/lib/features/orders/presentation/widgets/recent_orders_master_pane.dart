@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
@@ -10,13 +8,12 @@ import 'package:mobile/features/orders/presentation/widgets/recent_orders_filter
 import 'package:mobile/features/orders/presentation/widgets/recent_orders_skeleton.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
 
-/// Master pane for Recent Orders.
+/// Master pane for Orders.
 ///
 /// Features:
-/// - Top-left back button returning to the Menu screen
-/// - Open / For Payment / Closed tab bar
+/// - Open / Closed tab bar (Open includes active and unpaid orders)
 /// - Search input and channel quick-filter chips bar
-/// - Animated list of recent order cards with empty and loading states
+/// - Animated list of order cards with empty and loading states
 class RecentOrdersMasterPane extends ConsumerStatefulWidget {
   const RecentOrdersMasterPane({
     super.key,
@@ -54,55 +51,26 @@ class _RecentOrdersMasterPaneState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Tab Bar (Open / For Payment / Closed) - with top-left Back button
+          // 1. Tab Bar (Open / Closed)
           Container(
             width: double.infinity,
             alignment: Alignment.centerLeft,
             color: Colors.transparent,
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+            padding: const EdgeInsets.symmetric(horizontal: KkfcSpace.s16),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  IconButton(
-                    key: const ValueKey('recent-orders-back-button'),
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(
-                      minWidth: 36.0,
-                      minHeight: 36.0,
-                    ),
-                    padding: EdgeInsets.zero,
-                    icon: const Icon(Icons.arrow_back, color: KkfcColors.ink),
-                    tooltip: 'Back to menu',
-                    onPressed:
-                        widget.onBack ??
-                        () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go(AppRoutes.menu);
-                          }
-                        },
-                  ),
-                  const SizedBox(width: 4.0),
                   _buildTabItem(
                     key: const Key('recent-orders-tab-open'),
                     tab: RecentOrderTab.open,
-                    isSelected: state.selectedTab == RecentOrderTab.open,
+                    isSelected: state.selectedTab != RecentOrderTab.closed,
                     count: state.countForTab(RecentOrderTab.open),
                     onTap: () => notifier.setTab(RecentOrderTab.open),
                   ),
-                  const SizedBox(width: KkfcSpace.s8),
-                  _buildTabItem(
-                    key: const Key('recent-orders-tab-for-payment'),
-                    tab: RecentOrderTab.forPayment,
-                    isSelected: state.selectedTab == RecentOrderTab.forPayment,
-                    count: state.countForTab(RecentOrderTab.forPayment),
-                    onTap: () => notifier.setTab(RecentOrderTab.forPayment),
-                  ),
-                  const SizedBox(width: KkfcSpace.s8),
+                  const SizedBox(width: KkfcSpace.s16),
                   _buildTabItem(
                     key: const Key('recent-orders-tab-closed'),
                     tab: RecentOrderTab.closed,

@@ -24,8 +24,9 @@ class RecentOrdersState {
 
   final List<RecentOrder> orders;
 
-  /// Live list fetched from `GET /orders/unpaid/today` for the For Payment tab.
-  /// When null (offline/seed fallback), the For Payment tab filters [orders].
+  /// Live list fetched from `GET /orders/unpaid/today` indicating orders
+  /// currently within today's payment window.
+  /// When null (offline/seed fallback), eligibility falls back to [orders].
   final List<RecentOrder>? unpaidTodayOrders;
   final RecentOrderTab selectedTab;
   final String searchQuery;
@@ -34,33 +35,50 @@ class RecentOrdersState {
   final bool isLoading;
   final String? errorMessage;
 
+  /// All non-draft orders merged with any additional orders returned by
+  /// `GET /orders/unpaid/today` (deduplicated by order ID).
+  List<RecentOrder> get _mergedOrders {
+    if (unpaidTodayOrders == null || unpaidTodayOrders!.isEmpty) {
+      return orders;
+    }
+    final byId = <String, RecentOrder>{for (final o in orders) o.id: o};
+    for (final u in unpaidTodayOrders!) {
+      byId.putIfAbsent(u.id, () => u);
+    }
+    return byId.values.toList();
+  }
+
+  /// Whether [order] was returned by `GET /orders/unpaid/today` (within the
+  /// active payment window). Falls back to [RecentOrder.isEligibleForPayment]
+  /// only when [unpaidTodayOrders] is null (offline/seed mode).
+  bool isInPaymentWindow(RecentOrder order) {
+    if (unpaidTodayOrders != null) {
+      return unpaidTodayOrders!.any((u) => u.id == order.id);
+    }
+    return order.isEligibleForPayment;
+  }
+
+  bool _isOpenOrder(RecentOrder order) =>
+      !order.isDraft && !order.isEligibleForClosed;
+
   List<RecentOrder> get filteredOrders {
-    final source = selectedTab == RecentOrderTab.forPayment
-        ? (unpaidTodayOrders ?? orders)
-        : orders;
+    final source = selectedTab == RecentOrderTab.closed
+        ? orders
+        : _mergedOrders;
 
     final result = source.where((order) {
-      // 0. Draft orders are strictly excluded from recent orders
+      // 0. Draft orders are strictly excluded from orders
       if (order.isDraft) return false;
 
-      // 1. Tab filter (Open, For Payment, or Closed)
-      if (selectedTab == RecentOrderTab.forPayment) {
-        // Matches GET /orders/unpaid/today: CONFIRMED, PREPARING, or COMPLETED
-        // orders that are strictly UNPAID.
-        if (!order.isEligibleForPayment) {
-          return false;
-        }
-      } else if (selectedTab == RecentOrderTab.closed) {
-        // Closed tab shows paid completed, cancelled, and voided orders.
+      // 1. Tab filter (merged Open tab vs Closed tab)
+      if (selectedTab == RecentOrderTab.closed) {
+        // Closed tab shows paid/refunded completed, cancelled, and voided orders.
         if (!order.isEligibleForClosed) {
           return false;
         }
       } else {
-        // Open tab: active orders that are neither completed, cancelled, nor voided
-        if (order.isCompleted || order.isCancelled || order.isVoided) {
-          return false;
-        }
-        if (order.tab != RecentOrderTab.open) {
+        // Open tab merges active orders and unpaid orders awaiting payment.
+        if (!_isOpenOrder(order)) {
           return false;
         }
       }
@@ -122,23 +140,10 @@ class RecentOrdersState {
   }
 
   int countForTab(RecentOrderTab tab) {
-    if (tab == RecentOrderTab.forPayment) {
-      final source = unpaidTodayOrders ?? orders;
-      return source.where((o) => !o.isDraft && o.isEligibleForPayment).length;
-    }
     if (tab == RecentOrderTab.closed) {
       return orders.where((o) => !o.isDraft && o.isEligibleForClosed).length;
     }
-    return orders
-        .where(
-          (o) =>
-              !o.isDraft &&
-              !o.isCompleted &&
-              !o.isCancelled &&
-              !o.isVoided &&
-              o.tab == RecentOrderTab.open,
-        )
-        .length;
+    return _mergedOrders.where(_isOpenOrder).length;
   }
 
   RecentOrdersState copyWith({
@@ -270,9 +275,12 @@ class RecentOrdersNotifier extends Notifier<RecentOrdersState> {
   }
 
   void setTab(RecentOrderTab tab) {
-    if (state.selectedTab == tab) return;
-    state = state.copyWith(selectedTab: tab, clearSelectedOrderId: true);
-    if (tab == RecentOrderTab.forPayment) {
+    final normalized = tab == RecentOrderTab.forPayment
+        ? RecentOrderTab.open
+        : tab;
+    if (state.selectedTab == normalized) return;
+    state = state.copyWith(selectedTab: normalized, clearSelectedOrderId: true);
+    if (normalized == RecentOrderTab.open) {
       unawaited(loadUnpaidTodayOrders());
     }
     final selected = state.selectedOrder;

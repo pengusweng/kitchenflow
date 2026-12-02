@@ -73,7 +73,7 @@ List<KkfcNavSection> kkfcNavSectionsForRole(UserRole? role) {
           ),
           KkfcNavDestination(
             id: 'orders',
-            label: 'Recent Orders',
+            label: 'Orders',
             icon: Icons.receipt_long_outlined,
             route: AppRoutes.orders,
             matchPrefixes: [AppRoutes.orders],

@@ -11,7 +11,7 @@ import 'package:mobile/features/orders/screens/orders_screen.dart';
 void main() {
   group('Recent Orders screen enhancements', () {
     testWidgets(
-      'WT-MOB-ORDERS-ENH-001 shows Proceed to Payment button ONLY under For Payment tab',
+      'WT-MOB-ORDERS-ENH-001 shows Proceed to Payment button under merged Open tab for eligible unpaid orders and hides under Closed tab',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -28,17 +28,14 @@ void main() {
           const ValueKey('order-detail-checkout-button'),
         );
 
-        // 1. Open tab: unpaid active orders must NOT show Proceed to Payment
-        expect(checkoutBtn, findsNothing);
-
-        // 2. For Payment tab: completed unpaid order MUST show Proceed to Payment
-        await tester.tap(
+        // 1. Open tab (merged with For Payment): eligible unpaid order shows Proceed to Payment
+        expect(
           find.byKey(const Key('recent-orders-tab-for-payment')),
+          findsNothing,
         );
-        await tester.pumpAndSettle();
         expect(checkoutBtn, findsOneWidget);
 
-        // 3. Closed tab: completed paid / cancelled orders must NOT show Proceed to Payment
+        // 2. Closed tab: completed paid / cancelled orders must NOT show Proceed to Payment
         await tester.tap(find.byKey(const Key('recent-orders-tab-closed')));
         await tester.pumpAndSettle();
         expect(checkoutBtn, findsNothing);

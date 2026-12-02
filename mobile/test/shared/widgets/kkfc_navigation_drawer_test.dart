@@ -49,7 +49,7 @@ void main() {
           expect(find.text('POINT OF SALE'), findsOneWidget);
           expect(find.text('KITCHEN'), findsOneWidget);
           expect(find.text('Menu'), findsOneWidget);
-          expect(find.text('Recent Orders'), findsOneWidget);
+          expect(find.text('Orders'), findsOneWidget);
           expect(find.text('Kitchen Board'), findsOneWidget);
           expect(find.text('Menu & Availability'), findsOneWidget);
           expect(find.text(role.displayName), findsOneWidget);
@@ -82,7 +82,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Menu'), findsOneWidget);
-        expect(find.text('Recent Orders'), findsOneWidget);
+        expect(find.text('Orders'), findsOneWidget);
         expect(find.text('Menu & Availability'), findsOneWidget);
         expect(find.text('Kitchen Board'), findsNothing);
         expect(find.text('Cashier Staff'), findsOneWidget);

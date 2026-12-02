@@ -137,7 +137,7 @@ void main() {
   });
 
   testWidgets(
-    'WT-MOB-ORDERS-005 tapping back button beside tabs navigates to menu',
+    'WT-MOB-ORDERS-005 left panel omits back button and header title is Orders',
     (tester) async {
       final router = GoRouter(
         initialLocation: AppRoutes.orders,
@@ -162,15 +162,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final backButton = find.byKey(
-        const ValueKey('recent-orders-back-button'),
+      expect(
+        find.byKey(const ValueKey('recent-orders-back-button')),
+        findsNothing,
       );
-      expect(backButton, findsOneWidget);
-
-      await tester.tap(backButton);
-      await tester.pumpAndSettle();
-
-      expect(find.text('Menu Screen Content'), findsOneWidget);
+      expect(find.text('Recent Orders'), findsNothing);
+      expect(find.text('Orders'), findsWidgets);
     },
   );
 }

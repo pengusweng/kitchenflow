@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/orders/data/models/recent_order.dart';
@@ -46,17 +44,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         ref.read(recentOrdersProvider.notifier).refresh();
       }
     });
-  }
-
-  void _handleBack() {
-    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-      Navigator.of(context).pop();
-    }
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.menu);
-    }
   }
 
   Future<void> _handleVoidOrder(RecentOrder order) async {
@@ -144,17 +131,22 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
         ref.watch(menuItemBrandLookupProvider).asData?.value ??
         MenuItemBrandLookup.empty;
     final selectedOrder = state.selectedOrder;
+    final isOpenTab = state.selectedTab != RecentOrderTab.closed;
+    final isUnpaidOrder = selectedOrder?.isEligibleForPayment ?? false;
+    final isInPaymentWindow =
+        selectedOrder != null && state.isInPaymentWindow(selectedOrder);
     final showProceedToPayment =
-        state.selectedTab == RecentOrderTab.forPayment &&
-        (selectedOrder?.isEligibleForPayment ?? false);
+        isOpenTab && isUnpaidOrder && isInPaymentWindow;
+    final showOutOfPaymentWindow =
+        isOpenTab && isUnpaidOrder && !isInPaymentWindow;
     final canVoidByRole = userRole == null || userRole.canVoidOrder;
     final showVoidOrder =
-        state.selectedTab == RecentOrderTab.open &&
+        isOpenTab &&
         canVoidByRole &&
         (selectedOrder?.isEligibleForVoid ?? false);
     final canCancelByRole = userRole == null || userRole.canCancelOrder;
     final showCancelOrder =
-        state.selectedTab == RecentOrderTab.open &&
+        isOpenTab &&
         canCancelByRole &&
         !showVoidOrder &&
         (selectedOrder?.isEligibleForCancel ?? false);
@@ -175,7 +167,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               backgroundColor: KkfcColors.canvas,
               child: SafeArea(
                 child: RecentOrdersMasterPane(
-                  onBack: _handleBack,
                   onOrderSelected: (order) {
                     if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
                       Navigator.of(context).pop();
@@ -186,7 +177,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             )
           : const KkfcNavigationDrawer(),
       body: KkfcCurvedHeaderShell(
-        title: 'Recent Orders',
+        title: 'Orders',
         compact: !isWide,
         onNavigationTap: isVertical
             ? () => KkfcNavigationDrawer.show(context)
@@ -207,7 +198,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           SizedBox(
                             width: 390.0,
                             child: RecentOrdersMasterPane(
-                              onBack: _handleBack,
                               onOrderSelected: (_) {},
                             ),
                           ),
@@ -235,6 +225,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                                   order: selectedOrder,
                                   isLoading: state.isLoading,
                                   showProceedToPayment: showProceedToPayment,
+                                  showOutOfPaymentWindow:
+                                      showOutOfPaymentWindow,
                                   showVoidOrder: showVoidOrder,
                                   onVoidOrder: selectedOrder == null
                                       ? null
@@ -277,6 +269,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                           order: selectedOrder,
                           isLoading: state.isLoading,
                           showProceedToPayment: showProceedToPayment,
+                          showOutOfPaymentWindow: showOutOfPaymentWindow,
                           showVoidOrder: showVoidOrder,
                           onVoidOrder: selectedOrder == null
                               ? null

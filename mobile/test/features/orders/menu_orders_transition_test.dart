@@ -70,12 +70,10 @@ void main() {
       // OrdersScreen is now fully active
       expect(find.byType(OrdersScreen), findsOneWidget);
 
-      // 3. Tap the top-left back button to navigate in reverse back to menu
-      final backButton = find.byKey(
-        const ValueKey('recent-orders-back-button'),
-      );
-      expect(backButton, findsOneWidget);
-      await tester.tap(backButton);
+      // 3. Open navigation drawer and tap Menu to navigate back to MenuScreen
+      await tester.tap(find.byKey(const ValueKey('app-header-nav-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-menu')));
       await tester.pump();
 
       // Advance halfway through the 240ms exit animation

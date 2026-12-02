@@ -24,15 +24,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Back button beside tabs exists
+        // Back button beside tabs is removed
         expect(
           find.byKey(const ValueKey('recent-orders-back-button')),
-          findsOneWidget,
+          findsNothing,
         );
 
-        // Open and Closed tabs exist
+        // Open and Closed tabs exist (For Payment merged into Open)
         expect(find.byType(RecentOrdersMasterPane), findsOneWidget);
         expect(find.byKey(const Key('recent-orders-tab-open')), findsOneWidget);
+        expect(
+          find.byKey(const Key('recent-orders-tab-for-payment')),
+          findsNothing,
+        );
         expect(
           find.byKey(const Key('recent-orders-tab-closed')),
           findsOneWidget,
@@ -232,7 +236,7 @@ void main() {
         // Draft orders are never stored in state.orders or returned in filteredOrders
         expect(state.orders.any((o) => o.isDraft), isFalse);
         expect(state.filteredOrders.any((o) => o.isDraft), isFalse);
-        expect(state.countForTab(RecentOrderTab.open), 4);
+        expect(state.countForTab(RecentOrderTab.open), 6);
         expect(state.selectedOrder?.isDraft, isNot(true));
       },
     );

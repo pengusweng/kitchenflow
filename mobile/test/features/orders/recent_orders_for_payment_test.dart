@@ -120,30 +120,22 @@ void main() {
       expect(refundedOrder.isEligibleForPayment, isFalse);
     });
 
-    test('UT-MOB-ORDERS-FOR-PAYMENT-002 RecentOrdersState on For Payment tab includes unpaid CONFIRMED/PREPARING/COMPLETED and excludes all paid orders', () {
+    test('UT-MOB-ORDERS-FOR-PAYMENT-002 RecentOrdersState merges Open and unpaid orders in Open tab and excludes closed orders', () {
       final orders = createSampleRecentOrders();
       final state = RecentOrdersState(
         orders: orders,
-        selectedTab: RecentOrderTab.forPayment,
+        selectedTab: RecentOrderTab.open,
       );
 
-      // In sample data: 4 unpaid active/completed orders
-      // (1001-16326 Completed, 1001-16321 Completed, 1001-16330 Preparing, 1001-16331 Confirmed)
-      expect(state.countForTab(RecentOrderTab.forPayment), 4);
-      expect(state.filteredOrders.length, 4);
+      // In sample data: 4 active open + 2 unpaid completed = 6 orders in merged Open tab
+      expect(state.countForTab(RecentOrderTab.open), 6);
+      expect(state.filteredOrders.length, 6);
 
-      // Strict requirement: NO paid orders in the For Payment tab
       for (final order in state.filteredOrders) {
-        expect(order.isUnpaid, isTrue);
-        expect(order.isPaid, isFalse);
+        expect(order.isEligibleForClosed, isFalse);
         expect(order.isCancelled, isFalse);
         expect(order.isVoided, isFalse);
       }
-
-      final paidOrdersInForPayment = state.filteredOrders
-          .where((o) => o.isPaid)
-          .toList();
-      expect(paidOrdersInForPayment, isEmpty);
     });
 
     test('UT-MOB-ORDERS-FOR-PAYMENT-003 isEligibleForClosed and resolveOrderTab strictly filter Closed tab', () {
@@ -288,7 +280,7 @@ void main() {
 
   group('For Payment and Closed Tabs - Widget Tests', () {
     testWidgets(
-      'WT-MOB-ORDERS-FOR-PAYMENT-001 displays For Payment tab with only COMPLETED UNPAID orders and no paid orders',
+      'WT-MOB-ORDERS-FOR-PAYMENT-001 merges For Payment into Open tab showing active and unpaid completed orders',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -301,63 +293,28 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Tab exists with key and label
-        final forPaymentTab = find.byKey(
-          const Key('recent-orders-tab-for-payment'),
-        );
-        expect(forPaymentTab, findsOneWidget);
+        // 1. Separate For Payment tab is removed; Open tab holds merged orders
         expect(
-          find.textContaining('For Payment', findRichText: true),
-          findsWidgets,
+          find.byKey(const Key('recent-orders-tab-for-payment')),
+          findsNothing,
         );
+        expect(find.byKey(const Key('recent-orders-tab-open')), findsOneWidget);
 
-        // Initially Open tab is active: open orders appear
-        expect(find.text('#1001-16330'), findsOneWidget);
-        expect(find.text('#1001-16331'), findsOneWidget);
-
-        // 2. Switch to For Payment tab
-        await tester.tap(forPaymentTab);
-        await tester.pumpAndSettle();
-
-        // 3. For Payment tab shows unpaid CONFIRMED, PREPARING, and COMPLETED orders
-        expect(find.text('#1001-16326'), findsOneWidget); // Completed, Unpaid
-        expect(find.text('#1001-16321'), findsOneWidget); // Completed, Unpaid
+        // 2. Active and unpaid completed orders all appear in Open tab
         expect(find.text('#1001-16330'), findsOneWidget); // Preparing, Unpaid
         expect(find.text('#1001-16331'), findsOneWidget); // Confirmed, Unpaid
+        expect(find.text('#1001-16326'), findsOneWidget); // Completed, Unpaid
+        expect(find.text('#1001-16321'), findsOneWidget); // Completed, Unpaid
 
-        // Strictly NO paid orders in For Payment tab:
-        expect(
-          find.text('#1001-16329'),
-          findsNothing,
-        ); // Completed, Paid -> MUST NOT APPEAR
-        expect(
-          find.text('#1001-16325'),
-          findsNothing,
-        ); // Completed, Paid -> MUST NOT APPEAR
-        expect(
-          find.text('#1001-16323'),
-          findsNothing,
-        ); // Completed, Paid -> MUST NOT APPEAR
-        expect(
-          find.text('#1001-16332'),
-          findsNothing,
-        ); // Preparing, Paid (GrabFood) -> MUST NOT APPEAR
-        expect(
-          find.text('#1001-16333'),
-          findsNothing,
-        ); // Preparing, Paid (foodpanda) -> MUST NOT APPEAR
-
-        // 4. Cards display the amber Unpaid badge; no Paid badges appear in list
-        expect(
-          find.byKey(const ValueKey('payment-badge-unpaid')),
-          findsWidgets,
-        );
-        expect(find.byKey(const ValueKey('payment-badge-paid')), findsNothing);
+        // Paid completed orders belong in Closed tab only
+        expect(find.text('#1001-16329'), findsNothing);
+        expect(find.text('#1001-16325'), findsNothing);
+        expect(find.text('#1001-16323'), findsNothing);
       },
     );
 
     testWidgets(
-      'WT-MOB-ORDERS-FOR-PAYMENT-002 channel filter chips refine orders on For Payment tab',
+      'WT-MOB-ORDERS-FOR-PAYMENT-002 channel filter chips refine orders on merged Open tab',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -370,20 +327,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Switch to For Payment tab
-        await tester.tap(
-          find.byKey(const Key('recent-orders-tab-for-payment')),
-        );
-        await tester.pumpAndSettle();
-
-        // Filter by Dine In -> only #1001-16326
+        // Filter by Dine In -> includes unpaid completed #1001-16326, excludes Takeaway #1001-16321
         await tester.tap(find.widgetWithText(FilterChip, 'Dine In'));
         await tester.pumpAndSettle();
 
         expect(find.text('#1001-16326'), findsOneWidget);
         expect(find.text('#1001-16321'), findsNothing);
 
-        // Filter by Takeaway -> only #1001-16321
+        // Filter by Takeaway -> includes unpaid completed #1001-16321, excludes Dine In #1001-16326
         await tester.tap(find.widgetWithText(FilterChip, 'Takeaway'));
         await tester.pumpAndSettle();
 
@@ -423,50 +374,50 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-ORDERS-FOR-PAYMENT-004 For Payment tab fetches GET /orders/unpaid/today and displays CONFIRMED, PREPARING, and COMPLETED unpaid orders',
+      'WT-MOB-ORDERS-FOR-PAYMENT-004 Open tab enables Proceed to Payment beside Void for /unpaid/today orders and shows disabled Out of payment window for orders outside /unpaid/today',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
+        final inWindowOrder = {
+          'order_id': '11111111-1111-4111-8111-111111111111',
+          'order_code': 'ORD-00101',
+          'order_channel': 'DINE_IN',
+          'table_reference': '1',
+          'status': 'CONFIRMED',
+          'payment_status': 'UNPAID',
+          'total': '250.00',
+          'created_at': '2026-12-01T04:05:00.000Z',
+          'order_items_order': <Object>[],
+          'kitchen_tickets_order': {
+            'ticket_number': 'T-101',
+            'status': 'QUEUED',
+          },
+        };
+        final outOfWindowOrder = {
+          'order_id': '22222222-2222-4222-8222-222222222222',
+          'order_code': 'ORD-00102',
+          'order_channel': 'TAKEAWAY',
+          'status': 'PREPARING',
+          'payment_status': 'UNPAID',
+          'total': '350.00',
+          'created_at': '2026-11-30T04:00:00.000Z',
+          'order_items_order': <Object>[],
+          'kitchen_tickets_order': {
+            'ticket_number': 'T-102',
+            'status': 'PREPARING',
+          },
+        };
+
         final adapter = _StubAdapter((options) {
           if (options.path == '/orders/unpaid/today') {
-            return _jsonResponse(200, {
-              'data': [
-                {
-                  'order_id': '11111111-1111-4111-8111-111111111111',
-                  'order_code': 'ORD-00101',
-                  'order_channel': 'DINE_IN',
-                  'table_reference': '1',
-                  'status': 'CONFIRMED',
-                  'payment_status': 'UNPAID',
-                  'total': '250.00',
-                  'created_at': '2026-12-01T04:00:00.000Z',
-                  'order_items_order': <Object>[],
-                  'kitchen_tickets_order': {
-                    'ticket_number': 'T-101',
-                    'status': 'QUEUED',
-                  },
-                },
-                {
-                  'order_id': '22222222-2222-4222-8222-222222222222',
-                  'order_code': 'ORD-00102',
-                  'order_channel': 'TAKEAWAY',
-                  'status': 'PREPARING',
-                  'payment_status': 'UNPAID',
-                  'total': '350.00',
-                  'created_at': '2026-12-01T04:05:00.000Z',
-                  'order_items_order': <Object>[],
-                  'kitchen_tickets_order': {
-                    'ticket_number': 'T-102',
-                    'status': 'PREPARING',
-                  },
-                },
-              ],
-            });
+            return _jsonResponse(200, {'data': [inWindowOrder]});
           }
           if (options.path == '/orders') {
-            return _jsonResponse(200, {'data': <Object>[]});
+            return _jsonResponse(200, {
+              'data': [inWindowOrder, outOfWindowOrder],
+            });
           }
           return _jsonResponse(404, {'message': 'Not found'});
         });
@@ -483,22 +434,44 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Switch to For Payment tab
-        await tester.tap(
-          find.byKey(const Key('recent-orders-tab-for-payment')),
-        );
-        await tester.pumpAndSettle();
-
         expect(
           adapter.requests.where((r) => r.path == '/orders/unpaid/today'),
           isNotEmpty,
         );
         expect(find.text('T-101'), findsOneWidget);
         expect(find.text('T-102'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('order-detail-checkout-button')),
-          findsOneWidget,
+
+        // T-101 is returned by /unpaid/today -> Proceed to Payment enabled beside Void Order
+        final checkoutBtn = find.byKey(
+          const ValueKey('order-detail-checkout-button'),
         );
+        final voidBtn = find.byKey(const ValueKey('order-detail-void-button'));
+        expect(checkoutBtn, findsOneWidget);
+        expect(voidBtn, findsOneWidget);
+        expect(
+          tester.getCenter(checkoutBtn).dy,
+          closeTo(tester.getCenter(voidBtn).dy, 2.0),
+        );
+        expect(
+          find.byKey(const ValueKey('order-detail-out-of-payment-window-button')),
+          findsNothing,
+        );
+
+        // T-102 is NOT returned by /unpaid/today -> Proceed to Payment hidden,
+        // disabled "Out of payment window" button shown instead
+        await tester.tap(find.text('T-102'));
+        await tester.pumpAndSettle();
+
+        expect(checkoutBtn, findsNothing);
+        final outOfWindowBtnFinder = find.byKey(
+          const ValueKey('order-detail-out-of-payment-window-button'),
+        );
+        expect(outOfWindowBtnFinder, findsOneWidget);
+        expect(find.text('Out of payment window'), findsOneWidget);
+        final outOfWindowBtn = tester.widget<OutlinedButton>(
+          outOfWindowBtnFinder,
+        );
+        expect(outOfWindowBtn.onPressed, isNull);
       },
     );
   });
