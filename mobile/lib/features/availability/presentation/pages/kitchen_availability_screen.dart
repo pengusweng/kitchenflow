@@ -23,7 +23,7 @@ import 'package:mobile/shared/widgets/wave_accents.dart';
 /// - Search bar mirroring menu_screen.dart's CatalogSearchBar.
 /// - Category filter pills omitted.
 /// - Item cards displaying name, category · brand, and availability status.
-/// - Interactive 'Change' button opening confirmation dialog to toggle availability.
+/// - Direct 'Mark unavailable' / 'Mark available' button to toggle availability.
 /// - 'Kitchen Board' button navigating back to the kitchen board.
 class KitchenAvailabilityScreen extends ConsumerStatefulWidget {
   const KitchenAvailabilityScreen({
