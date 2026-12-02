@@ -883,6 +883,123 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     },
   );
 
+  it('IT-PAY-015: rolls back a cashier payment when marking the order paid fails and accepts a retry', async () => {
+    const order = await confirmedOrder();
+    const paymentPath = `/orders/${order.order_id}/payment`;
+    const body = {
+      payment_method: 'CASH',
+      amount_tendered: order.total.toNumber() + 50,
+    };
+    const orders = app.get(OrdersService);
+    const failure = jest
+      .spyOn(orders, 'markPaid')
+      .mockImplementationOnce(async (orderId, tx) => {
+        await OrdersService.prototype.markPaid.call(orders, orderId, tx);
+        throw new Error('Injected failure after marking the order paid');
+      });
+
+    try {
+      expect((await request(paymentPath, 'POST', body, 1)).status).toBe(500);
+      expect(failure).toHaveBeenCalledTimes(1);
+    } finally {
+      failure.mockRestore();
+    }
+    expect(await savedOrder(order.order_id)).toMatchObject({
+      status: 'CONFIRMED',
+      payment_status: 'UNPAID',
+      kitchen_tickets_order: order.kitchen_tickets_order,
+    });
+    const where = { order_id: order.order_id };
+    expect(await prisma.payment.count({ where })).toBe(0);
+
+    const retry = await request(paymentPath, 'POST', body, 1);
+    expect(retry.status).toBe(201);
+    const payment = await prisma.payment.findUniqueOrThrow({ where });
+    expect(await json(retry)).toMatchObject({ payment_id: payment.payment_id });
+    expect(payment).toMatchObject({
+      payment_method: 'CASH',
+      received_by_id: fixture.users[1].user_id,
+    });
+    expect(payment.amount.equals(order.total)).toBe(true);
+    expect(payment.amount_tendered.minus(payment.amount).toFixed(2)).toBe(
+      '50.00',
+    );
+    expect((await savedOrder(order.order_id)).payment_status).toBe('PAID');
+  });
+
+  it('IT-PAY-016: lets the cashier settle a preparing order while the same kitchen ticket continues through fulfillment', async () => {
+    const order = await confirmedOrder();
+    const ticketId = order.kitchen_tickets_order!.kitchen_ticket_id;
+    const ticketPath = `/kitchen-fulfillment/${ticketId}`;
+    const advance = (action: string) =>
+      request(`${ticketPath}/${action}`, 'POST', undefined, 5);
+    const assigned = await request(
+      `/kitchen-ticket/${ticketId}/preparer`,
+      'PATCH',
+      { preparer_id: fixture.users[5].user_id },
+      5,
+    );
+    expect(assigned.status).toBe(200);
+    expect((await advance('acknowledge')).status).toBe(200);
+    expect((await advance('prepare')).status).toBe(200);
+    const beforePayment = await savedOrder(order.order_id);
+    expect(beforePayment.kitchen_tickets_order?.status).toBe('PREPARING');
+
+    const unpaidPath = `/orders/unpaid/today?search=${encodeURIComponent(order.order_code)}`;
+    const unpaid = await request(unpaidPath, 'GET', undefined, 1);
+    expect(unpaid.status).toBe(200);
+    expect(await json(unpaid)).toMatchObject({
+      data: [
+        {
+          order_id: order.order_id,
+          status: 'PREPARING',
+          payment_status: 'UNPAID',
+        },
+      ],
+    });
+
+    const paymentPath = `/orders/${order.order_id}/payment`;
+    const body = {
+      payment_method: 'CARD',
+      amount_tendered: order.total.toNumber(),
+      payment_reference: 'CARD-AUTH-123',
+    };
+    expect((await request(paymentPath, 'POST', body, 5)).status).toBe(403);
+    const paid = await request(paymentPath, 'POST', body, 1);
+    expect(paid.status).toBe(201);
+    expect(await savedOrder(order.order_id)).toMatchObject({
+      status: 'PREPARING',
+      payment_status: 'PAID',
+      kitchen_tickets_order: beforePayment.kitchen_tickets_order,
+    });
+    const after = await request(unpaidPath, 'GET', undefined, 1);
+    expect(after.status).toBe(200);
+    expect(await json(after)).toMatchObject({ data: [], meta: { total: 0 } });
+
+    const duplicate = await request(paymentPath, 'POST', body, 1);
+    expect(duplicate.status).toBe(409);
+    expect(await json(duplicate)).toMatchObject({ code: 'ORDER_ALREADY_PAID' });
+    const payment = await prisma.payment.findUniqueOrThrow({
+      where: { order_id: order.order_id },
+    });
+    expect(payment).toMatchObject({
+      payment_method: 'CARD',
+      payment_reference: 'CARD-AUTH-123',
+      received_by_id: fixture.users[1].user_id,
+    });
+
+    const forChecking = await advance('for-checking');
+    expect(forChecking.status).toBe(200);
+    expect(await savedOrder(order.order_id)).toMatchObject({
+      status: 'PREPARING',
+      payment_status: 'PAID',
+      kitchen_tickets_order: {
+        kitchen_ticket_id: ticketId,
+        status: 'FOR_CHECKING',
+      },
+    });
+  });
+
   it('IT-DSC-001: Given a confirmed takeaway order When a cashier applies a senior discount and pays Then the payment is for the discounted total', async () => {
     const order = await draft();
     const discountPath = `/orders/${order.order_id}/discount`;

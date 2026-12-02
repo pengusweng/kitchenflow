@@ -36,7 +36,7 @@ Future<void> completeKitchenFlow(
   expect(password, isNotEmpty);
 
   // Return from confirmation, then change roles using the real logout/login UI.
-  await orderTap(tester, find.text('New order'));
+  await startNewOrder(tester);
   await orderTap(tester, find.byType(LogoutButton));
   await orderTap(tester, find.text('Logout').last);
   await waitForOrderUi(
@@ -83,6 +83,10 @@ Future<void> completeKitchenFlow(
 
   Finder card() => find.byKey(ValueKey('kitchen-ticket-card-$ticketNumber'));
   Future<void> open(String action) async {
+    final lane = current()!.lane;
+    final tab = find.byKey(ValueKey('kitchen-phone-tab-${lane.name}'));
+    if (tab.evaluate().isNotEmpty) await orderTap(tester, tab);
+
     await orderTap(
       tester,
       find.descendant(of: card(), matching: find.text(action)),
@@ -182,11 +186,9 @@ Future<void> completeKitchenFlow(
 
   // Dismiss the success dialog and visit the API-backed availability view.
   await orderTap(tester, find.text('Back to board'));
-  await orderTap(
-    tester,
-    find.byKey(const ValueKey('kitchen-board-availability-button')),
-  );
+  await _openKitchenDestination(tester, 'availability');
   expect(find.byType(KitchenAvailabilityScreen), findsOneWidget);
+  await selectFixtureBrand(tester, container, orderBrandId);
   await waitForOrderUi(
     tester,
     () => find
@@ -198,6 +200,11 @@ Future<void> completeKitchenFlow(
         .isNotEmpty,
     'real API availability catalog',
   );
-  await orderTap(tester, find.text('Kitchen Board'));
+  await _openKitchenDestination(tester, 'kitchen');
   expect(find.byType(KitchenBoardScreen), findsOneWidget);
+}
+
+Future<void> _openKitchenDestination(WidgetTester tester, String id) async {
+  await orderTap(tester, find.byTooltip('Open navigation'));
+  await orderTap(tester, find.byKey(ValueKey('kkfc-nav-item-$id')));
 }

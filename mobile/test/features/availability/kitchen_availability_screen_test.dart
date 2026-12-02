@@ -19,6 +19,7 @@ import 'package:mobile/features/new_order/presentation/widgets/menu_selector/cur
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_brand_picker.dart';
 import 'package:mobile/shared/widgets/logout_button.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -78,7 +79,6 @@ void main() {
     testWidgets(
       'WT-MOB-AVAIL-018 renders availability button beside refresh button with matching design and triggers callback',
       (tester) async {
-        bool availabilityTapped = false;
         bool refreshTapped = false;
 
         await tester.pumpWidget(
@@ -89,7 +89,6 @@ void main() {
                 activeCount: 5,
                 updatedAt: DateTime.now(),
                 onRefresh: () => refreshTapped = true,
-                onAvailability: () => availabilityTapped = true,
               ),
             ),
           ),
@@ -103,14 +102,10 @@ void main() {
           const ValueKey('kitchen-board-refresh-button'),
         );
 
-        expect(availButton, findsOneWidget);
+        expect(availButton, findsNothing);
+        expect(find.text('Availability'), findsNothing);
         expect(refreshButton, findsOneWidget);
-        expect(find.text('Availability'), findsOneWidget);
         expect(find.text('Refresh'), findsOneWidget);
-
-        await tester.tap(availButton);
-        await tester.pumpAndSettle();
-        expect(availabilityTapped, isTrue);
 
         await tester.tap(refreshButton);
         await tester.pumpAndSettle();
@@ -141,9 +136,11 @@ void main() {
         await tester.pumpWidget(buildAvailabilityTestWidget());
         await tester.pumpAndSettle();
 
-        // 1. Mirrors menu_screen.dart brand picker (CurrentMenuCard in compact mode)
+        // 1. Uses shared KkfcBrandPicker (brand-only CurrentMenuCard in compact mode)
+        expect(find.byType(KkfcBrandPicker), findsOneWidget);
         expect(find.byType(CurrentMenuCard), findsOneWidget);
-        expect(find.text('Gamcheon · Dine-in'), findsOneWidget);
+        expect(find.text('Gamcheon'), findsOneWidget);
+        expect(find.text('Gamcheon · Dine-in'), findsNothing);
 
         // 2. Mirrors menu_screen.dart's search bar (CatalogSearchBar)
         expect(find.byType(CatalogSearchBar), findsOneWidget);
@@ -177,14 +174,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Available'), findsWidgets);
 
-        // 6. Kitchen Board button
+        // 6. Back to Kitchen Board button is removed (navigation is via shared drawer)
         expect(
           find.byKey(
             const ValueKey('availability-back-to-kitchen-board-button'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('Kitchen Board'), findsOneWidget);
+        expect(find.text('Kitchen Board'), findsNothing);
       },
     );
 
@@ -198,8 +195,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ChooseMenuModal), findsOneWidget);
-        expect(find.text('Choose menu'), findsOneWidget);
-        expect(find.text('Switch menu'), findsOneWidget);
+        expect(find.text('Choose provider'), findsOneWidget);
+        expect(find.text('Switch provider'), findsOneWidget);
         expect(find.text('Cancel'), findsOneWidget);
 
         // Cancel closes modal
@@ -237,59 +234,24 @@ void main() {
       },
     );
 
-    testWidgets('WT-MOB-AVAIL-023 Kitchen Board button pops navigator back', (
-      tester,
-    ) async {
-      bool popped = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: counterTheme,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context)
-                      .push(
-                        MaterialPageRoute(
-                          builder: (_) => ProviderScope(
-                            overrides: [
-                              assignedBrandsProvider.overrideWith(
-                                (ref) => testBrands,
-                              ),
-                              menuItemsProvider.overrideWith(
-                                (ref) async => sampleGamcheonMenu,
-                              ),
-                            ],
-                            child: const KitchenAvailabilityScreen(),
-                          ),
-                        ),
-                      )
-                      .then((_) => popped = true);
-                },
-                child: const Text('Open'),
-              ),
-            ),
+    testWidgets(
+      'WT-MOB-AVAIL-023 KitchenAvailabilityScreen omits Back to Kitchen Board button and provides shared navigation drawer trigger',
+      (tester) async {
+        await tester.pumpWidget(buildAvailabilityTestWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(
+            const ValueKey('availability-back-to-kitchen-board-button'),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Open'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(KitchenAvailabilityScreen), findsOneWidget);
-
-      final backButton = find.byKey(
-        const ValueKey('availability-back-to-kitchen-board-button'),
-      );
-      await tester.ensureVisible(backButton);
-      await tester.pumpAndSettle();
-      await tester.tap(backButton);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(KitchenAvailabilityScreen), findsNothing);
-      expect(popped, isTrue);
-    });
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('app-header-nav-button')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
       'WT-MOB-AVAIL-024 tapping Change on item card opens ChangeAvailabilityDialog',

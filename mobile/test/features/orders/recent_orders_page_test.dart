@@ -24,15 +24,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Back button beside tabs exists
+        // Back button beside tabs is removed
         expect(
           find.byKey(const ValueKey('recent-orders-back-button')),
-          findsOneWidget,
+          findsNothing,
         );
 
-        // Open and Closed tabs exist
+        // Open and Closed tabs exist (For Payment merged into Open)
         expect(find.byType(RecentOrdersMasterPane), findsOneWidget);
         expect(find.byKey(const Key('recent-orders-tab-open')), findsOneWidget);
+        expect(
+          find.byKey(const Key('recent-orders-tab-for-payment')),
+          findsNothing,
+        );
         expect(
           find.byKey(const Key('recent-orders-tab-closed')),
           findsOneWidget,
@@ -49,7 +53,7 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-ORDERS-PAGE-002 displays split GrabFood and foodpanda channels and no Quick Serve',
+      'WT-MOB-ORDERS-PAGE-002 smart filter dropdown sits beside search bar with channel, payment, and status filters',
       (tester) async {
         tester.view.physicalSize = const Size(1200, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -62,15 +66,63 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Check required channel filter chips
-        expect(find.text('All'), findsOneWidget);
-        expect(find.widgetWithText(FilterChip, 'Dine In'), findsOneWidget);
-        expect(find.widgetWithText(FilterChip, 'Takeaway'), findsOneWidget);
-        expect(find.widgetWithText(FilterChip, 'GrabFood'), findsOneWidget);
-        expect(find.widgetWithText(FilterChip, 'foodpanda'), findsOneWidget);
+        final filterButton = find.byKey(
+          const ValueKey('orders-smart-filter-button'),
+        );
+        expect(filterButton, findsOneWidget);
+        expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
 
-        // Quick Serve should be removed
+        // Open smart filter dropdown
+        await tester.tap(filterButton);
+        await tester.pumpAndSettle();
+
+        // Channel, Payment, and Status sections are present; Quick Serve is absent
+        expect(find.text('CHANNEL'), findsOneWidget);
+        expect(find.text('PAYMENT'), findsOneWidget);
+        expect(find.text('STATUS'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('orders-filter-channel-dine in')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('orders-filter-channel-takeaway')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('orders-filter-channel-grabfood')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('orders-filter-channel-foodpanda')),
+          findsOneWidget,
+        );
         expect(find.text('Quick Serve'), findsNothing);
+
+        // Selecting a filter displays the active badge and clear action
+        await tester.tap(
+          find.byKey(const ValueKey('orders-filter-payment-paid')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('orders-smart-filter-badge')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('orders-active-filters-clear')),
+          findsOneWidget,
+        );
+
+        // Tapping Clear resets active filters
+        await tester.tap(
+          find.byKey(const ValueKey('orders-active-filters-clear')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('orders-smart-filter-badge')),
+          findsNothing,
+        );
       },
     );
 
@@ -232,7 +284,7 @@ void main() {
         // Draft orders are never stored in state.orders or returned in filteredOrders
         expect(state.orders.any((o) => o.isDraft), isFalse);
         expect(state.filteredOrders.any((o) => o.isDraft), isFalse);
-        expect(state.countForTab(RecentOrderTab.open), 4);
+        expect(state.countForTab(RecentOrderTab.open), 6);
         expect(state.selectedOrder?.isDraft, isNot(true));
       },
     );

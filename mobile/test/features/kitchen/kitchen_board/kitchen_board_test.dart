@@ -2115,7 +2115,7 @@ void main() {
         expect(find.text('Portion number'), findsOneWidget);
         expect(find.text('Reason'), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('fail-qc-portion-field')),
+          find.byKey(const ValueKey('fail-qc-portion-stepper')),
           findsOneWidget,
         );
         expect(
@@ -2123,11 +2123,15 @@ void main() {
           findsOneWidget,
         );
 
-        // 4. Click "Confirm QC failure" with empty reason -> shows error banner
+        // 4. Click "Fail QC" with empty reason -> shows error banner
         final confirmButton = find.byKey(
           const ValueKey('fail-qc-confirm-button'),
         );
         expect(confirmButton, findsOneWidget);
+        expect(
+          find.descendant(of: confirmButton, matching: find.text('Fail QC')),
+          findsOneWidget,
+        );
         await tester.tap(confirmButton);
         await tester.pumpAndSettle();
 
@@ -2141,10 +2145,17 @@ void main() {
         );
         expect(repo.rejectedQcAttemptIds, isEmpty);
 
-        // 5. Enter portion number and valid reason and confirm
-        await tester.enterText(
-          find.byKey(const ValueKey('fail-qc-portion-field')),
-          '2',
+        // 5. Increment portion number via stepper (1 -> 2) and enter valid reason
+        await tester.tap(
+          find.byKey(const ValueKey('fail-qc-portion-increment')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('fail-qc-portion-stepper')),
+            matching: find.text('2'),
+          ),
+          findsOneWidget,
         );
         await tester.enterText(
           find.byKey(const ValueKey('fail-qc-reason-field')),

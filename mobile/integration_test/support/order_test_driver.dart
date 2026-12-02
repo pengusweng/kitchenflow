@@ -16,6 +16,7 @@ import 'package:mobile/features/new_order/presentation/widgets/item_customizatio
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/cart_panel/cart_panel.dart';
+import 'package:mobile/features/new_order/presentation/widgets/order_flow/confirmation_step_view.dart';
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/order_details_step_view.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
@@ -224,13 +225,24 @@ Future<void> openOrderDetails(WidgetTester tester) async {
   expect(find.byType(OrderDetailsStepView), findsOneWidget);
 }
 
-Future<void> fillOrderReference(
+Future<void> startNewOrder(WidgetTester tester) => orderTap(
+  tester,
+  find.descendant(
+    of: find.byType(ConfirmationStepView),
+    matching: find.text('New order'),
+  ),
+);
+
+Future<void> selectOrderChannel(
   WidgetTester tester,
-  String reference, {
-  MenuChannel channel = MenuChannel.dineIn,
-}) async {
+  MenuChannel channel,
+) async {
   await openOrderDetails(tester);
   await orderTap(tester, find.byKey(ValueKey('channel-${channel.name}')));
+}
+
+Future<void> fillDineInTable(WidgetTester tester, String reference) async {
+  await selectOrderChannel(tester, MenuChannel.dineIn);
   final field = find.descendant(
     of: find.byType(OrderDetailsStepView),
     matching: find.byType(TextField),

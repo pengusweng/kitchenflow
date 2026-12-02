@@ -26,6 +26,7 @@ class KitchenBoardTicket {
     this.qcAttemptId,
     this.qcFailureCount = 0,
     this.qcAttempts = const [],
+    this.hasExplicitPaymentStatus = false,
   });
 
   final String kitchenTicketId;
@@ -41,6 +42,7 @@ class KitchenBoardTicket {
   final String? qcAttemptId;
   final int qcFailureCount;
   final List<KitchenQcAttempt> qcAttempts;
+  final bool hasExplicitPaymentStatus;
 
   /// Completed past QC attempts (excluding any currently in-progress check),
   /// ordered newest first (`attempt_number` descending).
@@ -70,6 +72,7 @@ class KitchenBoardTicket {
     String? qcReturnedReason,
     int? qcFailureCount,
     List<KitchenQcAttempt>? qcAttempts,
+    bool? hasExplicitPaymentStatus,
   }) {
     var effectiveData = data ?? this.data;
     if (qcReturnedReason != null) {
@@ -117,6 +120,8 @@ class KitchenBoardTicket {
       qcAttemptId: clearQcAttemptId ? null : (qcAttemptId ?? this.qcAttemptId),
       qcFailureCount: qcFailureCount ?? this.qcFailureCount,
       qcAttempts: qcAttempts ?? this.qcAttempts,
+      hasExplicitPaymentStatus:
+          hasExplicitPaymentStatus ?? this.hasExplicitPaymentStatus,
     );
   }
 
@@ -187,13 +192,20 @@ class KitchenBoardTicket {
   KitchenBoardTicket applyOrder(Map<String, dynamic> orderMap) {
     final channel = _parseChannel({}, orderMap, fallbackChannel: data.channel);
     final reference = _parseReference({}, orderMap, channel, orderCode);
-    final paymentStatus = _parsePaymentStatus({}, orderMap);
+    final hasExplicit = _extractRawPaymentStatus({}, orderMap) != null;
+    final paymentStatus = _parsePaymentStatus(
+      {},
+      orderMap,
+      channel: channel,
+      fallback: hasExplicitPaymentStatus ? data.paymentStatus : null,
+    );
     final brands = _parseBrands({}, orderMap, orderCode);
     final brand = brands.isNotEmpty
         ? brands.first
         : _parseBrand({}, orderMap, orderCode);
 
     return copyWith(
+      hasExplicitPaymentStatus: hasExplicit || hasExplicitPaymentStatus,
       data: data.copyWith(
         channel: channel,
         reference: reference,
@@ -251,12 +263,11 @@ class KitchenBoardTicket {
     final orderCode = (json['order_code'] as String?)?.trim() ?? '';
     final ticketNumber = (json['ticket_number'] as String?)?.trim() ?? 'T-000';
 
+    final rawOrder = json['order'] ?? json['orders_kitchen_ticket'];
     final orderMap =
-        (json['order'] is Map<String, dynamic>
-            ? json['order'] as Map<String, dynamic>
-            : (json['order'] is Map
-                  ? Map<String, dynamic>.from(json['order'] as Map)
-                  : null)) ??
+        (rawOrder is Map<String, dynamic>
+            ? rawOrder
+            : (rawOrder is Map ? Map<String, dynamic>.from(rawOrder) : null)) ??
         order;
 
     final rawOrderStatus = orderMap?['status']?.toString().trim().toUpperCase();
@@ -276,7 +287,8 @@ class KitchenBoardTicket {
         : _parseBrand(json, orderMap, orderCode);
     final channel = _parseChannel(json, orderMap);
     final reference = _parseReference(json, orderMap, channel, orderCode);
-    final paymentStatus = _parsePaymentStatus(json, orderMap);
+    final hasExplicitPayment = _extractRawPaymentStatus(json, orderMap) != null;
+    final paymentStatus = _parsePaymentStatus(json, orderMap, channel: channel);
     final sentToKitchenLabel = _parseTimeLabel(
       json['created_at'] as String?,
       fallback: '—',
@@ -381,6 +393,7 @@ class KitchenBoardTicket {
       qcAttemptId: qcAttemptId,
       qcFailureCount: qcFailureCount,
       qcAttempts: parsedQcAttempts,
+      hasExplicitPaymentStatus: hasExplicitPayment,
       data: KitchenTicketData(
         ticketNumber: ticketNumber,
         elapsed: elapsed,
@@ -736,7 +749,7 @@ class KitchenBoardTicket {
     return orderCode;
   }
 
-  static String _parsePaymentStatus(
+  static String? _extractRawPaymentStatus(
     Map<String, dynamic> json,
     Map<String, dynamic>? orderMap,
   ) {
@@ -745,13 +758,33 @@ class KitchenBoardTicket {
         (json['paymentStatus'] as String?) ??
         (orderMap?['payment_status'] as String?) ??
         (orderMap?['paymentStatus'] as String?);
-    if (raw == null || raw.trim().isEmpty) return 'Paid';
+    if (raw == null || raw.trim().isEmpty) return null;
+    return raw.trim();
+  }
 
-    return switch (raw.trim().toUpperCase()) {
+  static String _parsePaymentStatus(
+    Map<String, dynamic> json,
+    Map<String, dynamic>? orderMap, {
+    String? channel,
+    String? fallback,
+  }) {
+    final raw = _extractRawPaymentStatus(json, orderMap);
+    if (raw == null) {
+      if (fallback != null && fallback.trim().isNotEmpty) {
+        return fallback.trim();
+      }
+      final normalizedChannel = channel?.trim().toLowerCase() ?? '';
+      final isPrepaidPlatform =
+          normalizedChannel.contains('grab') ||
+          normalizedChannel.contains('panda');
+      return isPrepaidPlatform ? 'Paid' : 'Unpaid';
+    }
+
+    return switch (raw.toUpperCase()) {
       'PAID' => 'Paid',
       'UNPAID' => 'Unpaid',
       'REFUNDED' => 'Refunded',
-      _ => raw.trim(),
+      _ => raw,
     };
   }
 

@@ -103,7 +103,9 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
     if (_isSubmitting) return;
 
     final channel = ref.read(menuChannelProvider);
-    final text = _referenceController.text.trim();
+    final text = channel == MenuChannel.takeaway
+        ? ''
+        : _referenceController.text.trim();
     final isValid = _isValidForChannel(channel, text);
 
     if (!isValid) {
@@ -208,6 +210,9 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
                 selectedChannel: channel,
                 onChannelSelected: (c) {
                   ref.read(menuChannelProvider.notifier).select(c);
+                  if (c == MenuChannel.takeaway) {
+                    _focusNode.unfocus();
+                  }
                   setState(() {
                     _apiErrorMessage = null;
                     if (_showValidationError) {

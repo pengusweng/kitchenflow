@@ -10,7 +10,11 @@ import 'package:mobile/features/new_order/providers/menu_providers.dart';
 /// Search input bar with animated focus ring, debounce, clear button,
 /// folded item count, and an availability filter toggle chip.
 class CatalogSearchBar extends ConsumerStatefulWidget {
-  const CatalogSearchBar({super.key});
+  const CatalogSearchBar({super.key, this.equalColumns = false});
+
+  /// When true (phone two-row header), gives the search box and availability
+  /// toggle equal 50/50 column widths to align with the row above it.
+  final bool equalColumns;
 
   @override
   ConsumerState<CatalogSearchBar> createState() => _CatalogSearchBarState();
@@ -236,7 +240,10 @@ class _CatalogSearchBarState extends ConsumerState<CatalogSearchBar> {
                         : null,
                   ),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: widget.equalColumns
+                        ? MainAxisSize.max
+                        : MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         hideUnavailable
@@ -248,19 +255,23 @@ class _CatalogSearchBarState extends ConsumerState<CatalogSearchBar> {
                             : const Color(0xFF19293E),
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        hideUnavailable
-                            ? (isNarrow ? 'Available' : 'Available only')
-                            : (isNarrow
-                                  ? 'Unavailable'
-                                  : 'Include unavailable'),
-                        style: TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: isNarrow ? 11.5 : 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: hideUnavailable
-                              ? Colors.white
-                              : const Color(0xFF19293E),
+                      Flexible(
+                        child: Text(
+                          hideUnavailable
+                              ? (isNarrow ? 'Available' : 'Available only')
+                              : (isNarrow
+                                    ? 'Unavailable'
+                                    : 'Include unavailable'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: KkfcFonts.ibmPlexSans,
+                            fontSize: isNarrow ? 11.5 : 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: hideUnavailable
+                                ? Colors.white
+                                : const Color(0xFF19293E),
+                          ),
                         ),
                       ),
                     ],
@@ -275,7 +286,10 @@ class _CatalogSearchBarState extends ConsumerState<CatalogSearchBar> {
           children: [
             Expanded(child: searchField),
             const SizedBox(width: 8.0),
-            filterButton,
+            if (widget.equalColumns)
+              Expanded(child: filterButton)
+            else
+              filterButton,
           ],
         );
       },

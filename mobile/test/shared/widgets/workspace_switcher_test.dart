@@ -164,7 +164,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-WORKSPACE-006 role pill text remains visible alongside compact switcher and logout in phone view',
+    'WT-MOB-WORKSPACE-006 AppHeader hides role pill on phone widths and shows it on tablet widths',
     (tester) async {
       for (final phoneSize in [const Size(390, 844), const Size(360, 800)]) {
         tester.view.physicalSize = phoneSize;
@@ -193,37 +193,10 @@ void main() {
         // Check no layout overflow occurred
         expect(tester.takeException(), isNull);
 
-        // Verify WorkspaceSwitcher, LogoutButton, and AppHeaderRoleChip are present
-        expect(
-          find.byKey(const ValueKey('workspace-switcher')),
-          findsOneWidget,
-        );
+        // WorkspaceSwitcher and role pill are hidden on phone; logout remains
+        expect(find.byKey(const ValueKey('workspace-switcher')), findsNothing);
+        expect(find.byType(AppHeaderRoleChip), findsNothing);
         expect(find.byType(LogoutButton), findsOneWidget);
-        expect(find.byType(AppHeaderRoleChip), findsOneWidget);
-
-        // Role pill text must exist, be visible, and have non-zero width
-        final roleTextFinder = find.descendant(
-          of: find.byType(AppHeaderRoleChip),
-          matching: find.text('Superadmin'),
-        );
-        expect(roleTextFinder, findsOneWidget);
-
-        final roleTextSize = tester.getSize(roleTextFinder);
-        expect(
-          roleTextSize.width,
-          greaterThan(30.0),
-          reason: 'Role pill text must not be crushed or hidden on $phoneSize',
-        );
-
-        // WorkspaceSwitcher is compact
-        final switcherSize = tester.getSize(
-          find.byKey(const ValueKey('workspace-switcher')),
-        );
-        expect(
-          switcherSize.width,
-          lessThan(90.0),
-          reason: 'WorkspaceSwitcher should have compact footprint',
-        );
 
         // LogoutButton is compact
         final logoutSize = tester.getSize(find.byType(LogoutButton));
@@ -233,6 +206,38 @@ void main() {
           reason: 'LogoutButton should have compact footprint',
         );
       }
+
+      // On tablet width (>= 600), role pill is visible
+      tester.view.physicalSize = const Size(768, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final tabletContainer = ProviderContainer(
+        overrides: [
+          userRoleProvider.overrideWith(() => _FixedRole(UserRole.superadmin)),
+        ],
+      );
+      addTearDown(tabletContainer.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: tabletContainer,
+          child: const MaterialApp(
+            home: Scaffold(appBar: AppHeader(title: 'Orders')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(AppHeaderRoleChip), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppHeaderRoleChip),
+          matching: find.text('Superadmin'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 

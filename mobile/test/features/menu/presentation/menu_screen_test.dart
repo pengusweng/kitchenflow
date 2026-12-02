@@ -180,7 +180,7 @@ void main() {
 
         final logout = find.byType(LogoutButton);
         expect(logout, findsOneWidget);
-        expect(find.text('Cashier Staff'), findsOneWidget);
+        expect(find.text('Cashier Staff'), findsNothing);
         expect(find.text('Orders'), findsOneWidget);
         expect(
           tester.getTopRight(logout).dx,
@@ -393,40 +393,203 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-MENU-023 menu screen renders floating recent orders button with slightly transparent background and no-op tap',
+      'WT-MOB-MENU-023 menu screen does not render floating recent orders button or header workspace switcher',
       (tester) async {
-        final container = await _pumpMenu(tester, _phone);
+        await _pumpMenu(tester, _phone);
 
-        final fabFinder = find.byKey(
-          const ValueKey('recent-orders-floating-button'),
-        );
-        expect(fabFinder, findsOneWidget);
-        expect(find.byType(FloatingActionButton), findsOneWidget);
-        expect(find.text('Recent orders'), findsOneWidget);
-        expect(find.byIcon(Icons.receipt_long_outlined), findsOneWidget);
-
-        // Verify background is slightly transparent (alpha < 1.0)
-        final fab = tester.widget<FloatingActionButton>(fabFinder);
-        expect(fab.backgroundColor, isNotNull);
-        expect(fab.backgroundColor!.a, lessThan(1.0));
-        expect(fab.backgroundColor!.a, greaterThan(0.5));
-
-        // Verify tapping does nothing (does not crash or navigate away)
-        await tester.tap(fabFinder);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
         expect(
           find.byKey(const ValueKey('recent-orders-floating-button')),
+          findsNothing,
+        );
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.byKey(const ValueKey('workspace-switcher')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('app-header-nav-button')),
           findsOneWidget,
         );
+      },
+    );
 
-        // Add item to cart and verify button position glides above CartBar
-        final initialBottom = tester.getBottomLeft(fabFinder).dy;
-        container.read(cartProvider.notifier).add(sampleMenu[0]);
+    testWidgets(
+      'WT-MOB-MENU-024 mobile menu renders curved sheet and squishes header when scrolling down',
+      (tester) async {
+        final longMenu = List<MenuItem>.generate(
+          16,
+          (i) => MenuItem(
+            id: 'item-$i',
+            name: 'Menu Item $i',
+            description: 'Description $i',
+            pricesCentavos: const {MenuChannel.dineIn: 15000},
+          ),
+        );
+        tester.view.physicalSize = const Size(412, 680);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          overrides: [menuItemsProvider.overrideWith((ref) async => longMenu)],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(theme: counterTheme, home: const MenuScreen()),
+          ),
+        );
         await tester.pumpAndSettle();
 
-        final activeBottom = tester.getBottomLeft(fabFinder).dy;
-        expect(activeBottom, lessThan(initialBottom)); // Moved up above CartBar
+        final headerFinder = find.byType(AppHeader);
+        final sheetFinder = find.byKey(const ValueKey('menu-curved-sheet'));
+        expect(headerFinder, findsOneWidget);
+        expect(sheetFinder, findsOneWidget);
+
+        final initialHeight = tester.getSize(headerFinder).height;
+        final initialBurgerDx = tester
+            .getTopLeft(find.byKey(const ValueKey('app-header-nav-button')))
+            .dx;
+        final initialLogoutDx = tester
+            .getTopRight(find.byType(LogoutButton))
+            .dx;
+        expect(initialHeight, closeTo(72.0, 0.5));
+
+        final initialClip = tester.widget<ClipRRect>(sheetFinder);
+        expect(
+          initialClip.borderRadius,
+          const BorderRadius.vertical(top: Radius.circular(24.0)),
+        );
+
+        // Scroll down the menu catalog
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+
+        final squishedHeight = tester.getSize(headerFinder).height;
+        expect(squishedHeight, lessThan(initialHeight));
+        expect(squishedHeight, closeTo(44.0, 1.0));
+        // Header controls compress vertically only — zero horizontal drift
+        expect(
+          tester
+              .getTopLeft(find.byKey(const ValueKey('app-header-nav-button')))
+              .dx,
+          closeTo(initialBurgerDx, 0.5),
+        );
+        expect(
+          tester.getTopRight(find.byType(LogoutButton)).dx,
+          closeTo(initialLogoutDx, 0.5),
+        );
+        expect(tester.takeException(), isNull);
+
+        // Scroll back to top and verify header expands again
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, 320));
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(headerFinder).height, closeTo(72.0, 1.0));
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-025 iPad menu reflects curved sheet and squishes header when scrolling down',
+      (tester) async {
+        final longMenu = List<MenuItem>.generate(
+          16,
+          (i) => MenuItem(
+            id: 'ipad-item-$i',
+            name: 'iPad Menu Item $i',
+            description: 'Description $i',
+            pricesCentavos: const {MenuChannel.dineIn: 18000},
+          ),
+        );
+        tester.view.physicalSize = const Size(1024, 600);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          overrides: [menuItemsProvider.overrideWith((ref) async => longMenu)],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(theme: counterTheme, home: const MenuScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final headerFinder = find.byType(AppHeader);
+        final sheetFinder = find.byKey(const ValueKey('menu-curved-sheet'));
+        expect(headerFinder, findsOneWidget);
+        expect(sheetFinder, findsOneWidget);
+        expect(find.byType(CartPanel), findsOneWidget);
+
+        final initialHeight = tester.getSize(headerFinder).height;
+        expect(initialHeight, closeTo(76.0, 0.5));
+
+        // Scroll down the catalog on iPad
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+
+        final squishedHeight = tester.getSize(headerFinder).height;
+        expect(squishedHeight, lessThan(initialHeight));
+        expect(squishedHeight, closeTo(48.0, 1.0));
+        expect(tester.getSize(headerFinder).width, 1024.0);
+        expect(
+          tester.getTopLeft(find.byType(CartPanel)).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(headerFinder).dy),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-026 AppHeader centers the KitchenFlow logo on phone screens',
+      (tester) async {
+        await _pumpMenu(tester, const Size(412, 840));
+
+        final headerFinder = find.byType(AppHeader);
+        final logoFinder = find.descendant(
+          of: headerFinder,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/images/logo_light.png',
+          ),
+        );
+        expect(logoFinder, findsOneWidget);
+
+        expect(
+          tester.getCenter(logoFinder).dx,
+          closeTo(tester.getCenter(headerFinder).dx, 1.5),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-MENU-027 AppHeader centers the KitchenFlow logo on iPad screens',
+      (tester) async {
+        await _pumpMenu(tester, const Size(1024, 768));
+
+        final headerFinder = find.byType(AppHeader);
+        final logoFinder = find.descendant(
+          of: headerFinder,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName ==
+                    'assets/images/logo_light.png',
+          ),
+        );
+        expect(logoFinder, findsOneWidget);
+
+        expect(
+          tester.getCenter(logoFinder).dx,
+          closeTo(tester.getCenter(headerFinder).dx, 1.5),
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

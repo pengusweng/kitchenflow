@@ -11,6 +11,7 @@ import 'package:mobile/features/auth/presentation/widgets/login_form_card.dart';
 import 'package:mobile/features/auth/presentation/widgets/login_layout.dart';
 import 'package:mobile/features/auth/presentation/widgets/session_expired/session_expired_dialog.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/pin_confirmation/pin_confirmation.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
@@ -182,38 +183,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _maybeShowSessionExpired();
 
     final compact = LoginLayout.isCompact(context);
+    final mediaPadding = MediaQuery.paddingOf(context);
 
     return KkfcScaffold(
-      body: Container(
-        color: KkfcColors.canvas, // Warm sand ground #F7F3EC
+      topSafeArea: false,
+      bottomSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
+      body: ColoredBox(
+        color: KkfcColors.shell,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Top Navy Shell Header (KKFC / Staff POS / Brands)
-            BrandPanel(compact: compact),
+            // Top Navy Shell Header (KKFC / Multi-brand POS / Brands)
+            BrandPanel(compact: compact, topPadding: mediaPadding.top),
 
-            // Main Canvas with fluid background waves and centered Card
+            // Rounded-top warm sand sheet matching the shared curved header
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  const Positioned.fill(
-                    child: CustomPaint(painter: _LoginCanvasWavesPainter()),
+              child: ClipRRect(
+                key: const ValueKey('login-curved-sheet'),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(
+                    KkfcCurvedHeaderMetrics.sheetExpandedRadius,
                   ),
-                  Center(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: compact
-                            ? KkfcSpace.space4
-                            : KkfcSpace.space8,
-                        vertical: KkfcSpace.space6,
+                ),
+                child: ColoredBox(
+                  color: KkfcColors.canvas, // Warm sand ground #F7F3EC
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const Positioned.fill(
+                        child: CustomPaint(painter: _LoginCanvasWavesPainter()),
                       ),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 440.0),
-                        child: _form(),
+                      Center(
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            compact ? KkfcSpace.space4 : KkfcSpace.space8,
+                            KkfcSpace.space6,
+                            compact ? KkfcSpace.space4 : KkfcSpace.space8,
+                            KkfcSpace.space6 + mediaPadding.bottom,
+                          ),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440.0),
+                            child: _form(),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ],

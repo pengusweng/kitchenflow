@@ -94,31 +94,34 @@ class ReviewOrderMetaCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              if (channel != MenuChannel.takeaway ||
+                  reference.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
 
-              // Table / Reference Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    channel == MenuChannel.dineIn ? 'Table' : 'Reference',
-                    style: const TextStyle(
-                      fontFamily: KkfcFonts.text,
-                      fontSize: 15.0,
-                      color: Color(0xFF586579),
+                // Table / Reference Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      channel == MenuChannel.dineIn ? 'Table' : 'Reference',
+                      style: const TextStyle(
+                        fontFamily: KkfcFonts.text,
+                        fontSize: 15.0,
+                        color: Color(0xFF586579),
+                      ),
                     ),
-                  ),
-                  Text(
-                    reference,
-                    style: const TextStyle(
-                      fontFamily: KkfcFonts.ibmPlexSans,
-                      fontSize: 15.0,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF19293E),
+                    Text(
+                      reference,
+                      style: const TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: 15.0,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF19293E),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 16),
 
               // Payment Status Row

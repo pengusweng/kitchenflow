@@ -9,7 +9,8 @@ import 'package:mobile/features/new_order/presentation/widgets/order_flow/order_
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/review_order_step_view.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/features/new_order/providers/order_draft_provider.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -28,9 +29,18 @@ class MobileOrderFlowScreen extends ConsumerStatefulWidget {
 class _MobileOrderFlowScreenState extends ConsumerState<MobileOrderFlowScreen> {
   late int _currentStep = (widget.initialStep <= 2) ? 3 : widget.initialStep;
   int _slideDirection = 1;
+  final KkfcHeaderCollapseController _headerCollapse =
+      KkfcHeaderCollapseController();
+
+  @override
+  void dispose() {
+    _headerCollapse.dispose();
+    super.dispose();
+  }
 
   void _onBack() {
     if (_currentStep > 3) {
+      _headerCollapse.reset();
       setState(() {
         _slideDirection = -1;
         _currentStep--;
@@ -42,6 +52,7 @@ class _MobileOrderFlowScreenState extends ConsumerState<MobileOrderFlowScreen> {
 
   void _goToStep(int step) {
     if (step == _currentStep) return;
+    _headerCollapse.reset();
     setState(() {
       _slideDirection = (step > _currentStep) ? 1 : -1;
       _currentStep = step;
@@ -109,82 +120,94 @@ class _MobileOrderFlowScreenState extends ConsumerState<MobileOrderFlowScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= 850.0;
+    final isWide =
+        MediaQuery.sizeOf(context).width >=
+        KkfcCurvedHeaderMetrics.wideBreakpoint;
 
     return KkfcScaffold(
-      body: Column(
-        children: [
-          // Navy App Header: "Orders" with Cashier Staff dropdown
-          AppHeader(title: 'Orders', compact: !isWide),
+      topSafeArea: false,
+      bottomSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
+      drawer: const KkfcNavigationDrawer(),
+      body: KkfcCurvedHeaderShell(
+        title: 'Orders',
+        compact: !isWide,
+        controller: _headerCollapse,
+        sheetKey: const ValueKey('order-flow-curved-sheet'),
+        body: Column(
+          children: [
+            // Sub-header: [< Back] Order details (hidden on final Sent step)
+            if (_currentStep < 5) ...[
+              OrderFlowHeader(
+                title: _stepTitle,
+                onBack: _onBack,
+                onClear: _onClearOrder,
+                showClear: false,
+              ),
+              const Divider(height: 1, thickness: 1, color: Color(0xFFEDE8DF)),
+            ],
 
-          // Sub-header: [< Back] Order details (hidden on final Sent step)
-          if (_currentStep < 5) ...[
-            OrderFlowHeader(
-              title: _stepTitle,
-              onBack: _onBack,
-              onClear: _onClearOrder,
-              showClear: false,
+            // Stepper: (✓) —— (2) Details —— (3) Review —— (4) Sent
+            OrderFlowStepper(
+              currentStep: _currentStep,
+              onStepTapped: (step) {
+                if (step >= 3 && step <= 5) {
+                  _goToStep(step);
+                } else if (step == 1) {
+                  _closeFlow();
+                }
+              },
             ),
+
             const Divider(height: 1, thickness: 1, color: Color(0xFFEDE8DF)),
-          ],
 
-          // Stepper: (✓) —— (2) Details —— (3) Review —— (4) Sent
-          OrderFlowStepper(
-            currentStep: _currentStep,
-            onStepTapped: (step) {
-              if (step >= 3 && step <= 5) {
-                _goToStep(step);
-              } else if (step == 1) {
-                _closeFlow();
-              }
-            },
-          ),
+            // Step Body with background canvas wave accents and smooth directional slide & fade animation
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Fluid organic wave landscape & precision contours from the KKFC design system
+                  const Positioned.fill(child: KkfcCanvasWaves()),
 
-          const Divider(height: 1, thickness: 1, color: Color(0xFFEDE8DF)),
-
-          // Step Body with background canvas wave accents and smooth directional slide & fade animation
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Fluid organic wave landscape & precision contours from the KKFC design system
-                const Positioned.fill(child: KkfcCanvasWaves()),
-
-                Positioned.fill(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 280),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      return SlideTransition(
-                        position:
-                            Tween<Offset>(
-                              begin: Offset(_slideDirection * 0.05, 0),
-                              end: Offset.zero,
-                            ).animate(
-                              CurvedAnimation(
-                                parent: animation,
-                                curve: Curves.easeOutCubic,
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) {
+                        return SlideTransition(
+                          position:
+                              Tween<Offset>(
+                                begin: Offset(_slideDirection * 0.05, 0),
+                                end: Offset.zero,
+                              ).animate(
+                                CurvedAnimation(
+                                  parent: animation,
+                                  curve: Curves.easeOutCubic,
+                                ),
                               ),
-                            ),
-                        child: FadeTransition(opacity: animation, child: child),
-                      );
-                    },
-                    child: Align(
-                      alignment: Alignment.topCenter,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: isWide ? 680.0 : double.infinity,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: isWide ? 680.0 : double.infinity,
+                          ),
+                          child: _buildCurrentStepView(),
                         ),
-                        child: _buildCurrentStepView(),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

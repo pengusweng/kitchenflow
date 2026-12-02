@@ -1,19 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/core/models/user_role.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
-import 'package:mobile/features/availability/presentation/pages/kitchen_availability_screen.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_ticket.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_error_banner.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_lanes_view.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_toolbar.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_status_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/providers/kitchen_board_providers.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
@@ -141,111 +139,102 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return KkfcScaffold(
-      body: ColoredBox(
-        color: KkfcColors.canvas,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SlideTransition(
-              position: _headerSlide,
-              child: FadeTransition(
-                opacity: _headerFade,
-                child: AppHeader(
-                  title: 'Kitchen',
-                  role: roleLabel,
-                  showLogout: widget.showLogout,
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
+      drawer: const KkfcNavigationDrawer(),
+      body: KkfcCurvedHeaderShell(
+        title: 'Kitchen',
+        role: roleLabel,
+        showLogout: widget.showLogout,
+        headerWrapper: (context, header) => SlideTransition(
+          position: _headerSlide,
+          child: FadeTransition(opacity: _headerFade, child: header),
+        ),
+        body: ColoredBox(
+          color: KkfcColors.canvas,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SlideTransition(
+                position: _toolbarSlide,
+                child: FadeTransition(
+                  opacity: _toolbarFade,
+                  child: KitchenBoardToolbar(
+                    activeCount: boardState.activeCount,
+                    updatedAt: boardState.updatedAt,
+                    isRefreshing:
+                        boardState.isRefreshing || boardState.isLoading,
+                    isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
+                    readOnlyText: 'QC check and handover only',
+                    onRefresh: () =>
+                        ref.read(kitchenBoardProvider.notifier).refresh(),
+                  ),
                 ),
               ),
-            ),
-            SlideTransition(
-              position: _toolbarSlide,
-              child: FadeTransition(
-                opacity: _toolbarFade,
-                child: KitchenBoardToolbar(
-                  activeCount: boardState.activeCount,
-                  updatedAt: boardState.updatedAt,
-                  isRefreshing: boardState.isRefreshing || boardState.isLoading,
-                  isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
-                  readOnlyText: 'QC check and handover only',
-                  onRefresh: () =>
-                      ref.read(kitchenBoardProvider.notifier).refresh(),
-                  onAvailability:
-                      widget.onAvailability ??
-                      () {
-                        if (GoRouter.maybeOf(context) != null) {
-                          context.push(AppRoutes.availability);
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const KitchenAvailabilityScreen(),
-                            ),
-                          );
-                        }
-                      },
+              AnimatedSwitcher(
+                duration: reduceMotion ? Duration.zero : KkfcMotion.durOverlay,
+                reverseDuration: reduceMotion
+                    ? Duration.zero
+                    : KkfcMotion.durExit,
+                switchInCurve: KkfcMotion.easeOut,
+                switchOutCurve: KkfcMotion.easeIn,
+                transitionBuilder: (child, animation) => SizeTransition(
+                  sizeFactor: animation,
+                  alignment: Alignment.topCenter,
+                  child: FadeTransition(opacity: animation, child: child),
                 ),
+                child: boardState.errorMessage != null
+                    ? KitchenBoardErrorBanner(
+                        key: ValueKey(
+                          'error-banner-${boardState.errorMessage}',
+                        ),
+                        message: boardState.errorMessage!,
+                        onRetry: () =>
+                            ref.read(kitchenBoardProvider.notifier).refresh(),
+                      )
+                    : const SizedBox.shrink(),
               ),
-            ),
-            AnimatedSwitcher(
-              duration: reduceMotion ? Duration.zero : KkfcMotion.durOverlay,
-              reverseDuration: reduceMotion
-                  ? Duration.zero
-                  : KkfcMotion.durExit,
-              switchInCurve: KkfcMotion.easeOut,
-              switchOutCurve: KkfcMotion.easeIn,
-              transitionBuilder: (child, animation) => SizeTransition(
-                sizeFactor: animation,
-                alignment: Alignment.topCenter,
-                child: FadeTransition(opacity: animation, child: child),
-              ),
-              child: boardState.errorMessage != null
-                  ? KitchenBoardErrorBanner(
-                      key: ValueKey('error-banner-${boardState.errorMessage}'),
-                      message: boardState.errorMessage!,
-                      onRetry: () =>
-                          ref.read(kitchenBoardProvider.notifier).refresh(),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fluid organic wave landscape & precision contours from the KKFC design system
-                  const Positioned.fill(child: KkfcCanvasWaves()),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Fluid organic wave landscape & precision contours from the KKFC design system
+                    const Positioned.fill(child: KkfcCanvasWaves()),
 
-                  // Responsive KDS 4-lane board
-                  Positioned.fill(
-                    child: SlideTransition(
-                      position: _boardSlide,
-                      child: FadeTransition(
-                        opacity: _boardFade,
-                        child: KitchenBoardLanesView(
-                          state: boardState,
-                          userRole: userRole,
-                          canPassQc: userRole?.canPassQc ?? false,
-                          onTicketAction: (ticket) =>
-                              showKitchenTicketStatusDialog(
-                                context,
-                                ticket: ticket,
-                                imagePicker: widget.imagePicker,
-                                onPickImage: widget.onPickImage,
-                              ),
-                          onTicketDetails:
-                              widget.onTicketDetails ??
-                              (ticket) => showKitchenTicketStatusDialog(
-                                context,
-                                ticket: ticket,
-                                imagePicker: widget.imagePicker,
-                                onPickImage: widget.onPickImage,
-                              ),
+                    // Responsive KDS 4-lane board
+                    Positioned.fill(
+                      child: SlideTransition(
+                        position: _boardSlide,
+                        child: FadeTransition(
+                          opacity: _boardFade,
+                          child: KitchenBoardLanesView(
+                            state: boardState,
+                            userRole: userRole,
+                            canPassQc: userRole?.canPassQc ?? false,
+                            onTicketAction: (ticket) =>
+                                showKitchenTicketStatusDialog(
+                                  context,
+                                  ticket: ticket,
+                                  imagePicker: widget.imagePicker,
+                                  onPickImage: widget.onPickImage,
+                                ),
+                            onTicketDetails:
+                                widget.onTicketDetails ??
+                                (ticket) => showKitchenTicketStatusDialog(
+                                  context,
+                                  ticket: ticket,
+                                  imagePicker: widget.imagePicker,
+                                  onPickImage: widget.onPickImage,
+                                ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

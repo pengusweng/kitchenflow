@@ -402,8 +402,8 @@ void main() {
           findsNothing,
         );
 
-        // Switch to For Payment tab -> Cancel hidden
-        await tester.tap(find.textContaining('For Payment'));
+        // Select T-004 (Completed, Unpaid, in merged Open tab) -> Cancel hidden
+        await tester.tap(find.text('T-004'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('order-detail-cancel-button')),

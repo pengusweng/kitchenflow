@@ -8,11 +8,10 @@ import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_s
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_view_mode_toggle.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
-import 'package:mobile/features/new_order/presentation/widgets/menu_selector/choose_menu_modal.dart';
-import 'package:mobile/features/new_order/presentation/widgets/menu_selector/current_menu_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_states.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
+import 'package:mobile/shared/widgets/kkfc_brand_picker.dart';
 
 /// The catalog view including menu selector, search/availability toggle,
 /// and virtualized menu item grid/list.
@@ -28,8 +27,6 @@ class MenuCatalogView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final activeBrand = ref.watch(activeBrandProvider);
-    final assignedBrands = ref.watch(assignedBrandsProvider);
     final selectedChannel = ref.watch(menuChannelProvider);
     final visibleItems = ref.watch(visibleMenuItemsProvider);
     final allItems = visibleItems.asData?.value;
@@ -58,7 +55,7 @@ class MenuCatalogView extends ConsumerWidget {
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 isWide ? KkfcSpace.s20 : KkfcSpace.s16,
-                KkfcSpace.s12,
+                KkfcSpace.s16,
                 isWide ? KkfcSpace.s20 : KkfcSpace.s16,
                 KkfcSpace.s8,
               ),
@@ -70,45 +67,19 @@ class MenuCatalogView extends ConsumerWidget {
                     builder: (context, constraints) {
                       final isSingleRow = constraints.maxWidth >= 720.0;
 
-                      final menuSelector = ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: 140.0,
-                          maxWidth: 220.0,
-                        ),
-                        child: CurrentMenuCard(
-                          brand: activeBrand,
-                          channel: selectedChannel,
-                          showChannel: false,
-                          compact: true,
-                          onTap: () async {
-                            final result = await showChooseMenuModal(
-                              context,
-                              brands: assignedBrands,
-                              currentBrand: activeBrand,
-                              currentChannel: selectedChannel,
-                              showChannels: false,
-                            );
-                            if (result == null ||
-                                result.brand.id == activeBrand.id ||
-                                (result.brand.code.isNotEmpty &&
-                                    result.brand.code.toUpperCase() ==
-                                        activeBrand.code.toUpperCase())) {
-                              return;
-                            }
-                            if (!context.mounted) return;
-
-                            ref
-                                .read(activeBrandProvider.notifier)
-                                .select(result.brand);
-                          },
-                        ),
-                      );
+                      const menuCard = KkfcBrandPicker();
 
                       if (isSingleRow) {
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            menuSelector,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minWidth: 140.0,
+                                maxWidth: 220.0,
+                              ),
+                              child: menuCard,
+                            ),
                             const SizedBox(width: 8.0),
                             const Expanded(child: CatalogSearchBar()),
                             const SizedBox(width: 8.0),
@@ -122,18 +93,18 @@ class MenuCatalogView extends ConsumerWidget {
                         children: [
                           Row(
                             children: [
-                              Flexible(
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: menuSelector,
+                              Expanded(child: menuCard),
+                              const SizedBox(width: 8.0),
+                              const Expanded(
+                                child: CatalogViewModeToggle(
+                                  showLabels: true,
+                                  expand: true,
                                 ),
                               ),
-                              const SizedBox(width: 8.0),
-                              const CatalogViewModeToggle(),
                             ],
                           ),
                           const SizedBox(height: 8.0),
-                          const CatalogSearchBar(),
+                          const CatalogSearchBar(equalColumns: true),
                         ],
                       );
                     },

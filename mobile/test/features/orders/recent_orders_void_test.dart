@@ -419,8 +419,8 @@ void main() {
           findsNothing,
         );
 
-        // Switch to For Payment tab -> Void button hidden, Proceed to Payment visible
-        await tester.tap(find.textContaining('For Payment'));
+        // Select Completed unpaid order in merged Open tab -> Void hidden, Proceed to Payment visible
+        await tester.tap(find.text('T-004'));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('order-detail-void-button')),

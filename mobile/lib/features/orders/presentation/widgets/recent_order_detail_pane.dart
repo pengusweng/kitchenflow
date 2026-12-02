@@ -9,6 +9,7 @@ import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider
 
 import 'recent_order_items_list.dart';
 import 'recent_order_metadata_card.dart';
+import 'recent_orders_skeleton.dart';
 
 /// Detail pane for Recent Orders, strictly aligned with the backend Orders API:
 /// - Hero summary (Order code, grand total, table/pickup/platform reference)
@@ -18,10 +19,12 @@ import 'recent_order_metadata_card.dart';
 class RecentOrderDetailPane extends StatelessWidget {
   const RecentOrderDetailPane({
     super.key,
-    required this.order,
+    this.order,
+    this.isLoading = false,
     this.onBack,
     this.onOpenDrawer,
     this.showProceedToPayment,
+    this.showOutOfPaymentWindow = false,
     this.showVoidOrder = false,
     this.onVoidOrder,
     this.showCancelOrder = false,
@@ -32,12 +35,17 @@ class RecentOrderDetailPane extends StatelessWidget {
   });
 
   final RecentOrder? order;
+  final bool isLoading;
   final VoidCallback? onBack;
   final VoidCallback? onOpenDrawer;
 
   /// Controls whether the Proceed to Payment CTA is displayed.
   /// Defaults to [RecentOrder.isEligibleForPayment] when omitted.
   final bool? showProceedToPayment;
+
+  /// Controls whether the muted/disabled "Out of payment window" button is
+  /// shown for unpaid orders not returned by `GET /orders/unpaid/today`.
+  final bool showOutOfPaymentWindow;
 
   /// Controls whether the Void Order CTA is displayed (Open tab + voidable order).
   final bool showVoidOrder;
@@ -62,6 +70,13 @@ class RecentOrderDetailPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return RecentOrderDetailSkeleton(
+        onBack: onBack,
+        onOpenDrawer: onOpenDrawer,
+      );
+    }
+
     if (order == null) {
       return Container(
         color: KkfcColors.surface,
@@ -105,6 +120,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     }
 
     final ord = order!;
+    final isCompact = MediaQuery.sizeOf(context).width < 600.0;
+    final horizontalPadding = isCompact ? KkfcSpace.s16 : KkfcSpace.s24;
 
     return Container(
       decoration: BoxDecoration(
@@ -135,12 +152,15 @@ class RecentOrderDetailPane extends StatelessWidget {
           // 2. Scrollable Body
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(KkfcSpace.s24),
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: isCompact ? KkfcSpace.s20 : KkfcSpace.s24,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Order Hero Header
-                  _buildHeroHeader(ord),
+                  _buildHeroHeader(ord, isCompact: isCompact),
 
                   const SizedBox(height: KkfcSpace.s20),
 
@@ -203,6 +223,146 @@ class RecentOrderDetailPane extends StatelessWidget {
   }
 
   Widget _buildPinnedFooter(BuildContext context, RecentOrder ord) {
+    final canProceedToPayment =
+        showProceedToPayment ??
+        (!showOutOfPaymentWindow && ord.isEligibleForPayment);
+
+    Widget? destructiveAction;
+    if (showVoidOrder && onVoidOrder != null) {
+      destructiveAction = OutlinedButton.icon(
+        key: const ValueKey('order-detail-void-button'),
+        onPressed: onVoidOrder,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: KkfcColors.dangerBg,
+          foregroundColor: KkfcColors.danger,
+          side: const BorderSide(
+            color: KkfcColors.dangerBorder,
+            width: KkfcBorderWidth.thin,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KkfcSpace.s12,
+            vertical: KkfcSpace.s16,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KkfcRadius.md),
+          ),
+        ),
+        icon: const Icon(Icons.block_outlined, size: 20.0),
+        label: const Text(
+          'Void Order',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: KkfcFonts.ibmPlexSans,
+            fontSize: KkfcTextSizes.textBase,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    } else if (showCancelOrder && onCancelOrder != null) {
+      destructiveAction = OutlinedButton.icon(
+        key: const ValueKey('order-detail-cancel-button'),
+        onPressed: onCancelOrder,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: KkfcColors.dangerBg,
+          foregroundColor: KkfcColors.danger,
+          side: const BorderSide(
+            color: KkfcColors.dangerBorder,
+            width: KkfcBorderWidth.thin,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KkfcSpace.s12,
+            vertical: KkfcSpace.s16,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KkfcRadius.md),
+          ),
+        ),
+        icon: const Icon(Icons.cancel_outlined, size: 20.0),
+        label: const Text(
+          'Cancel Order',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: KkfcFonts.ibmPlexSans,
+            fontSize: KkfcTextSizes.textBase,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    Widget? paymentAction;
+    if (canProceedToPayment) {
+      paymentAction = ElevatedButton.icon(
+        key: const ValueKey('order-detail-checkout-button'),
+        onPressed: () {
+          context.push(AppRoutes.checkout, extra: ord);
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: KkfcColors.action,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(
+            horizontal: KkfcSpace.s12,
+            vertical: KkfcSpace.s16,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KkfcRadius.md),
+          ),
+          elevation: 2.0,
+        ),
+        icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+            maxLines: 1,
+            style: const TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textBase,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+    } else if (showOutOfPaymentWindow) {
+      paymentAction = OutlinedButton.icon(
+        key: const ValueKey('order-detail-out-of-payment-window-button'),
+        onPressed: null,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: KkfcColors.canvasSunken,
+          disabledBackgroundColor: KkfcColors.canvasSunken,
+          disabledForegroundColor: KkfcColors.ink3,
+          side: const BorderSide(
+            color: KkfcColors.border,
+            width: KkfcBorderWidth.thin,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KkfcSpace.s12,
+            vertical: KkfcSpace.s16,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KkfcRadius.md),
+          ),
+        ),
+        icon: const Icon(Icons.schedule_outlined, size: 18.0),
+        label: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Out of payment window',
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textBase,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final openRowButtons = <Widget>[?destructiveAction, ?paymentAction];
+
     return Container(
       key: const ValueKey('order-detail-pinned-footer'),
       decoration: const BoxDecoration(
@@ -217,10 +377,14 @@ class RecentOrderDetailPane extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KkfcSpace.s24,
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width < 600.0
+                ? KkfcSpace.s16
+                : KkfcSpace.s24,
             KkfcSpace.s20,
-            KkfcSpace.s24,
+            MediaQuery.sizeOf(context).width < 600.0
+                ? KkfcSpace.s16
+                : KkfcSpace.s24,
             KkfcSpace.s24,
           ),
           child: Column(
@@ -230,14 +394,27 @@ class RecentOrderDetailPane extends StatelessWidget {
               // Financial Total Breakdown
               _buildFinancialSummary(ord),
 
-              // Void Order CTA for eligible unpaid orders under the Open tab
-              if (showVoidOrder && onVoidOrder != null) ...[
+              // Open-tab actions: Void/Cancel beside Proceed to Payment or Out of payment window
+              if (openRowButtons.isNotEmpty) ...[
+                const SizedBox(height: KkfcSpace.s16),
+                Row(
+                  children: [
+                    for (var i = 0; i < openRowButtons.length; i++) ...[
+                      if (i > 0) const SizedBox(width: KkfcSpace.s12),
+                      Expanded(child: openRowButtons[i]),
+                    ],
+                  ],
+                ),
+              ],
+
+              // Refund Payment CTA (Closed tab, paid orders)
+              if (showRefundOrder && onRefundOrder != null) ...[
                 const SizedBox(height: KkfcSpace.s16),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    key: const ValueKey('order-detail-void-button'),
-                    onPressed: onVoidOrder,
+                    key: const ValueKey('order-detail-refund-button'),
+                    onPressed: onRefundOrder,
                     style: OutlinedButton.styleFrom(
                       backgroundColor: KkfcColors.dangerBg,
                       foregroundColor: KkfcColors.danger,
@@ -252,123 +429,10 @@ class RecentOrderDetailPane extends StatelessWidget {
                         borderRadius: BorderRadius.circular(KkfcRadius.md),
                       ),
                     ),
-                    icon: const Icon(Icons.block_outlined, size: 20.0),
+                    icon: const Icon(Icons.undo_rounded, size: 20.0),
                     label: const Text(
-                      'Void Order',
+                      'Refund Payment',
                       style: TextStyle(
-                        fontFamily: KkfcFonts.ibmPlexSans,
-                        fontSize: KkfcTextSizes.textBase,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-
-              // Cancel Order and/or Refund Payment CTAs
-              if ((showCancelOrder && onCancelOrder != null) ||
-                  (showRefundOrder && onRefundOrder != null)) ...[
-                const SizedBox(height: KkfcSpace.s16),
-                Row(
-                  children: [
-                    if (showCancelOrder && onCancelOrder != null)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('order-detail-cancel-button'),
-                          onPressed: onCancelOrder,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: KkfcColors.dangerBg,
-                            foregroundColor: KkfcColors.danger,
-                            side: const BorderSide(
-                              color: KkfcColors.dangerBorder,
-                              width: KkfcBorderWidth.thin,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: KkfcSpace.s16,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                KkfcRadius.md,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.cancel_outlined, size: 20.0),
-                          label: const Text(
-                            'Cancel Order',
-                            style: TextStyle(
-                              fontFamily: KkfcFonts.ibmPlexSans,
-                              fontSize: KkfcTextSizes.textBase,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (showCancelOrder &&
-                        onCancelOrder != null &&
-                        showRefundOrder &&
-                        onRefundOrder != null)
-                      const SizedBox(width: KkfcSpace.s12),
-                    if (showRefundOrder && onRefundOrder != null)
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('order-detail-refund-button'),
-                          onPressed: onRefundOrder,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: KkfcColors.dangerBg,
-                            foregroundColor: KkfcColors.danger,
-                            side: const BorderSide(
-                              color: KkfcColors.dangerBorder,
-                              width: KkfcBorderWidth.thin,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              vertical: KkfcSpace.s16,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                KkfcRadius.md,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.undo_rounded, size: 20.0),
-                          label: const Text(
-                            'Refund Payment',
-                            style: TextStyle(
-                              fontFamily: KkfcFonts.ibmPlexSans,
-                              fontSize: KkfcTextSizes.textBase,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-
-              // Collect Payment CTA only for orders under the For Payment tab
-              if (showProceedToPayment ?? ord.isEligibleForPayment) ...[
-                const SizedBox(height: KkfcSpace.s16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    key: const ValueKey('order-detail-checkout-button'),
-                    onPressed: () {
-                      context.push(AppRoutes.checkout, extra: ord);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: KkfcColors.action,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KkfcSpace.s16,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(KkfcRadius.md),
-                      ),
-                      elevation: 2.0,
-                    ),
-                    icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
-                    label: Text(
-                      'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
-                      style: const TextStyle(
                         fontFamily: KkfcFonts.ibmPlexSans,
                         fontSize: KkfcTextSizes.textBase,
                         fontWeight: FontWeight.w700,
@@ -399,7 +463,7 @@ class RecentOrderDetailPane extends StatelessWidget {
               onPressed: onOpenDrawer,
               icon: const Icon(Icons.menu, color: KkfcColors.ink, size: 22.0),
               label: const Text(
-                'Orders',
+                'Order list',
                 style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
                   fontSize: KkfcTextSizes.textSm,
@@ -426,7 +490,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroHeader(RecentOrder order) {
+  Widget _buildHeroHeader(RecentOrder order, {bool isCompact = false}) {
+    final titleFontSize = isCompact ? 22.0 : 26.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -437,9 +502,9 @@ class RecentOrderDetailPane extends StatelessWidget {
             children: [
               Text(
                 'Order ${order.orderCode}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: 26.0,
+                  fontSize: titleFontSize,
                   fontWeight: FontWeight.w700,
                   color: KkfcColors.ink,
                   letterSpacing: -0.5,
@@ -458,13 +523,14 @@ class RecentOrderDetailPane extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(width: KkfcSpace.s12),
 
         // Right: Grand Total
         Text(
           formatPeso(order.totalCentavos),
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: KkfcFonts.ibmPlexSans,
-            fontSize: 26.0,
+            fontSize: titleFontSize,
             fontWeight: FontWeight.w700,
             color: KkfcColors.ink,
             letterSpacing: -0.5,

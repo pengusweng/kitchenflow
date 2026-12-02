@@ -9,6 +9,7 @@ import 'package:mobile/core/auth/token_store.dart';
 import 'package:mobile/features/auth/data/repository/auth_repository.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/orders/screens/orders_screen.dart';
+import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/logout_button.dart';
 
 class _FakeAuthRepository extends AuthRepository {
@@ -137,7 +138,7 @@ void main() {
   });
 
   testWidgets(
-    'WT-MOB-ORDERS-005 tapping back button beside tabs navigates to menu',
+    'WT-MOB-ORDERS-005 left panel omits back button and header title is Orders',
     (tester) async {
       final router = GoRouter(
         initialLocation: AppRoutes.orders,
@@ -162,15 +163,47 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final backButton = find.byKey(
-        const ValueKey('recent-orders-back-button'),
+      expect(
+        find.byKey(const ValueKey('recent-orders-back-button')),
+        findsNothing,
       );
-      expect(backButton, findsOneWidget);
+      expect(find.text('Recent Orders'), findsNothing);
+      expect(find.text('Orders'), findsWidgets);
+    },
+  );
 
-      await tester.tap(backButton);
+  testWidgets(
+    'WT-MOB-ORDERS-006 switching orders after scrolling keeps the squished header height',
+    (tester) async {
+      tester.view.physicalSize = const Size(1024, 520);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(theme: counterTheme, home: const OrdersScreen()),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.text('Menu Screen Content'), findsOneWidget);
+      final headerFinder = find.byType(AppHeader);
+      final initialHeight = tester.getSize(headerFinder).height;
+
+      // Scroll down the left orders list to squish the header
+      await tester.drag(
+        find.byKey(const ValueKey('orders-list-view')),
+        const Offset(0, -140),
+      );
+      await tester.pumpAndSettle();
+
+      final squishedHeight = tester.getSize(headerFinder).height;
+      expect(squishedHeight, lessThan(initialHeight));
+
+      // Tap another order in the list and verify the header does NOT reset
+      await tester.tap(find.text('#1001-16332'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(headerFinder).height, closeTo(squishedHeight, 0.5));
     },
   );
 }
