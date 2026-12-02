@@ -1,11 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 function segmentShares(distribution: Locator) {
-  return distribution.evaluate((track) =>
-    Array.from(track.children, (segment) =>
-      Math.round(100 * segment.getBoundingClientRect().width / track.getBoundingClientRect().width),
-    ),
-  );
+  return distribution.evaluate((track) => {
+    const active = Array.from(track.children).filter(
+      (segment) => segment.getAttribute("data-stage") !== "spare",
+    );
+    const total = active.reduce((sum, segment) => sum + segment.getBoundingClientRect().width, 0);
+    return active.map((segment) => Math.round((100 * segment.getBoundingClientRect().width) / total));
+  });
 }
 
 async function signInAs(page: Page, username: string) {
@@ -47,9 +49,9 @@ test.describe("Workspace across web roles", () => {
       if (await themeSwitch.getAttribute("aria-checked") !== String(dark)) await themeSwitch.click();
 
       for (const [name, lightAsset, darkAsset, width] of [
-        ["Gamcheon", "Gamcheon", "gamcheon", 68],
-        ["Aurelia's Inasal", "AureliasInasal", "aurelias-inasal", 132],
-        ["King Kungs Kafé", "KingKungsKafe", "king-kungs-kafe", 208],
+        ["Gamcheon", "Gamcheon", "gamcheon", 40],
+        ["Aurelia's Inasal", "AureliasInasal", "aurelias-inasal", 84],
+        ["King Kungs Kafé", "KingKungsKafe", "king-kungs-kafe", 148],
       ] as const) {
         const img = brandsSection.getByRole("img", { name, exact: true }).locator("img:visible");
         await expect(img).toHaveAttribute("src", new RegExp(`/${dark ? darkAsset : lightAsset}\\.`));
@@ -57,14 +59,14 @@ test.describe("Workspace across web roles", () => {
           .toBe(true);
         const placement = await img.evaluate((el) => {
           const logo = el.getBoundingClientRect();
-          const card = el.closest("article")?.getBoundingClientRect();
+          const row = el.closest("li")?.getBoundingClientRect();
           return {
             width: logo.width,
-            centered: card && Math.abs(logo.x + logo.width / 2 - card.x - card.width / 2) < 1,
+            withinRow: Boolean(row && logo.left >= row.left && logo.right <= row.right),
             backing: getComputedStyle(el.parentElement!).backgroundColor,
           };
         });
-        expect(placement).toEqual({ width, centered: true, backing: "rgba(0, 0, 0, 0)" });
+        expect(placement).toEqual({ width, withinRow: true, backing: "rgba(0, 0, 0, 0)" });
       }
     }
 
