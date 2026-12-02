@@ -13,7 +13,7 @@ import 'package:mobile/features/orders/presentation/widgets/refund_order_confirm
 import 'package:mobile/features/orders/presentation/widgets/void_order_confirm_dialog.dart';
 import 'package:mobile/features/orders/providers/menu_item_brand_lookup_provider.dart';
 import 'package:mobile/features/orders/providers/recent_orders_provider.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/toast/kkfc_toaster.dart';
@@ -166,6 +166,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
 
     return KkfcScaffold(
       scaffoldKey: _scaffoldKey,
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
       drawer: isVertical
           ? Drawer(
               key: const ValueKey('recent-orders-drawer'),
@@ -183,21 +185,14 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               ),
             )
           : const KkfcNavigationDrawer(),
-      body: Column(
-        children: [
-          // App header matching the MenuScreen setup
-          AppHeader(
-            title: 'Recent Orders',
-            compact: !isWide,
-            onNavigationTap: isVertical
-                ? () => KkfcNavigationDrawer.show(context)
-                : null,
-          ),
-
-          // Main body with canvas waves background
-          Expanded(
-            child: Stack(
-              children: [
+      body: KkfcCurvedHeaderShell(
+        title: 'Recent Orders',
+        compact: !isWide,
+        onNavigationTap: isVertical
+            ? () => KkfcNavigationDrawer.show(context)
+            : null,
+        body: Stack(
+          children: [
                 // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
                 const Positioned.fill(child: KkfcCanvasWaves()),
 
@@ -302,10 +297,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                     );
                   },
                 ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

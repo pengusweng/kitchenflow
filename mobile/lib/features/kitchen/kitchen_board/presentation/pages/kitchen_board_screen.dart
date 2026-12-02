@@ -1,19 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/core/models/user_role.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
-import 'package:mobile/features/availability/presentation/pages/kitchen_availability_screen.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_ticket.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_error_banner.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_lanes_view.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_toolbar.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_status_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/providers/kitchen_board_providers.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
@@ -142,25 +139,24 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return KkfcScaffold(
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
       drawer: const KkfcNavigationDrawer(),
-      body: ColoredBox(
-        color: KkfcColors.canvas,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SlideTransition(
-              position: _headerSlide,
-              child: FadeTransition(
-                opacity: _headerFade,
-                child: AppHeader(
-                  title: 'Kitchen',
-                  role: roleLabel,
-                  showLogout: widget.showLogout,
-                ),
-              ),
-            ),
-            SlideTransition(
-              position: _toolbarSlide,
+      body: KkfcCurvedHeaderShell(
+        title: 'Kitchen',
+        role: roleLabel,
+        showLogout: widget.showLogout,
+        headerWrapper: (context, header) => SlideTransition(
+          position: _headerSlide,
+          child: FadeTransition(opacity: _headerFade, child: header),
+        ),
+        body: ColoredBox(
+          color: KkfcColors.canvas,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SlideTransition(
+                position: _toolbarSlide,
               child: FadeTransition(
                 opacity: _toolbarFade,
                 child: KitchenBoardToolbar(
@@ -171,19 +167,6 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
                   readOnlyText: 'QC check and handover only',
                   onRefresh: () =>
                       ref.read(kitchenBoardProvider.notifier).refresh(),
-                  onAvailability:
-                      widget.onAvailability ??
-                      () {
-                        if (GoRouter.maybeOf(context) != null) {
-                          context.push(AppRoutes.availability);
-                        } else {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const KitchenAvailabilityScreen(),
-                            ),
-                          );
-                        }
-                      },
                 ),
               ),
             ),
@@ -247,7 +230,8 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
                 ],
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

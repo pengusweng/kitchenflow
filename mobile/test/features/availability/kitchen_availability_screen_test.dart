@@ -78,7 +78,6 @@ void main() {
     testWidgets(
       'WT-MOB-AVAIL-018 renders availability button beside refresh button with matching design and triggers callback',
       (tester) async {
-        bool availabilityTapped = false;
         bool refreshTapped = false;
 
         await tester.pumpWidget(
@@ -89,7 +88,6 @@ void main() {
                 activeCount: 5,
                 updatedAt: DateTime.now(),
                 onRefresh: () => refreshTapped = true,
-                onAvailability: () => availabilityTapped = true,
               ),
             ),
           ),
@@ -103,14 +101,10 @@ void main() {
           const ValueKey('kitchen-board-refresh-button'),
         );
 
-        expect(availButton, findsOneWidget);
+        expect(availButton, findsNothing);
+        expect(find.text('Availability'), findsNothing);
         expect(refreshButton, findsOneWidget);
-        expect(find.text('Availability'), findsOneWidget);
         expect(find.text('Refresh'), findsOneWidget);
-
-        await tester.tap(availButton);
-        await tester.pumpAndSettle();
-        expect(availabilityTapped, isTrue);
 
         await tester.tap(refreshButton);
         await tester.pumpAndSettle();

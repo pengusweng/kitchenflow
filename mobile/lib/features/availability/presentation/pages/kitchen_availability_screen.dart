@@ -13,7 +13,7 @@ import 'package:mobile/features/new_order/presentation/widgets/menu_selector/cho
 import 'package:mobile/features/new_order/presentation/widgets/menu_selector/current_menu_card.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
@@ -75,23 +75,18 @@ class _KitchenAvailabilityScreenState
     final isWide = width >= 850.0;
 
     return KkfcScaffold(
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
       drawer: const KkfcNavigationDrawer(),
-      body: ColoredBox(
-        color: KkfcColors.canvas,
-        child: Column(
-          children: [
-            // Top App Bar reflecting kitchen board's app bar with title 'Availability'
-            AppHeader(
-              title: 'Availability',
-              role: roleLabel,
-              showLogout: widget.showLogout,
-            ),
-
-            // Scrollable Content with background canvas wave accents
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
+      body: KkfcCurvedHeaderShell(
+        title: 'Availability',
+        role: roleLabel,
+        showLogout: widget.showLogout,
+        body: ColoredBox(
+          color: KkfcColors.canvas,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
                   // Fluid organic wave landscape & precision contours from the KKFC design system
                   const Positioned.fill(child: KkfcCanvasWaves()),
 
@@ -379,10 +374,8 @@ class _KitchenAvailabilityScreenState
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

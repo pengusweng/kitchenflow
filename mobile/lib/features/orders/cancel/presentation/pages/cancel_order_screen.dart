@@ -16,7 +16,8 @@ import 'package:mobile/features/orders/cancel/presentation/widgets/cancel_order_
 import 'package:mobile/features/orders/cancel/presentation/widgets/cancel_order_error_banner.dart';
 import 'package:mobile/features/orders/cancel/presentation/widgets/cancel_order_info_card.dart';
 import 'package:mobile/features/orders/cancel/presentation/widgets/cancel_order_reason_section.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 
 /// Cancel order screen matching the redesigned mobile workflow:
@@ -266,12 +267,18 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
     final displayedErrorMessage = _errorMessage ?? roleErrorMessage;
 
     return KkfcScaffold(
-      body: Container(
-        color: const Color(0xFFF7F4EE),
-        child: Column(
-          children: [
-            const AppHeader(title: 'Orders', compact: true, showLogout: false),
-            if (!_isCancelled) ...[
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
+      drawer: const KkfcNavigationDrawer(),
+      body: KkfcCurvedHeaderShell(
+        title: 'Orders',
+        compact: true,
+        showLogout: false,
+        body: Container(
+          color: const Color(0xFFF7F4EE),
+          child: Column(
+            children: [
+              if (!_isCancelled) ...[
               Container(
                 width: double.infinity,
                 color: Colors.white,
@@ -338,7 +345,8 @@ class _CancelOrderScreenState extends ConsumerState<CancelOrderScreen> {
               ),
               CancelOrderCancelledBar(onBackToMenu: _handleBackToMenu),
             ],
-          ],
+            ],
+          ),
         ),
       ),
     );

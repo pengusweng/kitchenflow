@@ -1,5 +1,3 @@
-import 'dart:ui' show lerpDouble;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/app/theme/tokens.dart';
@@ -8,23 +6,13 @@ import 'package:mobile/features/new_order/presentation/widgets/cart_panel/cart_p
 import 'package:mobile/features/new_order/presentation/widgets/catalog/menu_catalog_view.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
-import 'package:mobile/shared/widgets/app_header.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
 /// Screen breakpoint for wide tablet/desktop layout vs single-column phone layout.
-const double _kWideBreakpoint = 850.0;
-
-/// Scroll distance over which the menu header squishes from expanded to compact.
-const double _kHeaderCollapseDistance = 84.0;
-const double _kMobileHeaderExpandedHeight = 72.0;
-const double _kMobileHeaderCollapsedHeight = 44.0;
-const double _kWideHeaderExpandedHeight = 76.0;
-const double _kWideHeaderCollapsedHeight = 48.0;
-const double _kHeaderCollapsedScale = 0.94;
-const double _kSheetExpandedRadius = 24.0;
-const double _kSheetCollapsedRadius = 14.0;
+const double _kWideBreakpoint = KkfcCurvedHeaderMetrics.wideBreakpoint;
 
 /// The revamped New Order / Orders screen matching the modern KKFC POS design.
 class MenuScreen extends StatelessWidget {
@@ -59,7 +47,8 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
   late final Animation<Offset> _catalogSlide;
   late final Animation<double> _cartPanelFade;
   late final Animation<Offset> _cartPanelSlide;
-  final ValueNotifier<double> _headerCollapse = ValueNotifier<double>(0.0);
+  final KkfcHeaderCollapseController _headerCollapse =
+      KkfcHeaderCollapseController();
 
   @override
   void initState() {
@@ -124,28 +113,6 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
     super.dispose();
   }
 
-  void _updateCollapseFromMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return;
-    final next = (metrics.pixels / _kHeaderCollapseDistance).clamp(0.0, 1.0);
-    if ((next - _headerCollapse.value).abs() > 0.002) {
-      _headerCollapse.value = next;
-    }
-  }
-
-  bool _handleCatalogScroll(ScrollNotification notification) {
-    if (notification.depth == 0) {
-      _updateCollapseFromMetrics(notification.metrics);
-    }
-    return false;
-  }
-
-  bool _handleCatalogMetrics(ScrollMetricsNotification notification) {
-    if (notification.depth == 0) {
-      _updateCollapseFromMetrics(notification.metrics);
-    }
-    return false;
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -159,128 +126,71 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= _kWideBreakpoint;
     final cartCount = ref.watch(cartCountProvider);
-    final viewPadding = MediaQuery.paddingOf(context);
-    final topInset = viewPadding.top;
-    final bottomInset = viewPadding.bottom;
-
-    final expandedHeaderHeight = isWide
-        ? _kWideHeaderExpandedHeight
-        : _kMobileHeaderExpandedHeight;
-    final collapsedHeaderHeight = isWide
-        ? _kWideHeaderCollapsedHeight
-        : _kMobileHeaderCollapsedHeight;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     // Safe clearance when floating CartBar is present on phone
     final bottomPadding = (!isWide && cartCount > 0)
         ? (80.0 + bottomInset)
         : (KkfcSpace.s24 + bottomInset);
 
-    final mainBody = Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Left / Center catalog
-        Expanded(
-          child: SlideTransition(
-            position: _catalogSlide,
-            child: FadeTransition(
-              opacity: _catalogFade,
-              child: Stack(
-                children: [
-                  // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
-                  const Positioned.fill(child: KkfcCanvasWaves()),
+    return KkfcCurvedHeaderShell(
+      title: 'Orders',
+      compact: !isWide,
+      controller: _headerCollapse,
+      listenToBodyScroll: false,
+      sheetKey: const ValueKey('menu-curved-sheet'),
+      headerWrapper: (context, header) => SlideTransition(
+        position: _headerSlide,
+        child: FadeTransition(opacity: _headerFade, child: header),
+      ),
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Left / Center catalog
+          Expanded(
+            child: SlideTransition(
+              position: _catalogSlide,
+              child: FadeTransition(
+                opacity: _catalogFade,
+                child: Stack(
+                  children: [
+                    // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
+                    const Positioned.fill(child: KkfcCanvasWaves()),
 
-                  Positioned.fill(
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: _handleCatalogScroll,
-                      child: NotificationListener<ScrollMetricsNotification>(
-                        onNotification: _handleCatalogMetrics,
-                        child: MenuCatalogView(
-                          isWide: isWide,
-                          bottomPadding: bottomPadding,
+                    Positioned.fill(
+                      child: NotificationListener<ScrollNotification>(
+                        onNotification: _headerCollapse.handleScroll,
+                        child: NotificationListener<ScrollMetricsNotification>(
+                          onNotification: _headerCollapse.handleMetrics,
+                          child: MenuCatalogView(
+                            isWide: isWide,
+                            bottomPadding: bottomPadding,
+                          ),
                         ),
                       ),
                     ),
-                  ),
 
-                  // Phone-only floating cart bar
-                  if (!isWide)
-                    const Align(
-                      alignment: Alignment.bottomCenter,
-                      child: CartBar(),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Tablet / Desktop-only right cart panel
-        if (isWide)
-          SlideTransition(
-            position: _cartPanelSlide,
-            child: FadeTransition(
-              opacity: _cartPanelFade,
-              child: const SizedBox(width: 380.0, child: CartPanel()),
-            ),
-          ),
-      ],
-    );
-
-    return ColoredBox(
-      color: KkfcColors.shell,
-      child: Column(
-        children: [
-          // Collapsible navy app header with entrance transition
-          SlideTransition(
-            position: _headerSlide,
-            child: FadeTransition(
-              opacity: _headerFade,
-              child: ValueListenableBuilder<double>(
-                valueListenable: _headerCollapse,
-                builder: (context, t, _) {
-                  final currentHeight = lerpDouble(
-                    expandedHeaderHeight,
-                    collapsedHeaderHeight,
-                    t,
-                  )!;
-                  final contentScale = lerpDouble(
-                    1.0,
-                    _kHeaderCollapsedScale,
-                    t,
-                  )!;
-                  return AppHeader(
-                    title: 'Orders',
-                    compact: !isWide,
-                    height: currentHeight,
-                    topPadding: topInset,
-                    contentScale: contentScale,
-                  );
-                },
+                    // Phone-only floating cart bar
+                    if (!isWide)
+                      const Align(
+                        alignment: Alignment.bottomCenter,
+                        child: CartBar(),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
 
-          // Curved content sheet rising over the navy shell on mobile and iPad
-          Expanded(
-            child: ValueListenableBuilder<double>(
-              valueListenable: _headerCollapse,
-              builder: (context, t, child) {
-                final sheetRadius = lerpDouble(
-                  _kSheetExpandedRadius,
-                  _kSheetCollapsedRadius,
-                  t,
-                )!;
-                return ClipRRect(
-                  key: const ValueKey('menu-curved-sheet'),
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(sheetRadius),
-                  ),
-                  child: child,
-                );
-              },
-              child: mainBody,
+          // Tablet / Desktop-only right cart panel
+          if (isWide)
+            SlideTransition(
+              position: _cartPanelSlide,
+              child: FadeTransition(
+                opacity: _cartPanelFade,
+                child: const SizedBox(width: 380.0, child: CartPanel()),
+              ),
             ),
-          ),
         ],
       ),
     );

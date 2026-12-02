@@ -179,13 +179,13 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
 
     final logoWidget = ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: isCompact ? (isVeryNarrow ? 64.0 : 116.0) : 180.0,
+        maxWidth: isCompact ? (isVeryNarrow ? 74.0 : 148.0) : 220.0,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Image.asset(
           'assets/images/logo_light.png',
-          height: isCompact ? 22.0 : 28.0,
+          height: isCompact ? 28.0 : 34.0,
           fit: BoxFit.contain,
           semanticLabel: 'KitchenFlow',
           errorBuilder: (context, error, stackTrace) => const Text(
