@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/features/app_updates/optional_update_notice.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
+import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_pagination_bar.dart';
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_search_bar.dart';
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_view_mode_toggle.dart';
@@ -15,7 +16,7 @@ import 'package:mobile/shared/widgets/kkfc_brand_picker.dart';
 
 /// The catalog view including menu selector, search/availability toggle,
 /// and virtualized menu item grid/list.
-class MenuCatalogView extends ConsumerWidget {
+class MenuCatalogView extends ConsumerStatefulWidget {
   const MenuCatalogView({
     super.key,
     required this.isWide,
@@ -26,7 +27,70 @@ class MenuCatalogView extends ConsumerWidget {
   final double bottomPadding;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MenuCatalogView> createState() => _MenuCatalogViewState();
+}
+
+class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
+  static const _preloadTimeout = Duration(seconds: 6);
+
+  final Set<String> _settledImageUrls = <String>{};
+  final Set<String> _inFlightImageUrls = <String>{};
+
+  bool _isNetworkUrl(String? url) {
+    if (url == null) return false;
+    final trimmed = url.trim();
+    return trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  }
+
+  List<String> _pendingNetworkUrls(List<MenuItem> items) {
+    final pending = <String>[];
+    final seen = <String>{};
+    for (final item in items) {
+      final raw = item.imageUrl;
+      if (!_isNetworkUrl(raw)) continue;
+      final url = raw!.trim();
+      if (_settledImageUrls.contains(url) || !seen.add(url)) continue;
+      pending.add(url);
+    }
+    return pending;
+  }
+
+  void _schedulePreload(List<String> urls) {
+    final toStart = urls
+        .where((url) => !_inFlightImageUrls.contains(url))
+        .toList();
+    if (toStart.isEmpty) return;
+
+    _inFlightImageUrls.addAll(toStart);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _inFlightImageUrls.removeAll(toStart);
+        return;
+      }
+
+      await Future.wait(
+        toStart.map(
+          (url) => precacheImage(
+            NetworkImage(url),
+            context,
+            onError: (_, _) {},
+          ).timeout(_preloadTimeout, onTimeout: () {}),
+        ),
+      );
+
+      _inFlightImageUrls.removeAll(toStart);
+      if (!mounted) return;
+      setState(() {
+        _settledImageUrls.addAll(toStart);
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = widget.isWide;
+    final bottomPadding = widget.bottomPadding;
     final selectedChannel = ref.watch(menuChannelProvider);
     final visibleItems = ref.watch(visibleMenuItemsProvider);
     final allItems = visibleItems.asData?.value;
@@ -35,11 +99,31 @@ class MenuCatalogView extends ConsumerWidget {
         ? 1
         : ((totalItems - 1) ~/ kMenuItemsPerPage) + 1;
     final currentPage = ref.watch(menuPageProvider).clamp(1, totalPages);
-    final hasPagination = allItems != null && allItems.isNotEmpty;
+    final isCatalogLoading = visibleItems.isLoading;
+    final pageItems = (allItems != null && allItems.isNotEmpty)
+        ? allItems.sublist(
+            (currentPage - 1) * kMenuItemsPerPage,
+            ((currentPage - 1) * kMenuItemsPerPage + kMenuItemsPerPage).clamp(
+              0,
+              allItems.length,
+            ),
+          )
+        : const <MenuItem>[];
+    final pendingImageUrls = isCatalogLoading
+        ? const <String>[]
+        : _pendingNetworkUrls(pageItems);
+    final hasPagination =
+        !isCatalogLoading &&
+        allItems != null &&
+        allItems.isNotEmpty &&
+        pendingImageUrls.isEmpty;
     final viewMode = ref.watch(menuViewModeProvider);
 
     return RefreshIndicator(
       onRefresh: () async {
+        setState(() {
+          _settledImageUrls.clear();
+        });
         try {
           ref.invalidate(brandsListProvider);
           ref.invalidate(menuItemsProvider);
@@ -123,6 +207,7 @@ class MenuCatalogView extends ConsumerWidget {
               hasPagination ? KkfcSpace.s12 : bottomPadding,
             ),
             sliver: visibleItems.when(
+              skipLoadingOnRefresh: false,
               loading: () => SliverToBoxAdapter(
                 child: MenuGridSkeleton(isWide: isWide, viewMode: viewMode),
               ),
@@ -198,12 +283,12 @@ class MenuCatalogView extends ConsumerWidget {
                   );
                 }
 
-                final startIndex = (currentPage - 1) * kMenuItemsPerPage;
-                final endIndex = (startIndex + kMenuItemsPerPage).clamp(
-                  0,
-                  items.length,
-                );
-                final pageItems = items.sublist(startIndex, endIndex);
+                if (pendingImageUrls.isNotEmpty) {
+                  _schedulePreload(pendingImageUrls);
+                  return SliverToBoxAdapter(
+                    child: MenuGridSkeleton(isWide: isWide, viewMode: viewMode),
+                  );
+                }
 
                 if (viewMode == MenuViewMode.grid) {
                   final screenWidth = MediaQuery.sizeOf(context).width;
