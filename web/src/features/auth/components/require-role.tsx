@@ -2,6 +2,7 @@ import { LockKeyhole } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import type { validateCookie } from "@/src/features/auth/services/auth.service";
 import { requireViewer } from "@/src/features/auth/services/viewer";
+import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 
 type Restriction = {
@@ -45,12 +46,31 @@ async function RoleCheck({ roles, children, ...restriction }: RequireRoleProps) 
   return typeof children === "function" ? children(user) : children;
 }
 
+function PageShellFallback({ title }: { title: string }) {
+  return (
+    <section aria-busy="true" aria-label={`Loading ${title}`}>
+      <PageTitle>{title}</PageTitle>
+      <div className="mt-5 space-y-3">
+        <div className="rounded-xl border border-hairline bg-card p-4">
+          <SkeletonBar className="h-10 w-full max-w-md" />
+        </div>
+        <div className="min-h-80 rounded-xl border border-hairline bg-card p-4 space-y-3">
+          <SkeletonBar className="h-9 w-full" />
+          <SkeletonBar className="h-9 w-full" />
+          <SkeletonBar className="h-9 w-full" />
+          <SkeletonBar className="h-9 w-full" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 // The role check reads the session cookie, which Cache Components only allows
 // behind a Suspense boundary; the dashboard chrome renders without waiting on it.
 // The same boundary covers pages that read their filters from the URL.
 export default function RequireRole(props: RequireRoleProps) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageShellFallback title={props.title} />}>
       <RoleCheck {...props} />
     </Suspense>
   );

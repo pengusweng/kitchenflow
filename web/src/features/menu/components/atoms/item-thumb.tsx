@@ -30,7 +30,15 @@ export default function ItemThumb({ item, dim = false, className }: ItemThumbPro
     return (
       // Item photos are signed storage URLs from the API, not build-time assets, so next/image adds nothing here.
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={item.imageUrl} alt="" className={cn(base, "border border-hairline bg-card object-cover")} />
+      <img
+        src={item.imageUrl}
+        alt=""
+        width={40}
+        height={40}
+        loading="lazy"
+        decoding="async"
+        className={cn(base, "border border-hairline bg-card object-cover")}
+      />
     );
   }
 
