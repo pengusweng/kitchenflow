@@ -71,9 +71,48 @@ const USERS = {
       modified_at: "2025-01-01T00:00:00.000Z",
     },
   },
+  // Staff POS / KDS-only roles: authorized on mobile POS/KDS, blocked from Management Web.
+  "qa-cashier": {
+    token: "playwright-fixture-token-cashier",
+    user: {
+      user_id: "a1111111-1111-4111-8111-111111111105",
+      username: "qa-cashier",
+      first_name: "Liza",
+      last_name: "Cashier",
+      role: "CASHIER_STAFF",
+      is_active: true,
+      created_at: "2025-01-01T00:00:00.000Z",
+      modified_at: "2025-01-01T00:00:00.000Z",
+    },
+  },
+  "qa-kitchen-staff": {
+    token: "playwright-fixture-token-kitchen-staff",
+    user: {
+      user_id: "a1111111-1111-4111-8111-111111111106",
+      username: "qa-kitchen-staff",
+      first_name: "Marco",
+      last_name: "Cook",
+      role: "KITCHEN_STAFF",
+      is_active: true,
+      created_at: "2025-01-01T00:00:00.000Z",
+      modified_at: "2025-01-01T00:00:00.000Z",
+    },
+  },
 };
 
-const USERS_BY_TOKEN = Object.fromEntries(Object.values(USERS).map((entry) => [entry.token, entry.user]));
+const ACTIVE_SESSIONS = new Map();
+let sessionSeq = 0;
+
+function issueSession(entry) {
+  const token = `${entry.token}-${++sessionSeq}`;
+  const expiresAt = Date.now() + 60 * 60 * 1000;
+  ACTIVE_SESSIONS.set(token, { user: entry.user, expiresAt });
+  return {
+    token,
+    expires_at: new Date(expiresAt).toISOString(),
+    user: entry.user,
+  };
+}
 
 const GC_ID = "11111111-1111-4111-8111-111111111101";
 const AI_ID = "11111111-1111-4111-8111-111111111102";
@@ -426,6 +465,7 @@ const RECIPES = [
     brand_id: GC_ID,
     version: 3,
     is_active: true,
+    formulation_notes: "Confidential: simmer gochujang base 12 minutes at low heat.",
     created_at: "2026-10-02T00:00:00.000Z",
     modified_at: "2026-11-26T09:15:00.000Z",
   },
@@ -436,6 +476,7 @@ const RECIPES = [
     brand_id: GC_ID,
     version: 1,
     is_active: false,
+    formulation_notes: "Confidential: cure overnight at 4C.",
     created_at: "2026-09-15T00:00:00.000Z",
     modified_at: "2026-11-24T11:30:00.000Z",
   },
@@ -446,6 +487,7 @@ const RECIPES = [
     brand_id: AI_ID,
     version: 5,
     is_active: true,
+    formulation_notes: "Confidential: steep annatto seeds before straining.",
     created_at: "2026-10-05T00:00:00.000Z",
     modified_at: "2026-11-25T16:45:00.000Z",
   },
@@ -456,18 +498,128 @@ const RECIPES = [
     brand_id: KK_ID,
     version: 2,
     is_active: true,
+    formulation_notes: "Confidential: blend condensed milk 2:1 with whole milk.",
     created_at: "2026-10-12T00:00:00.000Z",
     modified_at: "2026-11-25T08:00:00.000Z",
   },
 ];
 
-function userFromRequest(request) {
-  const header = request.headers.authorization;
-  if (!header?.startsWith("Bearer ")) return null;
-  return USERS_BY_TOKEN[header.slice("Bearer ".length)] ?? null;
+const MODIFIERS = [
+  {
+    modifier_id: "77777777-7777-4777-8777-777777777701",
+    brand_id: GC_ID,
+    code: "MOD-001",
+    name: "Kimchi Side",
+    description: "House fermented cabbage side",
+    is_active: true,
+    created_at: "2026-10-01T00:00:00.000Z",
+    modified_at: "2026-11-20T09:00:00.000Z",
+    _count: { menu_item_modifiers_modifier: 2 },
+  },
+  {
+    modifier_id: "77777777-7777-4777-8777-777777777702",
+    brand_id: AI_ID,
+    code: "MOD-002",
+    name: "Chicken Oil",
+    description: "Annatto garlic oil packet",
+    is_active: true,
+    created_at: "2026-10-01T00:00:00.000Z",
+    modified_at: "2026-11-20T09:00:00.000Z",
+    _count: { menu_item_modifiers_modifier: 1 },
+  },
+];
+
+function makePayments() {
+  return [
+    {
+      payment_id: "88888888-8888-4888-8888-888888888801",
+      order_id: "33333333-3333-4333-8333-333333333301",
+      received_by_id: USERS["qa-cashier"].user.user_id,
+      received_by_name: "Liza Cashier",
+      order_code: "GC-00104",
+      order_channel: "DINE_IN",
+      payment_method: "E_WALLET",
+      payment_reference: "GC-REF-8841",
+      amount: "215.00",
+      amount_tendered: "215.00",
+      paid_at: agoIso(20),
+      created_at: agoIso(20),
+    },
+    {
+      payment_id: "88888888-8888-4888-8888-888888888802",
+      order_id: "33333333-3333-4333-8333-333333333302",
+      received_by_id: USERS["qa-cashier"].user.user_id,
+      received_by_name: "Liza Cashier",
+      order_code: "AI-00105",
+      order_channel: "TAKEAWAY",
+      payment_method: "CASH",
+      payment_reference: null,
+      amount: "185.00",
+      amount_tendered: "200.00",
+      paid_at: agoIso(18),
+      created_at: agoIso(18),
+    },
+  ];
 }
 
-createServer(async (request, response) => {
+function makeAuditLogs() {
+  return [
+    {
+      audit_log_id: "99999999-9999-4999-8999-999999999901",
+      actor_id: USERS["qa-superadmin"].user.user_id,
+      action: "USER_UPDATED",
+      entity_type: "users",
+      entity_id: USERS["qa-supervisor"].user.user_id,
+      outcome: "SUCCESS",
+      reason: null,
+      before_data: { role: "CASHIER_STAFF" },
+      after_data: { role: "SUPERVISOR" },
+      request_id: "req-audit-001",
+      created_at: agoIso(35),
+      actor: {
+        username: USERS["qa-superadmin"].user.username,
+        first_name: USERS["qa-superadmin"].user.first_name,
+        last_name: USERS["qa-superadmin"].user.last_name,
+        role: USERS["qa-superadmin"].user.role,
+      },
+    },
+  ];
+}
+
+function tokenFromRequest(request) {
+  const header = request.headers.authorization;
+  if (!header?.startsWith("Bearer ")) return null;
+  return header.slice("Bearer ".length);
+}
+
+function userFromRequest(request) {
+  const token = tokenFromRequest(request);
+  if (!token) return null;
+  const session = ACTIVE_SESSIONS.get(token);
+  if (!session) return null;
+  if (session.expiresAt <= Date.now()) {
+    ACTIVE_SESSIONS.delete(token);
+    return null;
+  }
+  return session.user;
+}
+
+async function readJsonBody(request) {
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  return JSON.parse(body || "{}");
+}
+
+function sanitizeRecipeForRole(recipe, role) {
+  if (["SUPERADMIN", "RECIPE_MANAGER"].includes(role)) {
+    return recipe;
+  }
+  const copy = { ...recipe };
+  delete copy.formulation_notes;
+  return copy;
+}
+
+const server = createServer(async (request, response) => {
   function json(status, body) {
     response.writeHead(status, { "Content-Type": "application/json" });
     response.end(JSON.stringify(body));
@@ -480,10 +632,25 @@ createServer(async (request, response) => {
     return json(200, { ready: true });
   }
 
+  // Test-only fixture endpoints for simulating server-side session expiry/revocation.
+  if (request.method === "POST" && pathname === "/__test/sessions/revoke") {
+    const { token } = await readJsonBody(request);
+    const existed = typeof token === "string" && ACTIVE_SESSIONS.delete(token);
+    return json(200, { revoked: existed });
+  }
+
+  if (request.method === "POST" && pathname === "/__test/sessions/expire") {
+    const { token } = await readJsonBody(request);
+    const session = typeof token === "string" ? ACTIVE_SESSIONS.get(token) : null;
+    if (session) {
+      session.expiresAt = Date.now() - 1_000;
+      return json(200, { expired: true });
+    }
+    return json(200, { expired: false });
+  }
+
   if (request.method === "POST" && pathname === "/api/auth/login") {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const credentials = JSON.parse(body || "{}");
+    const credentials = await readJsonBody(request);
     const entry = USERS[credentials.username];
     if (!entry || credentials.password !== PASSWORD) {
       return json(401, { message: "Invalid credentials" });
@@ -491,17 +658,11 @@ createServer(async (request, response) => {
     if (entry.needsPinSetup) {
       return json(403, { code: "PIN_SETUP_REQUIRED", message: "Set up your 4-digit PIN to finish signing in." });
     }
-    return json(200, {
-      token: entry.token,
-      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      user: entry.user,
-    });
+    return json(200, issueSession(entry));
   }
 
   if (request.method === "POST" && pathname === "/api/auth/pin-setup") {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    const input = JSON.parse(body || "{}");
+    const input = await readJsonBody(request);
     const entry = USERS[input.username];
     if (!entry || input.password !== PASSWORD) {
       return json(401, { code: "INVALID_CREDENTIALS", message: "Invalid username or password." });
@@ -515,11 +676,7 @@ createServer(async (request, response) => {
     if (!entry.needsPinSetup) {
       return json(409, { code: "EXISTING_PIN_FOUND", message: "User already has existing pin" });
     }
-    return json(200, {
-      token: entry.token,
-      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      user: entry.user,
-    });
+    return json(200, issueSession(entry));
   }
 
   if (request.method === "GET" && pathname === "/api/auth/me") {
@@ -528,6 +685,8 @@ createServer(async (request, response) => {
   }
 
   if (request.method === "POST" && pathname === "/api/auth/logout") {
+    const token = tokenFromRequest(request);
+    if (token) ACTIVE_SESSIONS.delete(token);
     response.writeHead(204);
     return response.end();
   }
@@ -535,6 +694,89 @@ createServer(async (request, response) => {
   const user = userFromRequest(request);
   if (!user) {
     return json(401, { message: "Invalid session" });
+  }
+
+  if (request.method === "GET" && pathname === "/api/users") {
+    if (user.role !== "SUPERADMIN") {
+      return json(403, { message: "Forbidden" });
+    }
+    const allUsers = Object.values(USERS).map((entry) => entry.user);
+    return json(200, {
+      data: allUsers,
+      meta: {
+        page: 1,
+        limit: Number(searchParams.get("limit") ?? 20),
+        total: allUsers.length,
+        totalPages: 1,
+        counts: { all: allUsers.length, active: allUsers.length, inactive: 0 },
+      },
+    });
+  }
+
+  if (request.method === "GET" && pathname === "/api/audit-logs") {
+    if (user.role !== "SUPERADMIN") {
+      return json(403, { message: "Forbidden" });
+    }
+    const logs = makeAuditLogs();
+    return json(200, {
+      data: logs,
+      meta: {
+        page: 1,
+        limit: Number(searchParams.get("limit") ?? 20),
+        total: logs.length,
+        totalPages: 1,
+        counts: { all: logs.length, SUCCESS: logs.length, DENIED: 0, FAILED: 0 },
+      },
+    });
+  }
+
+  if (request.method === "GET" && pathname === "/api/payments") {
+    if (!["SUPERADMIN", "SUPERVISOR"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    const payments = makePayments();
+    const method = searchParams.get("payment_method");
+    const filtered = method ? payments.filter((p) => p.payment_method === method) : payments;
+    const totalAmount = filtered.reduce((sum, p) => sum + Number(p.amount), 0).toFixed(2);
+    return json(200, {
+      data: filtered,
+      meta: {
+        page: 1,
+        limit: Number(searchParams.get("limit") ?? 20),
+        total: filtered.length,
+        totalPages: 1,
+        summary: {
+          amount: totalAmount,
+          by_method: [
+            { payment_method: "E_WALLET", count: 1, amount: "215.00" },
+            { payment_method: "CASH", count: 1, amount: "185.00" },
+          ],
+        },
+      },
+    });
+  }
+
+  if (request.method === "GET" && pathname === "/api/modifiers") {
+    if (!["SUPERADMIN", "RECIPE_MANAGER"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    const brandId = searchParams.get("brand_id");
+    const filtered = brandId ? MODIFIERS.filter((m) => m.brand_id === brandId) : MODIFIERS;
+    const data = filtered.map((m) => {
+      const copy = { ...m };
+      delete copy.brand_id;
+      return copy;
+    });
+    return json(200, {
+      data,
+      meta: {
+        page: 1,
+        limit: Number(searchParams.get("limit") ?? 20),
+        total: data.length,
+        totalPages: 1,
+        counts: { all: data.length, active: data.length, inactive: 0 },
+      },
+    });
   }
 
   if (request.method === "GET" && pathname === "/api/brands") {
@@ -556,6 +798,13 @@ createServer(async (request, response) => {
         counts: { all: BRANDS.length, active: BRANDS.length, inactive: 0 },
       },
     });
+  }
+
+  if (["POST", "PATCH", "DELETE"].includes(request.method ?? "") && pathname.startsWith("/api/brands")) {
+    if (user.role !== "SUPERADMIN") {
+      return json(403, { message: "Forbidden" });
+    }
+    return json(200, { ok: true });
   }
 
   if (request.method === "GET" && pathname === "/api/orders") {
@@ -657,12 +906,18 @@ createServer(async (request, response) => {
     if (availability === "available") filtered = filtered.filter((m) => m.is_available);
     if (availability === "unavailable") filtered = filtered.filter((m) => !m.is_available);
 
-    const brandsCount = Object.fromEntries(
-      BRANDS.map((b) => {
-        const rows = MENU_ITEMS.filter((m) => m.brand_id === b.brand_id);
-        return [b.brand_id, { total: rows.length, unavailable: rows.filter((m) => !m.is_available).length }];
-      }),
-    );
+    const brandsCount = {
+      all: {
+        total: MENU_ITEMS.length,
+        unavailable: MENU_ITEMS.filter((m) => !m.is_available).length,
+      },
+      ...Object.fromEntries(
+        BRANDS.map((b) => {
+          const rows = MENU_ITEMS.filter((m) => m.brand_id === b.brand_id);
+          return [b.brand_id, { total: rows.length, unavailable: rows.filter((m) => !m.is_available).length }];
+        }),
+      ),
+    };
 
     return json(200, {
       data: filtered,
@@ -683,6 +938,19 @@ createServer(async (request, response) => {
     });
   }
 
+  if (request.method === "GET" && pathname === "/api/menu-items") {
+    const recipeId = searchParams.get("recipe_id");
+    const items = MENU_ITEMS
+      .filter((m) => !recipeId || m.recipe.recipe_id === recipeId)
+      .map((m) => ({
+        menu_item_id: m.menu_item_id,
+        code: m.code,
+        name: m.name,
+        is_active: m.is_active,
+      }));
+    return json(200, { data: items, meta: { total: items.length } });
+  }
+
   if (request.method === "GET" && pathname === "/api/recipes") {
     const status = searchParams.get("status") ?? "all";
     const brandId = searchParams.get("brand_id");
@@ -695,7 +963,7 @@ createServer(async (request, response) => {
           : scoped;
 
     return json(200, {
-      data: filtered,
+      data: filtered.map((recipe) => sanitizeRecipeForRole(recipe, user.role)),
       meta: {
         page: 1,
         limit: Number(searchParams.get("limit") ?? 20),
@@ -710,5 +978,61 @@ createServer(async (request, response) => {
     });
   }
 
+  if (request.method === "GET" && pathname.startsWith("/api/recipes/")) {
+    const recipeId = pathname.slice("/api/recipes/".length);
+    const recipe = RECIPES.find((r) => r.recipe_id === recipeId);
+    if (!recipe) return json(404, { message: "Recipe not found" });
+    return json(200, sanitizeRecipeForRole(recipe, user.role));
+  }
+
+  if (["POST", "PATCH", "DELETE"].includes(request.method ?? "") && pathname.startsWith("/api/recipes")) {
+    if (!["SUPERADMIN", "RECIPE_MANAGER"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    return json(200, { ok: true });
+  }
+
+  if (request.method === "GET" && pathname.startsWith("/api/recipe-ingredients/recipe/")) {
+    return json(200, [
+      {
+        recipe_ingredient_id: "66666666-6666-4666-8666-777777777701",
+        ingredient_name: "Gochujang paste",
+        quantity: "250.000",
+        unit_code: "g",
+        note: "Use house grade",
+      },
+    ]);
+  }
+
+  if (request.method === "GET" && pathname.startsWith("/api/recipe-steps/recipe/")) {
+    if (!["SUPERADMIN", "RECIPE_MANAGER"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    return json(200, [
+      {
+        recipe_step_id: "66666666-6666-4666-8666-888888888801",
+        step_no: 1,
+        instruction: "Whisk aromatics with gochujang and simmer gently.",
+      },
+    ]);
+  }
+
+  if (request.method === "GET" && pathname.startsWith("/api/recipe-histories/recipe/")) {
+    if (!["SUPERADMIN", "RECIPE_MANAGER"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    return json(200, []);
+  }
+
   return json(404, { message: `Unmocked request: ${request.method} ${request.url}` });
-}).listen(Number(process.env.PLAYWRIGHT_FIXTURE_PORT ?? 3101), "127.0.0.1");
+});
+
+server.listen(Number(process.env.PLAYWRIGHT_FIXTURE_PORT ?? 3101), "127.0.0.1");
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, () => {
+    server.closeAllConnections?.();
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 250).unref();
+  });
+}
