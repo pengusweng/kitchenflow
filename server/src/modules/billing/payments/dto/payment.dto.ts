@@ -21,7 +21,7 @@ export class CreatePaymentDTO {
     description:
       'CASH, E_WALLET, CARD or PLATFORM_SETTLED. PLATFORM_SETTLED is only for GrabFood/Foodpanda orders.',
   })
-  payment_method: PaymentMethod;
+  payment_method!: PaymentMethod;
 
   @IsNumber(
     { maxDecimalPlaces: 2 },
@@ -42,7 +42,7 @@ export class CreatePaymentDTO {
       'Amount handed over by the customer, in PHP. The amount paid is always the order total. Cash must cover the total, and the change is amount_tendered minus the total; card and e-wallet must equal the total.',
     example: 300,
   })
-  amount_tendered: number;
+  amount_tendered!: number;
 
   @IsOptional()
   @IsString()
@@ -69,5 +69,5 @@ export class RefundPaymentDTO {
     description: 'Reason for the refund. Trimmed.',
     example: 'Wrong order served.',
   })
-  refund_reason: string;
+  refund_reason!: string;
 }
