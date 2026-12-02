@@ -26,6 +26,69 @@ import '../features/kitchen/kitchen_board/presentation/pages/kitchen_board_scree
 import 'routes.dart';
 import 'theme/tokens.dart';
 
+/// Unified transition for top-level switchable screens in the navigation panel,
+/// matching the Recent Orders lateral slide, fade, and depth-parallax motion.
+CustomTransitionPage<void> _buildWorkspacePage({
+  required LocalKey key,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: key,
+    child: child,
+    transitionDuration: KkfcMotion.durLayout,
+    reverseTransitionDuration: KkfcMotion.durScreen,
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return child;
+      }
+      final inCurve = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final secondaryCurved = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+
+      // Primary entrance: lateral slide from right (+6%) with fade in
+      final Widget content = FadeTransition(
+        opacity: inCurve,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0.06, 0.0),
+            end: Offset.zero,
+          ).animate(inCurve),
+          child: child,
+        ),
+      );
+
+      // Coordinated depth parallax when pushing deeper:
+      // glides slightly left, subtly recedes in scale, and softly dims.
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: Offset.zero,
+          end: const Offset(-0.04, 0.0),
+        ).animate(secondaryCurved),
+        child: ScaleTransition(
+          scale: Tween<double>(
+            begin: 1.0,
+            end: 0.985,
+          ).animate(secondaryCurved),
+          child: FadeTransition(
+            opacity: Tween<double>(
+              begin: 1.0,
+              end: 0.86,
+            ).animate(secondaryCurved),
+            child: content,
+          ),
+        ),
+      );
+    },
+  );
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen<bool>(sessionProvider, (_, _) => refresh.value++);
@@ -98,58 +161,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.kitchenTickets,
-        builder: (context, state) => const KitchenBoardScreen(),
+        pageBuilder: (context, state) => _buildWorkspacePage(
+          key: state.pageKey,
+          child: const KitchenBoardScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.menu,
-        pageBuilder: (context, state) => CustomTransitionPage<void>(
+        pageBuilder: (context, state) => _buildWorkspacePage(
           key: state.pageKey,
           child: const MenuScreen(),
-          transitionDuration: KkfcMotion.durLayout,
-          reverseTransitionDuration: KkfcMotion.durScreen,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            if (MediaQuery.disableAnimationsOf(context)) {
-              return child;
-            }
-            final inCurve = CurvedAnimation(
-              parent: animation,
-              curve: KkfcMotion.easeOut,
-              reverseCurve: KkfcMotion.easeIn,
-            );
-            final secondaryCurved = CurvedAnimation(
-              parent: secondaryAnimation,
-              curve: KkfcMotion.easeOut,
-              reverseCurve: KkfcMotion.easeIn,
-            );
-
-            // Primary entrance: smooth subtle vertical lift & fade
-            Widget content = FadeTransition(
-              opacity: inCurve,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0.0, 0.025),
-                  end: Offset.zero,
-                ).animate(inCurve),
-                child: child,
-              ),
-            );
-
-            // Coordinated parallax exit when pushing deeper (e.g. to Recent Orders):
-            // Menu subtly steps back 4% to the left and softly dims to 0.88 opacity
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset.zero,
-                end: const Offset(-0.04, 0.0),
-              ).animate(secondaryCurved),
-              child: FadeTransition(
-                opacity: Tween<double>(
-                  begin: 1.0,
-                  end: 0.88,
-                ).animate(secondaryCurved),
-                child: content,
-              ),
-            );
-          },
         ),
       ),
       GoRoute(
@@ -235,60 +256,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.orders,
-        pageBuilder: (context, state) => CustomTransitionPage<void>(
+        pageBuilder: (context, state) => _buildWorkspacePage(
           key: state.pageKey,
           child: const OrdersScreen(),
-          transitionDuration: KkfcMotion.durLayout,
-          reverseTransitionDuration: KkfcMotion.durScreen,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            if (MediaQuery.disableAnimationsOf(context)) {
-              return child;
-            }
-            final inCurve = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-            final secondaryCurved = CurvedAnimation(
-              parent: secondaryAnimation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
-
-            // Primary entrance from Menu: lateral slide from right (+6%) with fade in
-            final Widget content = FadeTransition(
-              opacity: inCurve,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0.06, 0.0),
-                  end: Offset.zero,
-                ).animate(inCurve),
-                child: child,
-              ),
-            );
-
-            // Coordinated depth parallax when pushing deeper (e.g. to Checkout):
-            // Recent Orders glides slightly left, subtly recedes in scale, and softly dims.
-            return SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset.zero,
-                end: const Offset(-0.04, 0.0),
-              ).animate(secondaryCurved),
-              child: ScaleTransition(
-                scale: Tween<double>(
-                  begin: 1.0,
-                  end: 0.985,
-                ).animate(secondaryCurved),
-                child: FadeTransition(
-                  opacity: Tween<double>(
-                    begin: 1.0,
-                    end: 0.86,
-                  ).animate(secondaryCurved),
-                  child: content,
-                ),
-              ),
-            );
-          },
         ),
       ),
       GoRoute(
@@ -387,7 +357,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.availability,
-        builder: (context, state) => const KitchenAvailabilityScreen(),
+        pageBuilder: (context, state) => _buildWorkspacePage(
+          key: state.pageKey,
+          child: const KitchenAvailabilityScreen(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.orderEntry,
