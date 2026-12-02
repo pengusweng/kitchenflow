@@ -5,6 +5,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/widgets/item_customization_dialog.dart';
+import 'package:mobile/features/new_order/presentation/widgets/menu_item_image.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 
 /// An impeccable grid card for menu items containing strictly the item's
@@ -40,31 +41,6 @@ class _MenuItemGridCardState extends ConsumerState<MenuItemGridCard> {
     if (mounted) {
       setState(() => _cardPressed = false);
     }
-  }
-
-  Widget _buildImage(MenuItem item) {
-    final url = item.imageUrl;
-
-    if (url != null && url.isNotEmpty) {
-      if (url.startsWith('http://') || url.startsWith('https://')) {
-        return Image.network(
-          url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _DishImagePlaceholder(),
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return const _DishImagePlaceholder();
-          },
-        );
-      } else {
-        return Image.asset(
-          url,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => const _DishImagePlaceholder(),
-        );
-      }
-    }
-    return const _DishImagePlaceholder();
   }
 
   @override
@@ -132,7 +108,7 @@ class _MenuItemGridCardState extends ConsumerState<MenuItemGridCard> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            _buildImage(item),
+                            MenuItemImage(imageUrl: item.imageUrl),
                             if (!orderable)
                               Container(
                                 color: Colors.white.withValues(alpha: 0.65),
@@ -177,39 +153,6 @@ class _MenuItemGridCardState extends ConsumerState<MenuItemGridCard> {
                 ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DishImagePlaceholder extends StatelessWidget {
-  const _DishImagePlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: const Color(0xFFF4EFE6),
-      child: Center(
-        child: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 3,
-                offset: const Offset(0, 1),
-              ),
-            ],
-          ),
-          child: const Icon(
-            Icons.restaurant_rounded,
-            size: 18,
-            color: Color(0xFF8C7D6B),
           ),
         ),
       ),

@@ -210,8 +210,15 @@ class MenuItem {
       channels: listed,
       category: json['category'] as String? ?? json['category_name'] as String?,
       modifierGroups: groups,
-      imageUrl: json['image_url'] as String? ?? json['imageUrl'] as String?,
+      imageUrl: _parseImageUrl(json),
     );
+  }
+
+  static String? _parseImageUrl(Map<String, dynamic> json) {
+    final raw = json['img_url'] ?? json['image_url'] ?? json['imageUrl'];
+    if (raw is! String) return null;
+    final trimmed = raw.trim();
+    return trimmed.isEmpty ? null : trimmed;
   }
 
   int priceFor(MenuChannel channel) =>
