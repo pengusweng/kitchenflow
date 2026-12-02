@@ -89,3 +89,18 @@ Feature: Payment HTTP contracts
     Given a session whose role is not supervisor or superadmin
     When payments are listed or fetched
     Then return 403 for every read endpoint without calling the service
+
+  @IT-PAY-015
+  Scenario: Rolls back a failed cashier payment and allows retry
+    Given a confirmed unpaid order with a kitchen ticket
+    When the cashier submits a cash payment and the transaction fails after marking the order paid
+    Then the payment and paid status are rolled back and the kitchen ticket stays unchanged
+    And a retry records the correct total and tendered amount and marks the order paid
+
+  @IT-PAY-016
+  Scenario: Settles a preparing order without interrupting the kitchen
+    Given a kitchen ticket in preparation and an order on the cashier's unpaid list
+    When kitchen staff try to pay the order and the cashier then submits a card payment
+    Then the kitchen request is forbidden and the cashier payment removes the order from the unpaid list
+    And a duplicate payment is rejected
+    And the same kitchen ticket can advance to for checking while the order remains paid
