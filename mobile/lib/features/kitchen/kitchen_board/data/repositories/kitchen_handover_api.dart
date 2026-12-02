@@ -154,12 +154,18 @@ class KitchenHandoverApi {
   }) async {
     try {
       final response = await dio.get<Object?>(endpoint('/orders/$orderId'));
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        return data;
-      } else if (data is Map) {
-        return Map<String, dynamic>.from(data);
+      final raw = response.data;
+      Map<String, dynamic>? map;
+      if (raw is Map<String, dynamic>) {
+        map = raw;
+      } else if (raw is Map) {
+        map = Map<String, dynamic>.from(raw);
       }
+      if (map == null) return null;
+      final nested = map['data'];
+      if (nested is Map<String, dynamic>) return nested;
+      if (nested is Map) return Map<String, dynamic>.from(nested);
+      return map;
     } catch (_) {
       // Fallback
     }

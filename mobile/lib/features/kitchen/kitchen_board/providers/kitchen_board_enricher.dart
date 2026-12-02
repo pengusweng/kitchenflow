@@ -44,6 +44,13 @@ class KitchenBoardEnricher {
         if (current.qcAttempts.isEmpty && prev.qcAttempts.isNotEmpty) {
           current = current.applyQcAttempts(prev.qcAttempts);
         }
+        if (!current.hasExplicitPaymentStatus &&
+            prev.hasExplicitPaymentStatus) {
+          current = current.copyWith(
+            hasExplicitPaymentStatus: true,
+            data: current.data.copyWith(paymentStatus: prev.data.paymentStatus),
+          );
+        }
 
         // Preserve multi-brand and item-level brand assignments
         final shouldPreserveMultiBrand =
@@ -300,20 +307,27 @@ class KitchenBoardEnricher {
 
         if (current.orderId.isEmpty) return current;
 
-        // Skip if ticket already has a resolved non-placeholder channel or reference
+        // Always fetch the live order when orderId is a real UUID (or when the
+        // ticket still has placeholder channel/reference) so payment_status,
+        // channel, and reference stay accurate after checkout or refund.
         final isPlaceholder =
             current.data.channel == 'Takeaway' &&
             (current.data.reference.isEmpty ||
                 current.data.reference == current.orderCode);
-        if (!isPlaceholder) return current;
+        final shouldFetchOrder =
+            isPlaceholder ||
+            uuidRegex.hasMatch(current.orderId) ||
+            !current.hasExplicitPaymentStatus;
+        if (!shouldFetchOrder) return current;
 
         try {
           if (!isMounted()) return current;
-          final brandId = await resolveTicketBrandId(current);
-          if (brandId == null || !isMounted()) return current;
+          final brandId =
+              await resolveTicketBrandId(current) ?? current.data.brand.id;
+          if (!isMounted()) return current;
           final orderData = await repo
               .fetchOrder(brandId: brandId, orderId: current.orderId)
-              .timeout(const Duration(milliseconds: 300));
+              .timeout(const Duration(milliseconds: 2000));
           if (orderData != null) {
             return current.applyOrder(orderData);
           }
