@@ -6,9 +6,14 @@ import 'package:mobile/shared/widgets/wave_accents.dart';
 /// Top navy header displaying the KKFC logo, Multi-brand POS title,
 /// and brand labels situated in the middle with decorative wave arcs.
 class BrandPanel extends StatelessWidget {
-  const BrandPanel({super.key, required this.compact});
+  const BrandPanel({
+    super.key,
+    required this.compact,
+    this.topPadding = 0.0,
+  });
 
   final bool compact;
+  final double topPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -25,9 +30,11 @@ class BrandPanel extends StatelessWidget {
             child: CustomPaint(painter: _HeaderWavesPainter()),
           ),
           Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? KkfcSpace.space4 : KkfcSpace.space6,
-              vertical: compact ? KkfcSpace.space3 : KkfcSpace.space4,
+            padding: EdgeInsets.fromLTRB(
+              compact ? KkfcSpace.space4 : KkfcSpace.space6,
+              topPadding + (compact ? KkfcSpace.space3 : KkfcSpace.space4),
+              compact ? KkfcSpace.space4 : KkfcSpace.space6,
+              compact ? KkfcSpace.space4 : KkfcSpace.space5,
             ),
             child: compact
                 ? Column(
