@@ -891,11 +891,10 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       amount_tendered: order.total.toNumber() + 50,
     };
     const orders = app.get(OrdersService);
-    const markPaid = orders.markPaid.bind(orders);
     const failure = jest
       .spyOn(orders, 'markPaid')
       .mockImplementationOnce(async (orderId, tx) => {
-        await markPaid(orderId, tx);
+        await OrdersService.prototype.markPaid.call(orders, orderId, tx);
         throw new Error('Injected failure after marking the order paid');
       });
 
