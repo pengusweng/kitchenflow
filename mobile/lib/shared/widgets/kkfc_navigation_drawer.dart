@@ -339,8 +339,9 @@ class KkfcNavigationDrawer extends ConsumerWidget {
                 ),
                 child: SafeArea(
                   top: false,
+                  minimum: const EdgeInsets.only(bottom: 8.0),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 16.0),
+                    padding: const EdgeInsets.fromLTRB(18.0, 14.0, 18.0, 4.0),
                     child: Row(
                       children: [
                         Container(
