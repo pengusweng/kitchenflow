@@ -16,27 +16,21 @@ test.each([
   expect(managementLinks.sort()).toEqual(expected);
 });
 
-test("keeps the operations links in order and drops empty groups for a supervisor", () => {
+test("keeps the links in order and drops empty groups for a supervisor", () => {
   const groups = navGroupsFor("SUPERVISOR");
 
-  expect(groups.map((group) => group.label ?? "Workspace")).toEqual([
-    "Workspace",
-    "Operations",
-    "Administration",
-  ]);
+  // A supervisor has no Admin links, so that group drops out entirely.
+  expect(groups.map((group) => group.label)).toEqual(["Today", "Catalogue"]);
 
   expect(groups[0].items.map(({ label, href }) => [label, href])).toEqual([
     ["Workspace", "/dashboard"],
-  ]);
-
-  expect(groups[1].items.map(({ label, href }) => [label, href])).toEqual([
     ["Orders", "/dashboard/orders"],
     ["Payments", "/dashboard/payments"],
-    ["Menu & availability", "/dashboard/menu"],
     ["Kitchen overview", "/dashboard/kitchen-overview"],
   ]);
 
-  expect(groups[2].items.map(({ label, href }) => [label, href])).toEqual([
+  expect(groups[1].items.map(({ label, href }) => [label, href])).toEqual([
+    ["Menu & availability", "/dashboard/menu"],
     ["Recipes", "/dashboard/recipes"],
   ]);
 });

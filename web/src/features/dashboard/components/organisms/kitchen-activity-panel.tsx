@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckCircle2 } from "lucide-react";
 import { cn } from "cn";
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import type { KitchenStreamStatus } from "@/src/features/kitchen-overview/hooks/useDayTickets";
@@ -13,6 +14,7 @@ type KitchenActivityPanelProps = {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
+  className?: string;
 };
 
 const CONNECTION = {
@@ -27,8 +29,16 @@ function shareLabel(percent: number) {
   return percent < 0.1 ? "<0.1%" : `${SHARE.format(percent)}%`;
 }
 
+/**
+ * Open tickets that fill the bar. Below this the coloured part covers only its
+ * share, so one ticket reads as a light line, not a full one; past it the bar
+ * is full and the stages split it.
+ */
+const FULL_LINE = 20;
+
 function TicketDistribution({ summary }: { summary: KitchenActivitySummary }) {
   const segments = summary.stages.filter(({ count }) => count > 0);
+  const spare = Math.max(0, FULL_LINE - summary.totalOpen);
   if (segments.length === 0) {
     return <p className="rounded-md bg-surface-hover px-3 py-2 text-sm text-ink-muted">No active kitchen tickets.</p>;
   }
@@ -41,7 +51,7 @@ function TicketDistribution({ summary }: { summary: KitchenActivitySummary }) {
       aria-label={`Active ticket distribution: ${segments
         .map(({ label, count, exactPct }) => `${label} ${count} (${shareLabel(exactPct)})`)
         .join(", ")}`}
-      className="flex h-2.5 w-full overflow-hidden rounded-full"
+      className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-hover"
     >
       {segments.map(({ stage, label, count, exactPct }) => (
         <div
@@ -52,6 +62,15 @@ function TicketDistribution({ summary }: { summary: KitchenActivitySummary }) {
           className={cn("min-w-0 basis-0 bg-current motion-safe:transition-[flex-grow] motion-safe:duration-175 motion-safe:ease-out", STAGE_BAR_TONE[stage])}
         />
       ))}
+      {/* The unused part of the line, so the coloured part grows with the ticket count. */}
+      {spare > 0 ? (
+        <div
+          data-stage="spare"
+          style={{ flexGrow: spare }}
+          aria-hidden="true"
+          className="min-w-0 basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-175 motion-safe:ease-out"
+        />
+      ) : null}
     </div>
   );
 }
@@ -63,13 +82,14 @@ export default function KitchenActivityPanel({
   isLoading,
   error,
   onRetry,
+  className,
 }: KitchenActivityPanelProps) {
   const connection = streamStatus === "idle" || streamStatus === "live" ? null : CONNECTION[streamStatus];
 
   return (
     <section
       aria-labelledby="workspace-kitchen-heading"
-      className="min-w-0 rounded-xl border border-hairline bg-card px-4 pb-3 sm:px-5"
+      className={cn("min-w-0 rounded-xl border border-hairline bg-card px-4 pb-3 sm:px-5", className)}
     >
       <div className="pt-1.5 pb-2">
         <div className="flex items-center justify-between gap-x-2">
@@ -107,6 +127,17 @@ export default function KitchenActivityPanel({
               </div>
             ))}
           </div>
+        </div>
+      ) : summary && summary.totalOpen === 0 ? (
+        // Nothing on the line: one sentence, not seven rows of zero.
+        <div className="space-y-2">
+          {error || streamStatus === "reconnecting" || streamStatus === "disconnected" ? (
+            <p className="text-xs text-ink-muted">Showing the last kitchen update.</p>
+          ) : null}
+          <p className="flex items-center gap-2 text-sm text-ink-muted">
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+            No open tickets. The line is clear.
+          </p>
         </div>
       ) : summary ? (
         <div className="space-y-2">

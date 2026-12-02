@@ -22,13 +22,13 @@ function valueToneClass(item: SummaryStripItem): string {
   return "text-ink";
 }
 
-function SegmentContent({ item }: { item: SummaryStripItem }) {
+function SegmentContent({ item, dense }: { item: SummaryStripItem; dense: boolean }) {
   const Icon = item.icon;
   return (
     <>
       <div className="flex items-start justify-between gap-1">
-        <span className="inline-flex items-start gap-1.5 text-xs font-medium text-ink-muted sm:text-sm">
-          {Icon ? <Icon className="mt-0.5 hidden size-3.5 shrink-0 min-[460px]:block" aria-hidden="true" /> : null}
+        <span className={cn("inline-flex items-start gap-1.5 text-xs font-medium text-ink-muted", dense ? undefined : "sm:text-sm")}>
+          {Icon && !dense ? <Icon className="mt-0.5 hidden size-3.5 shrink-0 min-[460px]:block" aria-hidden="true" /> : null}
           <span>{item.label}</span>
         </span>
         {item.href ? (
@@ -66,25 +66,37 @@ function SegmentContent({ item }: { item: SummaryStripItem }) {
 export default function SummaryStrip({
   label,
   items,
+  dense = false,
+  className,
 }: {
   label: string;
   items: SummaryStripItem[];
+  /** Tighter padding and no icons, for a narrow side column. */
+  dense?: boolean;
+  className?: string;
 }) {
+  const segment = cn(
+    "flex min-h-[72px] min-w-0 flex-col justify-between gap-1 px-2.5 py-2.5",
+    dense ? "sm:px-3" : "sm:px-4 sm:py-3",
+  );
   return (
-    <section aria-label={label}>
-      <div className="grid grid-cols-3 divide-x divide-hairline overflow-hidden rounded-xl border border-hairline bg-card">
+    <section aria-label={label} className={className}>
+      <div className="grid h-full grid-cols-3 divide-x divide-hairline overflow-hidden rounded-xl border border-hairline bg-card">
         {items.map((item) =>
           item.href ? (
             <Link
               key={item.id}
               href={item.href}
-              className="group flex min-h-[72px] min-w-0 flex-col justify-between gap-1 px-2.5 py-2.5 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-muted sm:px-4 sm:py-3"
+              className={cn(
+                "group transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-muted",
+                segment,
+              )}
             >
-              <SegmentContent item={item} />
+              <SegmentContent item={item} dense={dense} />
             </Link>
           ) : (
-            <div key={item.id} className="flex min-h-[72px] min-w-0 flex-col justify-between gap-1 px-2.5 py-2.5 sm:px-4 sm:py-3">
-              <SegmentContent item={item} />
+            <div key={item.id} className={segment}>
+              <SegmentContent item={item} dense={dense} />
             </div>
           ),
         )}

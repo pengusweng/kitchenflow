@@ -18,7 +18,7 @@ const DeactivateDialog = dynamic(() => import("@/src/components/ui/molecules/dea
 const CreateMenuItemModal = dynamic(() => import("../components/organisms/create-menu-item-modal"), { ssr: false });
 const EditMenuItemModal = dynamic(() => import("../components/organisms/edit-menu-item-modal"), { ssr: false });
 const MenuItemDetailModal = dynamic(() => import("../components/organisms/menu-item-detail-modal"), { ssr: false });
-import { useMenu } from "../hooks/useMenu";
+import { useMenu, useMenuItemByCode } from "../hooks/useMenu";
 import {
   useCreateMenuItem,
   useSetMenuItemActive,
@@ -59,7 +59,7 @@ type MenuPageProps = {
 // a brand narrows the same table, and the URL keeps it (?brand=GC) so someone
 // who runs one brand can bookmark their view.
 export default function MenuPage({ canManage }: MenuPageProps) {
-  const { brands: allBrands, activeBrands, brandFor } = useRecipeBrands();
+  const { brands: allBrands, activeBrands, brandFor, isPending: brandsPending } = useRecipeBrands();
 
   const searchParams = useSearchParams();
   const brandParam = searchParams.get("brand")?.toUpperCase();
@@ -106,6 +106,25 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const [deactivating, setDeactivating] = useState<MenuItem | null>(null);
   const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+
+  // A link can open one item's modal (?item=CODE), e.g. from a recipe's "Used by" list.
+  // It opens once per code, whatever page or filter the table is on.
+  const itemParam = searchParams.get("item");
+  const linkedItem = useMenuItemByCode(itemParam);
+  const [openedLink, setOpenedLink] = useState<string | null>(null);
+  if (itemParam && openedLink !== itemParam && !brandsPending && linkedItem.isFetched) {
+    setOpenedLink(itemParam);
+    if (linkedItem.data) {
+      setViewing(toMenuItem(linkedItem.data, brandFor));
+      setModalOpen(true);
+    } else {
+      setRowNotice(linkedItem.error ? linkedItem.error.message : `No menu item has the code ${itemParam}.`);
+    }
+  }
+  const setDetailOpen = (open: boolean) => {
+    setModalOpen(open);
+    if (!open && itemParam) replaceSearchParams(searchParams, (params) => params.delete("item"));
+  };
 
   const createItem = useCreateMenuItem();
   const updateItem = useUpdateMenuItem();
@@ -292,7 +311,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         <MenuItemDetailModal
           item={viewing}
           open={modalOpen}
-          onOpenChange={setModalOpen}
+          onOpenChange={setDetailOpen}
           onAvailabilityChange={setItemAvailability}
           canManage={canManage}
           busy={setItemActive.isPending}

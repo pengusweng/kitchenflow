@@ -29,7 +29,7 @@ export default function DeactivateDialog({ name, description, open, onOpenChange
           <DialogClose ref={keepRef} disabled={pending} render={<Button variant="outline" />}>Cancel</DialogClose>
           <Button variant="destructive" onClick={onConfirm} disabled={pending} aria-busy={pending}>
             {pending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <Ban aria-hidden="true" />}
-            {pending ? "Deactivating?" : "Deactivate"}
+            {pending ? "Deactivating…" : "Deactivate"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -125,7 +125,8 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  /* DESIGN.md › Focus Blue: 2px at full strength, 5.6:1 on the cream surface. */
+  --ring: #1f66c9;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -185,7 +186,8 @@
   --destructive: oklch(0.68 0.19 24);
   --border: oklch(1 0 0 / 0.1);
   --input: oklch(1 0 0 / 0.16);
-  --ring: oklch(0.62 0.03 255);
+  /* DESIGN.md › pale gold on the navy shell. */
+  --ring: #ffc18e;
 
   --ink: oklch(0.95 0.012 80);
   --ink-muted: oklch(0.76 0.025 250);
@@ -491,7 +493,7 @@ html.theme-animating body *::after {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   /* Cream, not white: route transitions snapshot the body under the moving
      rail, and a white body flashes beside it. Every page paints its own surface.

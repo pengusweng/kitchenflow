@@ -1,4 +1,5 @@
 import { Ban, Eye, Pencil } from "lucide-react";
+import Link from "next/link";
 import { cn } from "cn";
 import { TableCell, TableRow } from "@/components/ui/table";
 import BrandLabel from "@/src/components/ui/atoms/brand-label";
@@ -23,7 +24,16 @@ export default function RecipeRow({ recipe, showBrand, href, onEdit, onDeactivat
     <TableRow className="border-hairline hover:bg-surface-hover/50">
       <TableCell className="px-3 py-3 whitespace-normal md:px-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className={cn("font-semibold", recipe.active ? "text-ink" : "text-ink-muted")}>{recipe.name}</span>
+          {/* The name is the way in: the most obvious target, and a real link for new-tab. */}
+          <Link
+            href={href}
+            className={cn(
+              "w-fit rounded-sm font-semibold underline decoration-transparent underline-offset-4 outline-none transition-colors hover:decoration-current focus-visible:ring-2 focus-visible:ring-ring",
+              recipe.active ? "text-ink" : "text-ink-muted",
+            )}
+          >
+            {recipe.name}
+          </Link>
           {/* Codes wrap at their hyphens, never mid-word. */}
           <span className="font-mono text-xs break-words text-ink-muted">{recipe.code}</span>
           {/* Narrow screens drop the Brand, Version and Updated columns; they ride along here instead. */}

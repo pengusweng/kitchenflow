@@ -157,11 +157,16 @@ export type FlaggedTicketItem = {
   elapsedLabel: string;
 };
 
+/** An open ticket that isn't flagged, with how long it has run. */
+export type OpenTicketItem = Omit<FlaggedTicketItem, "reason" | "reasonLabel">;
+
 export type KitchenActivitySummary = {
   totalOpen: number;
   counts: Record<OpenKitchenStage, number>;
   stages: StageBreakdownRow[];
   flaggedTickets: FlaggedTicketItem[];
+  /** Open tickets that aren't flagged, longest-running first. */
+  longestOpen: OpenTicketItem[];
 };
 
 const FLAG_PRIORITY: Record<FlagReason, number> = {
@@ -221,11 +226,23 @@ export function summarizeKitchenActivity(tickets: KitchenTicket[], now: number):
     };
   });
 
+  // Everything else still on the line, longest-running first: what a kitchen
+  // head checks once nothing is flagged.
+  const flaggedIds = new Set(flaggedTickets.map(({ ticket }) => ticket.id));
+  const longestOpen: OpenTicketItem[] = tickets
+    .filter((ticket) => ticket.stage !== "HANDED_OVER" && !flaggedIds.has(ticket.id))
+    .map((ticket) => {
+      const ms = elapsedMs(ticket, now);
+      return { ticket, elapsedMs: ms, elapsedLabel: formatElapsed(ms) };
+    })
+    .sort((a, b) => b.elapsedMs - a.elapsedMs || a.ticket.number.localeCompare(b.ticket.number));
+
   return {
     totalOpen,
     counts,
     stages,
     flaggedTickets,
+    longestOpen,
   };
 }
 

@@ -155,30 +155,74 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
   const summary = buildSummaryItems(role, data);
   const roleLabel = formatRole(role);
 
-  const kitchenSection = (
-    <div className="grid gap-4 min-[1180px]:grid-cols-2 min-[1180px]:items-start xl:gap-5">
-      <KitchenActivityPanel
-        summary={data.kitchen.summary}
-        day={data.today}
-        streamStatus={data.kitchen.streamStatus}
-        isLoading={data.kitchen.isLoading}
-        error={data.kitchen.error}
-        onRetry={data.refreshAll}
-      />
+  const brandsProps = {
+    mode: "operations",
+    rows: data.brandOperations,
+    brandsLoading: data.brandsLoading,
+    brandsError: data.brandsError,
+    menuLoading: data.unavailableItems.isLoading,
+    menuError: data.unavailableItems.isError,
+    onRetry: data.refreshAll,
+  } as const;
+
+  // Nothing on the line: no queue to show, so no queue column. The numbers and
+  // the kitchen's one-line status share a row, the brand cards sit under them,
+  // and the page ends where the content does instead of framing empty space.
+  const lineClear = data.kitchen.summary !== null && data.kitchen.summary.totalOpen === 0;
+  const calmLayout = (
+    <div className="space-y-4 xl:space-y-5">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:gap-5">
+        <SummaryStrip label={summary.label} items={summary.items} />
+        <KitchenActivityPanel
+          summary={data.kitchen.summary}
+          day={data.today}
+          streamStatus={data.kitchen.streamStatus}
+          isLoading={data.kitchen.isLoading}
+          error={data.kitchen.error}
+          onRetry={data.refreshAll}
+        />
+      </div>
+      {/* Room to spare, so the brands get their full logo cards. */}
+      <BrandOperationsSection {...brandsProps} layout="cards" />
+    </div>
+  );
+
+  // Tickets on the line: the queue takes the wide column; the numbers, the
+  // stage breakdown and the brands stack in a narrow column beside it. Below
+  // xl they fall into one column, numbers first.
+  const kitchenLayout = (
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] xl:grid-rows-[auto_auto_1fr] xl:items-start xl:gap-5">
+      <SummaryStrip label={summary.label} items={summary.items} dense className="xl:col-start-2" />
       <NeedsAttentionPanel
         flaggedTickets={data.kitchen.summary?.flaggedTickets ?? []}
+        longestOpen={data.kitchen.summary?.longestOpen ?? []}
         day={data.today}
         streamStatus={data.kitchen.streamStatus}
         hasData={data.kitchen.summary !== null}
         isLoading={data.kitchen.isLoading}
         error={data.kitchen.error}
         onRetry={data.refreshAll}
+        // Sized by its rows, not stretched to the side column: one ticket, one short card.
+        className="xl:col-start-1 xl:row-span-3 xl:row-start-1"
       />
+      <div className="xl:col-start-2">
+        <KitchenActivityPanel
+          summary={data.kitchen.summary}
+          day={data.today}
+          streamStatus={data.kitchen.streamStatus}
+          isLoading={data.kitchen.isLoading}
+          error={data.kitchen.error}
+          onRetry={data.refreshAll}
+        />
+      </div>
+      <div className="xl:col-start-2">
+        <BrandOperationsSection {...brandsProps} layout="rows" />
+      </div>
     </div>
   );
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5">
+    <div className="w-full space-y-5">
       <WorkspaceHeader
         greeting={greeting}
         roleLabel={roleLabel}
@@ -190,10 +234,9 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
         onRefresh={data.refreshAll}
       />
 
-      <SummaryStrip label={summary.label} items={summary.items} />
-
       {role === "RECIPE_MANAGER" ? (
         <>
+          <SummaryStrip label={summary.label} items={summary.items} />
           <RecentRecipesPanel
             recipes={data.recipes.recent}
             isLoading={data.recipes.recentLoading}
@@ -208,33 +251,10 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
             onRetry={data.refreshAll}
           />
         </>
-      ) : role === "KITCHEN_HEAD" ? (
-        <>
-          {kitchenSection}
-          <BrandOperationsSection
-            mode="operations"
-            rows={data.brandOperations}
-            brandsLoading={data.brandsLoading}
-            brandsError={data.brandsError}
-            menuLoading={data.unavailableItems.isLoading}
-            menuError={data.unavailableItems.isError}
-            onRetry={data.refreshAll}
-          />
-        </>
+      ) : lineClear ? (
+        calmLayout
       ) : (
-        <>
-          {/* What needs doing comes before the brand roll call. */}
-          {kitchenSection}
-          <BrandOperationsSection
-            mode="operations"
-            rows={data.brandOperations}
-            brandsLoading={data.brandsLoading}
-            brandsError={data.brandsError}
-            menuLoading={data.unavailableItems.isLoading}
-            menuError={data.unavailableItems.isError}
-            onRetry={data.refreshAll}
-          />
-        </>
+        kitchenLayout
       )}
     </div>
   );
@@ -243,7 +263,7 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
 export default function WorkspacePage({ firstName, role }: WorkspacePageProps) {
   if (!isWebRole(role)) {
     return (
-      <section className="mx-auto w-full max-w-6xl space-y-4 motion-safe:animate-page-in">
+      <section className="w-full space-y-4 motion-safe:animate-page-in">
         <PageTitle>Workspace</PageTitle>
         <div className="rounded-xl border border-hairline bg-card px-5 py-4 text-sm text-danger-ink">
           Your role does not have access to the Management Workspace.
