@@ -157,16 +157,17 @@ class KkfcNavigationDrawer extends ConsumerWidget {
         if (MediaQuery.disableAnimationsOf(context)) {
           return child;
         }
-        final slide = Tween<Offset>(
-          begin: const Offset(-1.0, 0.0),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-            reverseCurve: Curves.easeInCubic,
-          ),
-        );
+        final slide =
+            Tween<Offset>(
+              begin: const Offset(-1.0, 0.0),
+              end: Offset.zero,
+            ).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
+                reverseCurve: Curves.easeInCubic,
+              ),
+            );
         return SlideTransition(position: slide, child: child);
       },
     );

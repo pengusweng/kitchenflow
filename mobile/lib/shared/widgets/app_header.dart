@@ -245,7 +245,8 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       ],
     );
 
-    final showRoleChip = trailing == null && !isPhone && effectiveRole.isNotEmpty;
+    final showRoleChip =
+        trailing == null && !isPhone && effectiveRole.isNotEmpty;
     final hasRightContentBeforeLogout =
         (actions?.isNotEmpty ?? false) || trailing != null || showRoleChip;
 
@@ -343,7 +344,10 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
     }
 
     final Widget content = topPadding > 0.0
-        ? Padding(padding: EdgeInsets.only(top: topPadding), child: innerContent)
+        ? Padding(
+            padding: EdgeInsets.only(top: topPadding),
+            child: innerContent,
+          )
         : innerContent;
 
     final background = backgroundColor ?? KkfcColors.shell;

@@ -95,7 +95,9 @@ void main() {
       expect(find.text('#1001-16331'), findsOneWidget);
 
       // Open smart filter dropdown and tap Takeaway
-      await tester.tap(find.byKey(const ValueKey('orders-smart-filter-button')));
+      await tester.tap(
+        find.byKey(const ValueKey('orders-smart-filter-button')),
+      );
       await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey('orders-filter-channel-takeaway')),

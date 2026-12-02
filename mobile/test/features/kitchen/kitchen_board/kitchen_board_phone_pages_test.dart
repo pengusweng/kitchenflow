@@ -51,10 +51,7 @@ Future<void> _pumpKitchenBoard(
         kitchenBoardRepositoryProvider.overrideWithValue(repo),
         initialRoleProvider.overrideWithValue(role),
       ],
-      child: MaterialApp(
-        theme: counterTheme,
-        home: const KitchenBoardScreen(),
-      ),
+      child: MaterialApp(theme: counterTheme, home: const KitchenBoardScreen()),
     ),
   );
   await tester.pumpAndSettle();
@@ -79,7 +76,10 @@ void main() {
         );
 
         // All tab is NOT present; every KDS lane tab is present
-        expect(find.byKey(const ValueKey('kitchen-phone-tab-all')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('kitchen-phone-tab-all')),
+          findsNothing,
+        );
         for (final lane in KitchenBoardLane.values) {
           expect(
             find.byKey(ValueKey('kitchen-phone-tab-${lane.name}')),
@@ -88,7 +88,10 @@ void main() {
         }
 
         // Default page (Queued) shows only Queued lane (T-016)
-        expect(find.byKey(const ValueKey('kitchen-lane-queued')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('kitchen-lane-queued')),
+          findsOneWidget,
+        );
         expect(find.text('T-016'), findsOneWidget);
         expect(find.text('T-015'), findsNothing);
       },
@@ -107,7 +110,10 @@ void main() {
         await tester.tap(preparingTab);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('kitchen-lane-preparing')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('kitchen-lane-preparing')),
+          findsOneWidget,
+        );
         expect(find.text('T-015'), findsOneWidget);
         expect(find.text('T-016'), findsNothing);
         expect(find.text('T-014'), findsNothing);
@@ -120,7 +126,10 @@ void main() {
         await tester.tap(queuedTab);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('kitchen-lane-queued')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('kitchen-lane-queued')),
+          findsOneWidget,
+        );
         expect(find.text('T-016'), findsOneWidget);
         expect(find.text('T-015'), findsNothing);
 
@@ -130,7 +139,10 @@ void main() {
         await tester.tap(qcTab);
         await tester.pumpAndSettle();
 
-        expect(find.byKey(const ValueKey('kitchen-lane-qcCheck')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('kitchen-lane-qcCheck')),
+          findsOneWidget,
+        );
         expect(find.text('Nothing waiting for QC'), findsOneWidget);
       },
     );

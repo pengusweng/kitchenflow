@@ -203,10 +203,7 @@ void main() {
       await tester.tap(find.text('#1001-16332'));
       await tester.pumpAndSettle();
 
-      expect(
-        tester.getSize(headerFinder).height,
-        closeTo(squishedHeight, 0.5),
-      );
+      expect(tester.getSize(headerFinder).height, closeTo(squishedHeight, 0.5));
     },
   );
 }

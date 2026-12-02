@@ -15,11 +15,7 @@ class RecentOrderMetadataCard extends StatelessWidget {
     final statusRow = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
-          Icons.schedule_outlined,
-          size: 16.0,
-          color: KkfcColors.ink3,
-        ),
+        const Icon(Icons.schedule_outlined, size: 16.0, color: KkfcColors.ink3),
         const SizedBox(width: KkfcSpace.s8),
         Flexible(
           child: Text(
@@ -91,55 +87,55 @@ class RecentOrderMetadataCard extends StatelessWidget {
                     Expanded(child: channelRow),
                   ],
                 ),
-          if (order.effectiveLastActionAt != null) ...[
-            const SizedBox(height: KkfcSpace.s12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.update_outlined,
-                  size: 16.0,
-                  color: KkfcColors.ink3,
-                ),
-                const SizedBox(width: KkfcSpace.s8),
-                Expanded(
-                  child: Text(
-                    '${order.lastActionPrefix} ${formatConfirmedAt(order.effectiveLastActionAt!)}',
-                    style: const TextStyle(
-                      fontFamily: KkfcFonts.ibmPlexSans,
-                      fontSize: KkfcTextSizes.textSm,
-                      fontWeight: FontWeight.w500,
-                      color: KkfcColors.ink2,
+              if (order.effectiveLastActionAt != null) ...[
+                const SizedBox(height: KkfcSpace.s12),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.update_outlined,
+                      size: 16.0,
+                      color: KkfcColors.ink3,
                     ),
+                    const SizedBox(width: KkfcSpace.s8),
+                    Expanded(
+                      child: Text(
+                        '${order.lastActionPrefix} ${formatConfirmedAt(order.effectiveLastActionAt!)}',
+                        style: const TextStyle(
+                          fontFamily: KkfcFonts.ibmPlexSans,
+                          fontSize: KkfcTextSizes.textSm,
+                          fontWeight: FontWeight.w500,
+                          color: KkfcColors.ink2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (order.notes != null && order.notes!.isNotEmpty) ...[
+                const SizedBox(height: KkfcSpace.s12),
+                Text(
+                  'Notes: ${order.notes}',
+                  style: const TextStyle(
+                    fontFamily: KkfcFonts.ibmPlexSans,
+                    fontSize: KkfcTextSizes.textSm,
+                    fontWeight: FontWeight.w500,
+                    color: KkfcColors.ink2,
                   ),
                 ),
               ],
-            ),
-          ],
-          if (order.notes != null && order.notes!.isNotEmpty) ...[
-            const SizedBox(height: KkfcSpace.s12),
-            Text(
-              'Notes: ${order.notes}',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: KkfcColors.ink2,
-              ),
-            ),
-          ],
-          if (order.cancellationReason != null &&
-              order.cancellationReason!.isNotEmpty) ...[
-            const SizedBox(height: KkfcSpace.s12),
-            Text(
-              'Cancellation Reason: ${order.cancellationReason}',
-              style: const TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: KkfcTextSizes.textSm,
-                fontWeight: FontWeight.w500,
-                color: Color(0xFFB3261E),
-              ),
-            ),
-          ],
+              if (order.cancellationReason != null &&
+                  order.cancellationReason!.isNotEmpty) ...[
+                const SizedBox(height: KkfcSpace.s12),
+                Text(
+                  'Cancellation Reason: ${order.cancellationReason}',
+                  style: const TextStyle(
+                    fontFamily: KkfcFonts.ibmPlexSans,
+                    fontSize: KkfcTextSizes.textSm,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFFB3261E),
+                  ),
+                ),
+              ],
             ],
           );
         },

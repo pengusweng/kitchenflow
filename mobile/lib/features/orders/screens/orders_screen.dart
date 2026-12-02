@@ -184,112 +184,109 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             : null,
         body: Stack(
           children: [
-                // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
-                const Positioned.fill(child: KkfcCanvasWaves()),
+            // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
+            const Positioned.fill(child: KkfcCanvasWaves()),
 
-                // Master / Detail layout
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (isWide) {
-                      // Split 2-pane master-detail layout on landscape tablet/desktop
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: 390.0,
-                            child: RecentOrdersMasterPane(
-                              onOrderSelected: (_) {},
+            // Master / Detail layout
+            LayoutBuilder(
+              builder: (context, constraints) {
+                if (isWide) {
+                  // Split 2-pane master-detail layout on landscape tablet/desktop
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 390.0,
+                        child: RecentOrdersMasterPane(onOrderSelected: (_) {}),
+                      ),
+                      Expanded(
+                        child: AnimatedSwitcher(
+                          duration: KkfcMotion.durScreen,
+                          switchInCurve: KkfcMotion.easeOut,
+                          switchOutCurve: KkfcMotion.easeIn,
+                          transitionBuilder: (child, animation) {
+                            if (MediaQuery.disableAnimationsOf(context)) {
+                              return child;
+                            }
+                            return FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey(
+                              state.isLoading
+                                  ? 'loading-detail'
+                                  : (selectedOrder?.id ?? 'empty-detail'),
+                            ),
+                            child: RecentOrderDetailPane(
+                              order: selectedOrder,
+                              isLoading: state.isLoading,
+                              showProceedToPayment: showProceedToPayment,
+                              showOutOfPaymentWindow: showOutOfPaymentWindow,
+                              showVoidOrder: showVoidOrder,
+                              onVoidOrder: selectedOrder == null
+                                  ? null
+                                  : () => _handleVoidOrder(selectedOrder),
+                              showCancelOrder: showCancelOrder,
+                              onCancelOrder: selectedOrder == null
+                                  ? null
+                                  : () => _handleCancelOrder(selectedOrder),
+                              showRefundOrder: showRefundOrder,
+                              onRefundOrder: selectedOrder == null
+                                  ? null
+                                  : () => _handleRefundOrder(selectedOrder),
+                              brandLookup: brandLookup,
                             ),
                           ),
-                          Expanded(
-                            child: AnimatedSwitcher(
-                              duration: KkfcMotion.durScreen,
-                              switchInCurve: KkfcMotion.easeOut,
-                              switchOutCurve: KkfcMotion.easeIn,
-                              transitionBuilder: (child, animation) {
-                                if (MediaQuery.disableAnimationsOf(context)) {
-                                  return child;
-                                }
-                                return FadeTransition(
-                                  opacity: animation,
-                                  child: child,
-                                );
-                              },
-                              child: KeyedSubtree(
-                                key: ValueKey(
-                                  state.isLoading
-                                      ? 'loading-detail'
-                                      : (selectedOrder?.id ?? 'empty-detail'),
-                                ),
-                                child: RecentOrderDetailPane(
-                                  order: selectedOrder,
-                                  isLoading: state.isLoading,
-                                  showProceedToPayment: showProceedToPayment,
-                                  showOutOfPaymentWindow:
-                                      showOutOfPaymentWindow,
-                                  showVoidOrder: showVoidOrder,
-                                  onVoidOrder: selectedOrder == null
-                                      ? null
-                                      : () => _handleVoidOrder(selectedOrder),
-                                  showCancelOrder: showCancelOrder,
-                                  onCancelOrder: selectedOrder == null
-                                      ? null
-                                      : () => _handleCancelOrder(selectedOrder),
-                                  showRefundOrder: showRefundOrder,
-                                  onRefundOrder: selectedOrder == null
-                                      ? null
-                                      : () => _handleRefundOrder(selectedOrder),
-                                  brandLookup: brandLookup,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    }
-
-                    // Vertical / portrait layout: detail pane is primary, left panel is burgered in Drawer
-                    return AnimatedSwitcher(
-                      duration: KkfcMotion.durScreen,
-                      switchInCurve: KkfcMotion.easeOut,
-                      switchOutCurve: KkfcMotion.easeIn,
-                      transitionBuilder: (child, animation) {
-                        if (MediaQuery.disableAnimationsOf(context)) {
-                          return child;
-                        }
-                        return FadeTransition(opacity: animation, child: child);
-                      },
-                      child: KeyedSubtree(
-                        key: ValueKey(
-                          state.isLoading
-                              ? 'loading-detail'
-                              : (selectedOrder?.id ?? 'empty-detail'),
-                        ),
-                        child: RecentOrderDetailPane(
-                          order: selectedOrder,
-                          isLoading: state.isLoading,
-                          showProceedToPayment: showProceedToPayment,
-                          showOutOfPaymentWindow: showOutOfPaymentWindow,
-                          showVoidOrder: showVoidOrder,
-                          onVoidOrder: selectedOrder == null
-                              ? null
-                              : () => _handleVoidOrder(selectedOrder),
-                          showCancelOrder: showCancelOrder,
-                          onCancelOrder: selectedOrder == null
-                              ? null
-                              : () => _handleCancelOrder(selectedOrder),
-                          showRefundOrder: showRefundOrder,
-                          onRefundOrder: selectedOrder == null
-                              ? null
-                              : () => _handleRefundOrder(selectedOrder),
-                          brandLookup: brandLookup,
-                          onOpenDrawer: () =>
-                              _scaffoldKey.currentState?.openDrawer(),
                         ),
                       ),
-                    );
+                    ],
+                  );
+                }
+
+                // Vertical / portrait layout: detail pane is primary, left panel is burgered in Drawer
+                return AnimatedSwitcher(
+                  duration: KkfcMotion.durScreen,
+                  switchInCurve: KkfcMotion.easeOut,
+                  switchOutCurve: KkfcMotion.easeIn,
+                  transitionBuilder: (child, animation) {
+                    if (MediaQuery.disableAnimationsOf(context)) {
+                      return child;
+                    }
+                    return FadeTransition(opacity: animation, child: child);
                   },
-                ),
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      state.isLoading
+                          ? 'loading-detail'
+                          : (selectedOrder?.id ?? 'empty-detail'),
+                    ),
+                    child: RecentOrderDetailPane(
+                      order: selectedOrder,
+                      isLoading: state.isLoading,
+                      showProceedToPayment: showProceedToPayment,
+                      showOutOfPaymentWindow: showOutOfPaymentWindow,
+                      showVoidOrder: showVoidOrder,
+                      onVoidOrder: selectedOrder == null
+                          ? null
+                          : () => _handleVoidOrder(selectedOrder),
+                      showCancelOrder: showCancelOrder,
+                      onCancelOrder: selectedOrder == null
+                          ? null
+                          : () => _handleCancelOrder(selectedOrder),
+                      showRefundOrder: showRefundOrder,
+                      onRefundOrder: selectedOrder == null
+                          ? null
+                          : () => _handleRefundOrder(selectedOrder),
+                      brandLookup: brandLookup,
+                      onOpenDrawer: () =>
+                          _scaffoldKey.currentState?.openDrawer(),
+                    ),
+                  ),
+                );
+              },
+            ),
           ],
         ),
       ),

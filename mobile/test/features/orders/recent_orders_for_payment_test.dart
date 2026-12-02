@@ -424,7 +424,9 @@ void main() {
 
         final adapter = _StubAdapter((options) {
           if (options.path == '/orders/unpaid/today') {
-            return _jsonResponse(200, {'data': [inWindowOrder]});
+            return _jsonResponse(200, {
+              'data': [inWindowOrder],
+            });
           }
           if (options.path == '/orders') {
             return _jsonResponse(200, {
@@ -465,7 +467,9 @@ void main() {
           closeTo(tester.getCenter(voidBtn).dy, 2.0),
         );
         expect(
-          find.byKey(const ValueKey('order-detail-out-of-payment-window-button')),
+          find.byKey(
+            const ValueKey('order-detail-out-of-payment-window-button'),
+          ),
           findsNothing,
         );
 

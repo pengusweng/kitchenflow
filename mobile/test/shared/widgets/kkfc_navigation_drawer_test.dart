@@ -183,7 +183,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Burger icon is on the left side of AppHeader
-        final burgerButton = find.byKey(const ValueKey('app-header-nav-button'));
+        final burgerButton = find.byKey(
+          const ValueKey('app-header-nav-button'),
+        );
         expect(burgerButton, findsOneWidget);
         expect(
           tester.getTopLeft(burgerButton).dx,

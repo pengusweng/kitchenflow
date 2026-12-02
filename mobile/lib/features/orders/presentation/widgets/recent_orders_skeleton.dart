@@ -185,11 +185,7 @@ class RecentOrderCardSkeleton extends StatelessWidget {
 /// Loading skeleton that mirrors the layout of [RecentOrderDetailPane]:
 /// hero header, metadata card, line items, and pinned footer.
 class RecentOrderDetailSkeleton extends StatefulWidget {
-  const RecentOrderDetailSkeleton({
-    super.key,
-    this.onBack,
-    this.onOpenDrawer,
-  });
+  const RecentOrderDetailSkeleton({super.key, this.onBack, this.onOpenDrawer});
 
   final VoidCallback? onBack;
   final VoidCallback? onOpenDrawer;

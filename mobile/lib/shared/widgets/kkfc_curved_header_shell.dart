@@ -136,7 +136,8 @@ class _KkfcCurvedHeaderShellState extends State<KkfcCurvedHeaderShell> {
   KkfcHeaderCollapseController? _internalController;
 
   KkfcHeaderCollapseController get _effectiveController =>
-      widget.controller ?? (_internalController ??= KkfcHeaderCollapseController());
+      widget.controller ??
+      (_internalController ??= KkfcHeaderCollapseController());
 
   @override
   void dispose() {

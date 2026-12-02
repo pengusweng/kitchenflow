@@ -361,10 +361,7 @@ class RecentOrderDetailPane extends StatelessWidget {
       );
     }
 
-    final openRowButtons = <Widget>[
-      ?destructiveAction,
-      ?paymentAction,
-    ];
+    final openRowButtons = <Widget>[?destructiveAction, ?paymentAction];
 
     return Container(
       key: const ValueKey('order-detail-pinned-footer'),

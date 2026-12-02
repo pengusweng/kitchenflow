@@ -375,7 +375,10 @@ class _RecentOrdersFilterBarState extends ConsumerState<RecentOrdersFilterBar> {
                   onTap: notifier.clearFilters,
                   borderRadius: BorderRadius.circular(KkfcRadius.sm),
                   child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 2.0),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 4.0,
+                      vertical: 2.0,
+                    ),
                     child: Text(
                       'Clear',
                       style: TextStyle(
