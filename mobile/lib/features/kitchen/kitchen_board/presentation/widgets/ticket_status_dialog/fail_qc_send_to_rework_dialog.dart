@@ -67,10 +67,9 @@ class _FailQcSendToReworkDialogState
   String? _errorMessage;
   bool _isSubmitting = false;
 
-  int get _maxPortion =>
-      widget.item != null && widget.item!.quantity > 0
-          ? widget.item!.quantity
-          : 99;
+  int get _maxPortion => widget.item != null && widget.item!.quantity > 0
+      ? widget.item!.quantity
+      : 99;
 
   @override
   void initState() {

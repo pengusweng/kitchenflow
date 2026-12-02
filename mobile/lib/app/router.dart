@@ -72,10 +72,7 @@ CustomTransitionPage<void> _buildWorkspacePage({
           end: const Offset(-0.04, 0.0),
         ).animate(secondaryCurved),
         child: ScaleTransition(
-          scale: Tween<double>(
-            begin: 1.0,
-            end: 0.985,
-          ).animate(secondaryCurved),
+          scale: Tween<double>(begin: 1.0, end: 0.985).animate(secondaryCurved),
           child: FadeTransition(
             opacity: Tween<double>(
               begin: 1.0,
@@ -175,10 +172,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.menu,
-        pageBuilder: (context, state) => _buildWorkspacePage(
-          key: state.pageKey,
-          child: const MenuScreen(),
-        ),
+        pageBuilder: (context, state) =>
+            _buildWorkspacePage(key: state.pageKey, child: const MenuScreen()),
       ),
       GoRoute(
         path: AppRoutes.mobileOrderFlow,

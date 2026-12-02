@@ -157,79 +157,82 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
             children: [
               SlideTransition(
                 position: _toolbarSlide,
-              child: FadeTransition(
-                opacity: _toolbarFade,
-                child: KitchenBoardToolbar(
-                  activeCount: boardState.activeCount,
-                  updatedAt: boardState.updatedAt,
-                  isRefreshing: boardState.isRefreshing || boardState.isLoading,
-                  isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
-                  readOnlyText: 'QC check and handover only',
-                  onRefresh: () =>
-                      ref.read(kitchenBoardProvider.notifier).refresh(),
+                child: FadeTransition(
+                  opacity: _toolbarFade,
+                  child: KitchenBoardToolbar(
+                    activeCount: boardState.activeCount,
+                    updatedAt: boardState.updatedAt,
+                    isRefreshing:
+                        boardState.isRefreshing || boardState.isLoading,
+                    isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
+                    readOnlyText: 'QC check and handover only',
+                    onRefresh: () =>
+                        ref.read(kitchenBoardProvider.notifier).refresh(),
+                  ),
                 ),
               ),
-            ),
-            AnimatedSwitcher(
-              duration: reduceMotion ? Duration.zero : KkfcMotion.durOverlay,
-              reverseDuration: reduceMotion
-                  ? Duration.zero
-                  : KkfcMotion.durExit,
-              switchInCurve: KkfcMotion.easeOut,
-              switchOutCurve: KkfcMotion.easeIn,
-              transitionBuilder: (child, animation) => SizeTransition(
-                sizeFactor: animation,
-                alignment: Alignment.topCenter,
-                child: FadeTransition(opacity: animation, child: child),
+              AnimatedSwitcher(
+                duration: reduceMotion ? Duration.zero : KkfcMotion.durOverlay,
+                reverseDuration: reduceMotion
+                    ? Duration.zero
+                    : KkfcMotion.durExit,
+                switchInCurve: KkfcMotion.easeOut,
+                switchOutCurve: KkfcMotion.easeIn,
+                transitionBuilder: (child, animation) => SizeTransition(
+                  sizeFactor: animation,
+                  alignment: Alignment.topCenter,
+                  child: FadeTransition(opacity: animation, child: child),
+                ),
+                child: boardState.errorMessage != null
+                    ? KitchenBoardErrorBanner(
+                        key: ValueKey(
+                          'error-banner-${boardState.errorMessage}',
+                        ),
+                        message: boardState.errorMessage!,
+                        onRetry: () =>
+                            ref.read(kitchenBoardProvider.notifier).refresh(),
+                      )
+                    : const SizedBox.shrink(),
               ),
-              child: boardState.errorMessage != null
-                  ? KitchenBoardErrorBanner(
-                      key: ValueKey('error-banner-${boardState.errorMessage}'),
-                      message: boardState.errorMessage!,
-                      onRetry: () =>
-                          ref.read(kitchenBoardProvider.notifier).refresh(),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Fluid organic wave landscape & precision contours from the KKFC design system
-                  const Positioned.fill(child: KkfcCanvasWaves()),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Fluid organic wave landscape & precision contours from the KKFC design system
+                    const Positioned.fill(child: KkfcCanvasWaves()),
 
-                  // Responsive KDS 4-lane board
-                  Positioned.fill(
-                    child: SlideTransition(
-                      position: _boardSlide,
-                      child: FadeTransition(
-                        opacity: _boardFade,
-                        child: KitchenBoardLanesView(
-                          state: boardState,
-                          userRole: userRole,
-                          canPassQc: userRole?.canPassQc ?? false,
-                          onTicketAction: (ticket) =>
-                              showKitchenTicketStatusDialog(
-                                context,
-                                ticket: ticket,
-                                imagePicker: widget.imagePicker,
-                                onPickImage: widget.onPickImage,
-                              ),
-                          onTicketDetails:
-                              widget.onTicketDetails ??
-                              (ticket) => showKitchenTicketStatusDialog(
-                                context,
-                                ticket: ticket,
-                                imagePicker: widget.imagePicker,
-                                onPickImage: widget.onPickImage,
-                              ),
+                    // Responsive KDS 4-lane board
+                    Positioned.fill(
+                      child: SlideTransition(
+                        position: _boardSlide,
+                        child: FadeTransition(
+                          opacity: _boardFade,
+                          child: KitchenBoardLanesView(
+                            state: boardState,
+                            userRole: userRole,
+                            canPassQc: userRole?.canPassQc ?? false,
+                            onTicketAction: (ticket) =>
+                                showKitchenTicketStatusDialog(
+                                  context,
+                                  ticket: ticket,
+                                  imagePicker: widget.imagePicker,
+                                  onPickImage: widget.onPickImage,
+                                ),
+                            onTicketDetails:
+                                widget.onTicketDetails ??
+                                (ticket) => showKitchenTicketStatusDialog(
+                                  context,
+                                  ticket: ticket,
+                                  imagePicker: widget.imagePicker,
+                                  onPickImage: widget.onPickImage,
+                                ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             ],
           ),
         ),

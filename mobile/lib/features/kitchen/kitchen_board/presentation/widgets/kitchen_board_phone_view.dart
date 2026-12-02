@@ -164,7 +164,11 @@ class _KitchenBoardPhoneViewState extends State<KitchenBoardPhoneView> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
-                    for (var i = 0; i < KitchenBoardLane.values.length; i++) ...[
+                    for (
+                      var i = 0;
+                      i < KitchenBoardLane.values.length;
+                      i++
+                    ) ...[
                       if (i > 0) const SizedBox(width: KkfcSpace.s4),
                       _buildBottomTab(
                         tabKey: _tabKeys[i],
