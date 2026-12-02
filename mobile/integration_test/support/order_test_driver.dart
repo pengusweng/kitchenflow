@@ -14,6 +14,7 @@ import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/widgets/cart_bar.dart';
 import 'package:mobile/features/new_order/presentation/widgets/item_customization_dialog.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
+import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/cart_panel/cart_panel.dart';
 import 'package:mobile/features/new_order/presentation/widgets/order_flow/order_details_step_view.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
@@ -66,8 +67,11 @@ Dio orderApi([String? token]) => Dio(
   ),
 );
 
-Finder orderMenuItem(String id) =>
-    find.byWidgetPredicate((w) => w is MenuItemCard && w.item.id == id);
+Finder orderMenuItem(String id) => find.byWidgetPredicate(
+  (w) =>
+      (w is MenuItemCard && w.item.id == id) ||
+      (w is MenuItemGridCard && w.item.id == id),
+);
 
 Future<void> addOrderMenuItem(WidgetTester tester, String itemId) async {
   await orderTap(tester, orderMenuItem(itemId));
@@ -154,7 +158,7 @@ Future<ProviderContainer> loginForOrders(WidgetTester tester) async {
 }
 
 /// Backend-only scenarios authenticate directly, without rendering unrelated UI.
-Future<(Dio, String)> loginForOrderApi() async {
+Future<Dio> loginForOrderApi() async {
   final api = orderApi();
   String? token;
   addTearDown(() async {
@@ -173,10 +177,7 @@ Future<(Dio, String)> loginForOrderApi() async {
   expect(response.statusCode, 200, reason: '${response.data}');
   token = response.data!['token'] as String;
   api.options.headers['Authorization'] = 'Bearer $token';
-  final brand = await api.get<Map<String, dynamic>>('/brands/$orderBrandId');
-  expect(brand.statusCode, 200, reason: '${brand.data}');
-  expect(brand.data!['brand_id'], orderBrandId);
-  return (api, (brand.data!['code'] as String).trim());
+  return api;
 }
 
 Dio authenticatedOrderApi(ProviderContainer container) {

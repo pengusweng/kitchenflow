@@ -11,7 +11,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 type AvailabilityFilterProps = {
   value: Filter;
   onChange: (availability: Filter) => void;
-  counts: Record<Filter, number>;
+  /** Undefined while loading or after a failed load. */
+  counts?: Record<Filter, number>;
 };
 
 export default function AvailabilityFilter({ value, onChange, counts }: AvailabilityFilterProps) {
@@ -23,7 +24,7 @@ export default function AvailabilityFilter({ value, onChange, counts }: Availabi
         <FilterChip
           key={filter.value}
           label={filter.label}
-          count={counts[filter.value]}
+          count={counts?.[filter.value]}
           selected={value === filter.value}
           onClick={() => onChange(filter.value)}
           pillId={pillId}

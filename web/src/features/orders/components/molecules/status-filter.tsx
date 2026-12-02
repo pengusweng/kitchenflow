@@ -13,7 +13,8 @@ const FILTERS: { value: OrderStatusFilter; label: string }[] = [
 type StatusFilterProps = {
   value: OrderStatusFilter;
   onChange: (status: OrderStatusFilter) => void;
-  counts: Record<OrderStatusFilter, number>;
+  /** Undefined while loading or after a failed load. */
+  counts?: Record<OrderStatusFilter, number>;
 };
 
 export default function StatusFilter({ value, onChange, counts }: StatusFilterProps) {
@@ -25,7 +26,7 @@ export default function StatusFilter({ value, onChange, counts }: StatusFilterPr
         <FilterChip
           key={filter.value}
           label={filter.label}
-          count={counts[filter.value]}
+          count={counts?.[filter.value]}
           selected={value === filter.value}
           onClick={() => onChange(filter.value)}
           pillId={pillId}

@@ -1,29 +1,21 @@
-import { cn } from "cn";
-import { CHANNEL_LABEL, CHANNEL_SHORT, type MenuItemChannel } from "../../utils/menu";
+import { Ban } from "lucide-react";
+import { CHANNEL_LABEL, type MenuItemChannel } from "../../utils/menu";
 
-// One tag per channel. A channel that's switched off is struck through on a
-// danger tint, so it reads as "off" without relying on the color alone.
+// Only the exceptions speak: an item sold everywhere says so quietly, and an
+// item switched off somewhere names those channels in words, with an icon so
+// it never relies on color. The detail dialog lists every channel.
 export default function ChannelTags({ channels }: { channels: MenuItemChannel[] }) {
+  const off = channels.filter((channel) => !channel.available);
+  if (off.length === 0) return <span className="text-ink-muted">All channels</span>;
+  if (off.length === channels.length)
+    return <span className="font-semibold text-danger-ink">Off on every channel</span>;
+
   return (
-    <ul aria-label="Channels" className="flex gap-1">
-      {channels.map(({ channel, available }) => {
-        const label = `${CHANNEL_LABEL[channel]}${available ? "" : ", off"}`;
-        return (
-          <li
-            key={channel}
-            title={label}
-            className={cn(
-              "inline-flex h-6 min-w-7 items-center justify-center rounded-sm border px-1.5 font-mono text-[0.6875rem] font-semibold tracking-[0.04em]",
-              available
-                ? "border-hairline text-ink-muted"
-                : "border-transparent bg-destructive/10 text-danger-ink line-through decoration-[1.5px]",
-            )}
-          >
-            <span aria-hidden="true">{CHANNEL_SHORT[channel]}</span>
-            <span className="sr-only">{label}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <span className="inline-flex items-baseline gap-1 text-danger-ink">
+      <Ban aria-hidden="true" className="size-3.5 shrink-0 self-center" strokeWidth={2.5} />
+      <span>
+        <span className="font-semibold">Off</span> on {off.map((channel) => CHANNEL_LABEL[channel.channel]).join(", ")}
+      </span>
+    </span>
   );
 }

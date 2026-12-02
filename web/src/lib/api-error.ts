@@ -5,6 +5,13 @@ const errorBodySchema = z.object({
   message: z.union([z.string(), z.array(z.string())]).optional(),
 });
 
+const FRAMEWORK_DEFAULTS = new Set(["Forbidden", "Forbidden resource", "Unauthorized", "Internal server error"]);
+
+const STATUS_TEXT: Record<number, string> = {
+  401: "Your session has expired. Please sign in again.",
+  403: "Your role doesn't have access to this.",
+};
+
 // A failed API response, keeping the backend's machine-readable `code`
 // (e.g. INVALID_PIN, USERNAME_ALREADY_EXISTS) so callers can react to it.
 export class ApiError extends Error {
@@ -23,10 +30,12 @@ export class ApiError extends Error {
     const body = errorBodySchema.safeParse(await response.json().catch(() => null));
     const message = body.success ? body.data.message : undefined;
     const retryAfter = Number(response.headers.get("Retry-After")) || undefined;
+    const text = Array.isArray(message) ? message.join(" ") : message;
     return new ApiError(
       response.status,
       body.success ? body.data.code : undefined,
-      (Array.isArray(message) ? message.join(" ") : message) || fallback,
+      // The framework's bare "Forbidden"/"Unauthorized" mean nothing to staff; say it plainly.
+      (text && !FRAMEWORK_DEFAULTS.has(text) ? text : STATUS_TEXT[response.status]) || fallback,
       retryAfter,
     );
   }

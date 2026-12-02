@@ -44,7 +44,7 @@ const checkerRoles = 'SUPERADMIN, SUPERVISOR, and KITCHEN_HEAD.';
 const ticketExample = {
   kitchen_ticket_id: '00000000-0000-4000-8000-000000000001',
   order_id: '00000000-0000-4000-8000-000000000002',
-  order_code: 'GC-00001',
+  order_code: 'ORD-00001',
   ticket_number: 'T-001',
   status: 'CHECKING',
   preparer_id: '00000000-0000-4000-8000-000000000003',
@@ -70,19 +70,16 @@ const attemptExample = {
 };
 const orderExample = {
   order_id: ticketExample.order_id,
-  order_code: 'GC-00001',
+  order_code: 'ORD-00001',
   order_date: '2026-11-04T00:00:00.000Z',
   order_number: 1,
-  brand_id: '00000000-0000-4000-8000-000000000007',
   created_by_id: ticketExample.created_by_id,
   order_channel: 'TAKEAWAY',
   merchant_store_reference: null,
   external_order_reference: null,
   table_reference: null,
   status: 'PREPARING',
-  payment_method: 'CASH',
   payment_status: 'PAID',
-  payment_reference: null,
   notes: null,
   cancelled_by_id: null,
   cancellation_reason: null,
@@ -263,48 +260,6 @@ export function RejectQcDocs() {
             completed_at: '2026-11-04T02:04:00.000Z',
           },
           rejections: [rejectionExample],
-        },
-      },
-    }),
-  );
-}
-export function CancelDocs() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Cancel an order and its kitchen ticket',
-      description: `Allowed roles: ${checkerRoles} Requires a nonblank cancellation reason. Cancels the order and its ticket in one transaction. Completed orders and handed-over tickets cannot be cancelled.`,
-    }),
-    ApiBody({
-      schema: {
-        type: 'object',
-        required: ['cancellation_reason'],
-        properties: {
-          cancellation_reason: { type: 'string', maxLength: 1000 },
-        },
-        example: { cancellation_reason: 'Customer requested cancellation.' },
-      },
-    }),
-    ApiResponse({
-      status: 200,
-      schema: {
-        example: {
-          order: {
-            ...orderExample,
-            status: 'CANCELLED',
-            cancelled_by_id: ticketExample.created_by_id,
-            cancellation_reason: 'Customer requested cancellation.',
-            cancelled_at: '2026-11-04T02:05:00.000Z',
-            kitchen_tickets_order: {
-              ...ticketExample,
-              status: 'CANCELLED',
-              cancelled_at: '2026-11-04T02:05:00.000Z',
-            },
-          },
-          ticket: {
-            ...ticketExample,
-            status: 'CANCELLED',
-            cancelled_at: '2026-11-04T02:05:00.000Z',
-          },
         },
       },
     }),

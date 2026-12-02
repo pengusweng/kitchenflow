@@ -29,7 +29,7 @@ class OrderDetailsChannelCard extends StatelessWidget {
       case MenuChannel.dineIn:
         return 'Table';
       case MenuChannel.takeaway:
-        return 'Pickup reference';
+        return 'Customer name';
       case MenuChannel.grabFood:
         return 'GrabFood reference';
       case MenuChannel.foodpanda:
@@ -42,7 +42,7 @@ class OrderDetailsChannelCard extends StatelessWidget {
       case MenuChannel.dineIn:
         return 'For example: Table 4';
       case MenuChannel.takeaway:
-        return 'For example: Counter #12';
+        return 'For example: Juan Dela Cruz';
       case MenuChannel.grabFood:
         return 'For example: GF-1042';
       case MenuChannel.foodpanda:
@@ -160,6 +160,20 @@ class OrderDetailsChannelCard extends StatelessWidget {
                 horizontal: 14,
                 vertical: 13,
               ),
+              suffixIcon: controller.text.isNotEmpty
+                  ? IconButton(
+                      key: const ValueKey('clear-table-reference-button'),
+                      icon: const Icon(
+                        Icons.cancel,
+                        size: 18.0,
+                        color: Color(0xFF76849A),
+                      ),
+                      onPressed: () {
+                        controller.clear();
+                        onChanged('');
+                      },
+                    )
+                  : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8.0),
                 borderSide: BorderSide(

@@ -3,11 +3,11 @@
 // single brand is picked and that column drops out.
 export const COL = {
   recipe: "",
-  brand: "xl:w-[20%]",
+  brand: "xl:w-[17%]",
   version: "xl:w-[9%]",
   updated: "xl:w-[16%]",
   status: "xl:w-[13%]",
-  view: "xl:w-[9%]",
+  view: "xl:w-[16%]",
 };
 
 export function columnCount(showBrand: boolean) {

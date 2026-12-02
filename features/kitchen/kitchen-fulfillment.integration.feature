@@ -17,28 +17,30 @@ Feature: Draft and kitchen fulfillment cancellation endpoints
       | hand-over |
 
   @IT-KFUL-001
-  Scenario: Cancel an order and kitchen ticket atomically and preserve retries
+  Scenario: Cancel an order and its kitchen ticket together
     Given a confirmed or preparing order with a cancellable kitchen ticket in PostgreSQL
-    When fulfillment cancellation is requested and then retried
-    Then both records are cancelled and the original actor reason and timestamps are preserved
+    When a supervisor cancels it through POST /orders/{id}/cancel with a padded reason
+    Then both records are cancelled with the supervisor, the trimmed reason and their timestamps
+    And a second cancellation returns 409 and changes neither record
 
   @IT-KFUL-002
-  Scenario: Reject cancellation through the wrong path or in a terminal state
-    Given a ticketed order sent to the draft endpoint or a completed order handed-over ticket or wrong-brand URL
+  Scenario: Reject cancelling a ticketed order without a reason or in a terminal state
+    Given a ticketed order without a reason, a handed-over ticket, or a completed order
     When cancellation is requested
-    Then the response is a conflict or not-found and both records remain unchanged
+    Then the response is 400 CANCELLATION_REASON_REQUIRED, 409 KITCHEN_TICKET_INVALID_STATUS or 409 ORDER_ALREADY_COMPLETED and both records remain unchanged
 
   @IT-KFUL-003
   Scenario: Roll back ticket cancellation if order cancellation fails
     Given a confirmed order and an injected order cancellation failure
-    When fulfillment cancellation is requested
+    When cancellation is requested
     Then neither record changes and a later retry succeeds
 
   @IT-KFUL-004
-  Scenario: Cancel drafts through orders and preserve retry details
+  Scenario: Cancel a draft on its own
     Given a draft order without a kitchen ticket
-    When fulfillment rejects it and the orders endpoint then cancels it
-    Then its ticket stays null and repeated cancellation returns the saved result
+    When a supervisor cancels it without a reason
+    Then it is cancelled by that supervisor and its ticket stays null
+    And a second cancellation returns 409 ORDER_ALREADY_CANCELLED and leaves it unchanged
 
   @IT-KFUL-005
   Scenario: Accept permitted roles and use the session actor
@@ -87,18 +89,6 @@ Feature: Draft and kitchen fulfillment cancellation endpoints
     Given a valid session and no handover images
     When handover is requested with no body or an empty object
     Then the service receives an absent image DTO and enforces delivery requirements
-
-  @IT-KFUL-013
-  Scenario: Validate fulfillment cancellation input
-    Given an invalid cancellation reason or a spoofed actor
-    When fulfillment cancellation is requested
-    Then the response is 400 before calling the service
-
-  @IT-KFUL-014
-  Scenario: Validate the cancellation brand UUID
-    Given a malformed brand UUID and an authenticated session
-    When fulfillment cancellation is requested
-    Then the response is 400 before calling the service
 
   @IT-KFUL-015
   Scenario: Complete the kitchen workflow through authenticated endpoints

@@ -6,13 +6,16 @@ import {
   createAuditSpy,
 } from '../../../../shared/testing/audit.testing';
 import { AuthService } from '../../../auth/auth.service';
-import { KitchenTicketChanges } from '../../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
+import { OrderFlowController } from '../../order-flow/order-flow.controller';
+import { OrderFlowService } from '../../order-flow/order-flow.service';
+import { AllOrdersController } from '../all-orders.controller';
 import { OrdersController } from '../orders.controller';
 import { OrdersService } from '../orders.service';
 
 const actorId = '11111111-1111-4111-8111-111111111111';
-const brandId = '22222222-2222-4222-8222-222222222222';
 const orderId = '33333333-3333-4333-8333-333333333333';
+const discountId = '44444444-4444-4444-8444-444444444444';
+const paymentId = '55555555-5555-4555-8555-555555555555';
 
 // Order DTO validation is covered by orders.http.spec.ts; this spec only
 // checks which audit rows each order action produces.
@@ -21,13 +24,16 @@ describe('Orders audit logging', () => {
   let url: string;
   let role: UserRole;
   const audit = createAuditSpy();
-  const orders = {
-    findAll: jest.fn(),
-    findOne: jest.fn(),
+  const orderFlow = {
     create: jest.fn(),
-    verify: jest.fn(),
     confirm: jest.fn(),
-    cancelDraft: jest.fn(),
+    cancel: jest.fn(),
+    pay: jest.fn(),
+    applyDiscount: jest.fn(),
+  };
+  const orders = {
+    findOverview: jest.fn(),
+    findOne: jest.fn(),
   };
   const auth = {
     validateSession: jest.fn(() =>
@@ -41,9 +47,9 @@ describe('Orders audit logging', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [OrdersController],
+      controllers: [OrderFlowController, OrdersController, AllOrdersController],
       providers: [
-        KitchenTicketChanges,
+        { provide: OrderFlowService, useValue: orderFlow },
         { provide: OrdersService, useValue: orders },
         { provide: AuthService, useValue: auth },
         ...auditPipelineProviders(audit),
@@ -53,7 +59,7 @@ describe('Orders audit logging', () => {
     app.useLogger(false);
     app.setGlobalPrefix('api');
     await app.listen(0);
-    url = `${await app.getUrl()}/api/brands/${brandId}/orders`;
+    url = `${await app.getUrl()}/api/orders`;
   });
 
   afterAll(async () => app.close());
@@ -61,6 +67,7 @@ describe('Orders audit logging', () => {
   beforeEach(() => {
     role = UserRole.CASHIER_STAFF;
     audit.create.mockClear().mockResolvedValue({});
+    for (const mock of Object.values(orderFlow)) mock.mockReset();
     for (const mock of Object.values(orders)) mock.mockReset();
   });
 
@@ -75,20 +82,25 @@ describe('Orders audit logging', () => {
     });
   }
 
-  it('IT-ORD-040: Given a cashier, When an order is created, verified, confirmed and a draft is cancelled, Then audit every action except the read-only verify', async () => {
-    orders.create.mockResolvedValue({ order_id: orderId });
-    orders.verify.mockResolvedValue({ order_id: orderId, valid: true });
-    orders.confirm.mockResolvedValue({ order_id: orderId });
-    orders.cancelDraft.mockResolvedValue({ order_id: orderId });
+  it('IT-ORD-040: Given a cashier and a supervisor, When an order is created, confirmed, discounted, paid and cancelled, Then audit each action against its record', async () => {
+    orderFlow.create.mockResolvedValue({ order_id: orderId });
+    orderFlow.confirm.mockResolvedValue({ order_id: orderId });
+    orderFlow.applyDiscount.mockResolvedValue({
+      order_discount_id: discountId,
+    });
+    orderFlow.pay.mockResolvedValue({ payment_id: paymentId });
+    orderFlow.cancel.mockResolvedValue({ order_id: orderId });
 
     const statuses = [
       (await call('POST')).status,
-      (await call('POST', `/${orderId}/verify`)).status,
       (await call('POST', `/${orderId}/confirm`)).status,
-      (await call('POST', `/${orderId}/cancel`)).status,
+      (await call('POST', `/${orderId}/discount`)).status,
+      (await call('POST', `/${orderId}/payment`)).status,
     ];
+    role = UserRole.SUPERVISOR;
+    statuses.push((await call('POST', `/${orderId}/cancel`)).status);
 
-    expect(statuses).toEqual([201, 200, 200, 200]);
+    expect(statuses).toEqual([201, 200, 201, 201, 200]);
     expect(audit.rows()).toEqual([
       expect.objectContaining({
         actor_id: actorId,
@@ -103,6 +115,18 @@ describe('Orders audit logging', () => {
         outcome: 'SUCCESS',
       }),
       expect.objectContaining({
+        action: 'ORDER_DISCOUNT_APPLIED',
+        entity_type: 'order_discounts',
+        entity_id: discountId,
+        outcome: 'SUCCESS',
+      }),
+      expect.objectContaining({
+        action: 'PAYMENT_CREATED',
+        entity_type: 'payments',
+        entity_id: paymentId,
+        outcome: 'SUCCESS',
+      }),
+      expect.objectContaining({
         action: 'ORDER_CANCELLED',
         entity_id: orderId,
         outcome: 'SUCCESS',
@@ -110,36 +134,36 @@ describe('Orders audit logging', () => {
     ]);
   });
 
-  it('IT-ORD-041: Given a duplicate platform order and a non-draft order, When they are created and confirmed, Then audit FAILED rows with the order codes', async () => {
-    orders.create.mockRejectedValue(
-      new ConflictException({ code: 'DUPLICATE_PLATFORM_ORDER' }),
+  it('IT-ORD-041: Given an order that is no longer a draft and one already paid, When they are confirmed and paid, Then audit FAILED rows with the conflict codes', async () => {
+    orderFlow.confirm.mockRejectedValue(
+      new ConflictException({ code: 'ORDER_NOT_CONFIRMABLE' }),
     );
-    orders.confirm.mockRejectedValue(
-      new ConflictException({ code: 'ORDER_NOT_DRAFT' }),
+    orderFlow.pay.mockRejectedValue(
+      new ConflictException({ code: 'ORDER_ALREADY_PAID' }),
     );
 
-    const created = await call('POST');
     const confirmed = await call('POST', `/${orderId}/confirm`);
+    const paid = await call('POST', `/${orderId}/payment`);
 
-    expect([created.status, confirmed.status]).toEqual([409, 409]);
+    expect([confirmed.status, paid.status]).toEqual([409, 409]);
     expect(audit.rows()).toEqual([
-      expect.objectContaining({
-        action: 'ORDER_CREATED',
-        entity_id: null,
-        outcome: 'FAILED',
-        reason: 'DUPLICATE_PLATFORM_ORDER',
-      }),
       expect.objectContaining({
         action: 'ORDER_CONFIRMED',
         entity_id: orderId,
         outcome: 'FAILED',
-        reason: 'ORDER_NOT_DRAFT',
+        reason: 'ORDER_NOT_CONFIRMABLE',
+      }),
+      expect.objectContaining({
+        action: 'PAYMENT_CREATED',
+        entity_id: null,
+        outcome: 'FAILED',
+        reason: 'ORDER_ALREADY_PAID',
       }),
     ]);
   });
 
   it('IT-ORD-042: Given kitchen staff and routine order reads, When orders are read and an order is created, Then only the role denial is audited', async () => {
-    orders.findAll.mockResolvedValue({ data: [], meta: {} });
+    orders.findOverview.mockResolvedValue({ data: [], meta: {} });
     orders.findOne.mockResolvedValue({ order_id: orderId });
 
     const list = await call('GET');
@@ -148,7 +172,7 @@ describe('Orders audit logging', () => {
     const create = await call('POST');
 
     expect([list.status, view.status, create.status]).toEqual([200, 200, 403]);
-    expect(orders.create).not.toHaveBeenCalled();
+    expect(orderFlow.create).not.toHaveBeenCalled();
     expect(audit.rows()).toEqual([
       expect.objectContaining({
         actor_id: actorId,

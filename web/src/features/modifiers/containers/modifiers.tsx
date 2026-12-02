@@ -1,5 +1,7 @@
 "use client";
 
+import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,8 @@ import { useCreateModifier, useSetModifierActive, useUpdateModifier } from "../h
 import { useModifier, useModifiers } from "../hooks/useModifiers";
 import { modifierStatusError } from "../utils/modifier-errors";
 import { MODIFIER_PAGE_SIZE, toModifier, toModifierUses, type Modifier, type StatusFilter } from "../utils/modifiers";
+import LoadError from "@/src/components/ui/molecules/load-error";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 // The shared catalog of add-ons ("Extra rice", "Oat milk"). Each menu item
 // picks which ones it offers and at what price; this page owns what they're
@@ -24,7 +28,7 @@ import { MODIFIER_PAGE_SIZE, toModifier, toModifierUses, type Modifier, type Sta
 export default function ModifiersPage() {
   const brands = useRecipeBrands();
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useUrlSearch();
   const [status, setStatus] = useState<StatusFilter | undefined>("active");
   const [brand, setBrand] = useState<string | undefined>();
   const search = useDebouncedValue(query.trim());
@@ -54,6 +58,9 @@ export default function ModifiersPage() {
   const [viewing, setViewing] = useState<Modifier | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [editFromRow, setEditFromRow] = useState(false);
+  const [deactivating, setDeactivating] = useState<Modifier | null>(null);
+  const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const detail = useModifier(viewing?.id ?? null);
   const shown =
@@ -67,6 +74,7 @@ export default function ModifiersPage() {
   const setActive = useSetModifierActive();
 
   function view(modifier: Modifier) {
+    setRowNotice(null);
     setActive.reset();
     setViewing(modifier);
     setModalOpen(true);
@@ -83,8 +91,11 @@ export default function ModifiersPage() {
   }
 
   const filtered = Boolean(query.trim() || brand || status !== "active");
-  let emptyMessage = filtered ? "No modifiers match these filters." : "No modifiers yet.";
-  if (modifiers.error) emptyMessage = modifiers.error.message;
+  let emptyMessage: React.ReactNode = filtered ? "No modifiers match these filters." : "No modifiers yet.";
+  if (modifiers.error)
+    emptyMessage = (
+      <LoadError message={modifiers.error.message} onRetry={() => modifiers.refetch()} retrying={modifiers.isRefetching} />
+    );
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -104,7 +115,7 @@ export default function ModifiersPage() {
         brands={brands.brands}
         brand={brand}
         onBrandChange={setBrand}
-        resultCount={total}
+        resultCount={modifiers.error ? undefined : total}
         onClear={
           filtered
             ? () => {
@@ -116,9 +127,23 @@ export default function ModifiersPage() {
         }
       />
 
+      <ActionNotice message={rowNotice} onDismiss={() => setRowNotice(null)} />
+
       <ModifiersTable
         modifiers={rows}
         onView={view}
+        onEdit={(modifier) => {
+          setActive.reset();
+          setRowNotice(null);
+          setViewing(modifier);
+          setEditFromRow(true);
+          setEditOpen(true);
+        }}
+        onDeactivate={(modifier) => {
+          setActive.reset();
+          setRowNotice(null);
+          setDeactivating(modifier);
+        }}
         loading={modifiers.isPending}
         refreshing={modifiers.isPlaceholderData}
         emptyMessage={emptyMessage}
@@ -135,6 +160,24 @@ export default function ModifiersPage() {
         }
       />
 
+      <DeactivateDialog
+        name={deactivating?.name ?? ""}
+        description="It will no longer be offered on menu items. You can reactivate it later."
+        open={deactivating !== null}
+        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+        pending={setActive.isPending}
+        error={setActive.error ? modifierStatusError(setActive.error, "deactivate") : null}
+        onConfirm={() => {
+          if (!deactivating) return;
+          setActive.mutate({ id: deactivating.id, active: false }, {
+            onSuccess: () => {
+              setRowNotice(`${deactivating.name} was deactivated.`);
+              setDeactivating(null);
+            },
+          });
+        }}
+      />
+
       <ModifierDetailModal
         modifier={shown}
         uses={uses}
@@ -144,6 +187,7 @@ export default function ModifiersPage() {
         brands={brands.brands}
         onEdit={() => {
           setModalOpen(false);
+          setEditFromRow(false);
           setEditOpen(true);
         }}
         onDeactivate={(target) => changeStatus(target, false)}
@@ -161,7 +205,7 @@ export default function ModifiersPage() {
         open={editOpen}
         onOpenChange={(open) => {
           setEditOpen(open);
-          if (!open) setModalOpen(true); // cancel goes back to the modifier's details
+          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the modifier's details
         }}
         onSubmit={async (payload) => {
           if (!shown) return;
@@ -171,7 +215,8 @@ export default function ModifiersPage() {
           });
           setViewing(toModifier(saved, shown.useCount));
           setEditOpen(false);
-          setModalOpen(true); // the details show what was saved
+          if (editFromRow) setRowNotice(`${shown.name} was updated.`);
+          else setModalOpen(true); // the details show what was saved
         }}
       />
 

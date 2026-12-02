@@ -141,14 +141,13 @@ void main() {
         await tester.pumpWidget(buildAvailabilityTestWidget());
         await tester.pumpAndSettle();
 
-        // 1. Mirrors menu_screen.dart brand picker (CurrentMenuCard)
+        // 1. Mirrors menu_screen.dart brand picker (CurrentMenuCard in compact mode)
         expect(find.byType(CurrentMenuCard), findsOneWidget);
-        expect(find.text('Current menu'), findsOneWidget);
         expect(find.text('Gamcheon · Dine-in'), findsOneWidget);
 
         // 2. Mirrors menu_screen.dart's search bar (CatalogSearchBar)
         expect(find.byType(CatalogSearchBar), findsOneWidget);
-        expect(find.widgetWithText(TextField, 'Search'), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
 
         // 3. Category filters MUST NOT be included (no category filter chips like "All", "Sets", "Snacks")
         expect(find.widgetWithText(ActionChip, 'All'), findsNothing);

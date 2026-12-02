@@ -6,14 +6,18 @@ import 'package:flutter/services.dart';
 class KkfcScaffold extends StatelessWidget {
   const KkfcScaffold({
     super.key,
+    this.scaffoldKey,
     this.appBar,
     required this.body,
     this.bottomBar,
+    this.drawer,
   });
 
+  final GlobalKey<ScaffoldState>? scaffoldKey;
   final PreferredSizeWidget? appBar;
   final Widget body;
   final Widget? bottomBar;
+  final Widget? drawer;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +32,9 @@ class KkfcScaffold extends StatelessWidget {
         systemNavigationBarIconBrightness: iconBrightness,
       ),
       child: Scaffold(
+        key: scaffoldKey,
         appBar: appBar,
+        drawer: drawer,
         // The AppBar already clears the status bar, so pad the top only when there isn't one.
         body: SafeArea(
           top: appBar == null,

@@ -19,7 +19,7 @@ export function ThemeToggle({ className, style }: { className?: string; style?: 
       onClick={toggle}
       className={cn(
         // A 44px-tall hit area around the 28px switch.
-        "group grid h-11 cursor-pointer place-items-center rounded-full px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "group grid h-11 cursor-pointer place-items-center rounded-full px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary",
         className,
       )}
       style={style}

@@ -15,9 +15,9 @@ export default function OrderTimeline({ order }: { order: OrderDetail }) {
 
   return (
     <section aria-labelledby="order-history-heading" className="mt-6">
-      <h4 id="order-history-heading" className="mb-1 text-sm font-semibold text-ink">
+      <h3 id="order-history-heading" className="mb-1 text-sm font-semibold text-ink">
         History
-      </h4>
+      </h3>
 
       <ol className="border-t border-hairline pt-3">
         {events.map((event, index) => {

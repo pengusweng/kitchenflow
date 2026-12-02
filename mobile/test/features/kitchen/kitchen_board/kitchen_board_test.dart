@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/app/theme/theme.dart';
 import 'package:mobile/app/theme/tokens.dart';
+import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/core/auth/token_store.dart';
 import 'package:mobile/core/config/app_config.dart';
 import 'package:mobile/core/models/user_role.dart';
@@ -19,7 +20,6 @@ import 'package:mobile/features/kitchen/kitchen_board/data/repositories/kitchen_
 import 'package:mobile/features/kitchen/kitchen_board/data/seed/sample_kitchen_board_tickets.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/pages/kitchen_board_screen.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/cancel_kitchen_ticket_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/fail_qc_send_to_rework_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/handed_over_success_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_handover_photo_card.dart';
@@ -210,15 +210,6 @@ class _FakeKitchenBoardRepository extends KitchenBoardRepository {
     if (photos != null) {
       handedOverPhotos[kitchenTicketId] = photos;
     }
-  }
-
-  @override
-  Future<void> cancelTicket({
-    required String brandId,
-    required String orderId,
-    required String reason,
-  }) async {
-    cancelledTickets.add((brandId: brandId, orderId: orderId, reason: reason));
   }
 }
 
@@ -550,6 +541,7 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
+          dioProvider.overrideWithValue(dio),
           kitchenBoardRepositoryProvider.overrideWithValue(repo),
           initialRoleProvider.overrideWithValue(UserRole.kitchenHead),
           authRepositoryProvider.overrideWithValue(_FakeAuthRepository()),
@@ -559,6 +551,18 @@ void main() {
         unawaited(streamController.close());
         container.dispose();
       });
+
+      // Helper to wait for asynchronous SSE stream processing without fragile timing
+      Future<KitchenBoardState> waitForState(
+        bool Function(KitchenBoardState) predicate,
+      ) async {
+        for (var i = 0; i < 50; i++) {
+          final state = container.read(kitchenBoardProvider);
+          if (predicate(state)) return state;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        return container.read(kitchenBoardProvider);
+      }
 
       // Trigger initial build & stream subscription
       container.read(kitchenBoardProvider);
@@ -574,9 +578,10 @@ void main() {
           ),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      var boardState = container.read(kitchenBoardProvider);
+      var boardState = await waitForState(
+        (s) => !s.isLoading && s.tickets.isNotEmpty,
+      );
       expect(boardState.isLoading, isFalse);
       expect(boardState.tickets, hasLength(1));
       expect(boardState.tickets.first.data.ticketNumber, 'T-016');
@@ -593,9 +598,12 @@ void main() {
           ),
         ),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
 
-      boardState = container.read(kitchenBoardProvider);
+      boardState = await waitForState(
+        (s) =>
+            s.tickets.length == 2 &&
+            s.tickets.first.lane == KitchenBoardLane.preparing,
+      );
       expect(boardState.tickets, hasLength(2));
       expect(boardState.tickets[0].lane, KitchenBoardLane.preparing);
       expect(boardState.tickets[1].data.ticketNumber, 'T-017');
@@ -849,7 +857,7 @@ void main() {
       expect(formData.files.first.value.contentType?.mimeType, 'image/jpeg');
     });
 
-    test('UT-MOB-KITCHEN-017 fetchOrder sends GET /api/brands/{brandId}/orders/{orderId} and returns order data', () async {
+    test('UT-MOB-KITCHEN-017 fetchOrder sends GET /api/orders/{orderId} and returns order data', () async {
       const brandId = '00000000-0000-4000-8000-000000000001';
       const orderId = '00000000-0000-4000-8000-000000000115';
       final adapter = _RecordingAdapter(
@@ -872,7 +880,7 @@ void main() {
       expect(adapter.requests.first.method, 'GET');
       expect(
         adapter.requests.first.uri.toString(),
-        'http://localhost:3000/api/brands/$brandId/orders/$orderId',
+        'http://localhost:3000/api/orders/$orderId',
       );
       expect(order, isNotNull);
       expect(order!['order_channel'], 'DINE_IN');
@@ -1387,15 +1395,30 @@ void main() {
       expect(UserRole.manager.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.superadmin.isKitchenReadOnlyExceptQc, isFalse);
 
-      // Supervisor can ONLY change ticket status for QC check
+      // Supervisor can change ticket status for QC check and handover
       expect(
         UserRole.supervisor.canChangeTicketStatus(isQcCheck: true),
         isTrue,
       );
       expect(
+        UserRole.supervisor.canChangeTicketStatus(
+          isQcCheck: false,
+          isHandover: true,
+        ),
+        isTrue,
+      );
+      expect(
+        UserRole.supervisor.canChangeTicketStatus(
+          isQcCheck: false,
+          isHandover: false,
+        ),
+        isFalse,
+      );
+      expect(
         UserRole.supervisor.canChangeTicketStatus(isQcCheck: false),
         isFalse,
       );
+      expect(UserRole.supervisor.canHandover, isTrue);
 
       // Kitchen Head and Manager can change status across all lanes
       expect(
@@ -1421,7 +1444,7 @@ void main() {
     });
 
     testWidgets(
-      'WT-MOB-KITCHEN-008 Supervisor is in read-only mode for Queued, Preparing, and Ready tickets, but can execute QC check',
+      'WT-MOB-KITCHEN-008 Supervisor is in read-only mode for Queued and Preparing tickets, but can execute QC check and handover Ready tickets',
       (tester) async {
         final queuedTicket = sampleKitchenBoardTickets[0]; // T-016 (Queued)
         final preparingTicket =
@@ -1452,7 +1475,7 @@ void main() {
           find.byKey(const ValueKey('kitchen-board-readonly-badge')),
           findsOneWidget,
         );
-        expect(find.text('Read-only (QC Check only)'), findsOneWidget);
+        expect(find.text('QC check and handover only'), findsOneWidget);
 
         // 1. Queued Ticket (T-016): Action button is disabled
         final queuedCard = find.byKey(
@@ -1480,13 +1503,7 @@ void main() {
           tester.widget<FilledButton>(queuedDialogAction).onPressed,
           isNull,
         );
-        final queuedDialogCancel = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-        );
-        expect(
-          tester.widget<OutlinedButton>(queuedDialogCancel).onPressed,
-          isNull,
-        );
+        expect(find.text('Cancel ticket'), findsNothing);
 
         // Close dialog
         await tester.tap(
@@ -1504,7 +1521,7 @@ void main() {
         );
         expect(tester.widget<FilledButton>(preparingAction).onPressed, isNull);
 
-        // 3. Ready Ticket (T-014): Action button is disabled, Details button is available
+        // 3. Ready Ticket (T-014): Action button is enabled for Supervisor
         final readyCard = find.byKey(
           const ValueKey('kitchen-ticket-card-T-014'),
         );
@@ -1512,22 +1529,26 @@ void main() {
           of: readyCard,
           matching: find.byType(FilledButton),
         );
-        expect(tester.widget<FilledButton>(readyAction).onPressed, isNull);
-
-        final readyDetails = find.descendant(
-          of: readyCard,
-          matching: find.text('Details'),
+        expect(tester.widget<FilledButton>(readyAction).onPressed, isNotNull);
+        expect(
+          find.descendant(of: readyCard, matching: find.text('Hand over')),
+          findsOneWidget,
         );
-        expect(readyDetails, findsOneWidget);
-        await tester.ensureVisible(readyDetails);
-        await tester.tap(readyDetails);
+
+        await tester.ensureVisible(readyAction);
+        await tester.tap(readyAction);
         await tester.pumpAndSettle();
 
         expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        final handoverConfirm = find.byKey(
-          const ValueKey('kitchen-ticket-handover-confirm-button'),
+        expect(find.byType(KitchenTicketHandoverView), findsOneWidget);
+        expect(
+          tester
+              .widget<KitchenTicketHandoverView>(
+                find.byType(KitchenTicketHandoverView),
+              )
+              .isActionEnabled,
+          isTrue,
         );
-        expect(tester.widget<FilledButton>(handoverConfirm).onPressed, isNull);
 
         await tester.tap(
           find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
@@ -1569,7 +1590,7 @@ void main() {
       },
     );
 
-    test('UT-MOB-KITCHEN-022 KitchenBoardNotifier rejects status transitions for supervisor except QC', () async {
+    test('UT-MOB-KITCHEN-022 KitchenBoardNotifier rejects status transitions for supervisor except QC and handover', () async {
       final repo = _FakeKitchenBoardRepository(
         () async => sampleKitchenBoardTickets,
       );
@@ -1586,11 +1607,14 @@ void main() {
 
       final notifier = container.read(kitchenBoardProvider.notifier);
 
-      // Non-QC actions are rejected (return false)
+      // Non-QC and non-handover actions are rejected (return false)
       expect(await notifier.acknowledgeTicket('any-id'), isFalse);
       expect(await notifier.prepareTicket('any-id'), isFalse);
       expect(await notifier.sendToQc('any-id'), isFalse);
-      expect(await notifier.handOverTicket('any-id'), isFalse);
+
+      // Handover is allowed for supervisor
+      expect(await notifier.handOverTicket('any-id'), isTrue);
+      expect(repo.handedOverTicketIds, contains('any-id'));
 
       // QC pass and reject are allowed for supervisor
       expect(
@@ -2615,10 +2639,24 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      Future<void> waitForRefresh() async {
+        final settled = Completer<void>();
+        final subscription = container.listen(kitchenBoardProvider, (_, next) {
+          if (!next.isLoading && !next.isRefreshing && !settled.isCompleted) {
+            settled.complete();
+          }
+        }, fireImmediately: true);
+        try {
+          await settled.future;
+        } finally {
+          subscription.close();
+        }
+      }
+
       // 1. Initial build loads the first ticket set
       final initial = container.read(kitchenBoardProvider);
       expect(initial.isLoading, isTrue);
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 1);
       expect(container.read(kitchenBoardProvider).tickets.length, 1);
       expect(
@@ -2631,7 +2669,7 @@ void main() {
 
       // 3. User logs in (sessionTokenProvider receives a new token)
       container.read(sessionTokenProvider.notifier).setToken('new-user-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
 
       // 4. Kitchen board automatically refreshed tickets
       expect(repo.fetchCount, 2);
@@ -2645,7 +2683,7 @@ void main() {
       container
           .read(sessionTokenProvider.notifier)
           .setToken('kitchen-head-token');
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await waitForRefresh();
       expect(repo.fetchCount, 3);
       expect(container.read(kitchenBoardProvider).tickets.length, 3);
     });
@@ -2806,176 +2844,53 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-KITCHEN-021 Queued ticket popup renders Cancel ticket button below Acknowledge and opens static CancelKitchenTicketDialog (max 200 chars)',
+      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist in KDS popup for any role',
       (tester) async {
         final repo = _FakeKitchenBoardRepository(
           () async => sampleKitchenBoardTickets,
         );
 
-        await pumpBoard(tester, repository: repo);
+        for (final role in [
+          UserRole.kitchenStaff,
+          UserRole.kitchenHead,
+          UserRole.supervisor,
+          UserRole.superadmin,
+        ]) {
+          await pumpBoard(tester, repository: repo, role: role);
 
-        // 1. Ticket cards on the board do NOT show 'Cancel ticket' directly
-        final queuedCard = find.byKey(
-          const ValueKey('kitchen-ticket-card-T-016'),
-        );
-        expect(queuedCard, findsOneWidget);
-        expect(find.text('Cancel ticket'), findsNothing);
+          final queuedCard = find.byKey(
+            const ValueKey('kitchen-ticket-card-T-016'),
+          );
+          expect(queuedCard, findsOneWidget);
 
-        final cardAcknowledgeButton = find.descendant(
-          of: queuedCard,
-          matching: find.widgetWithText(FilledButton, 'Acknowledge'),
-        );
-        expect(cardAcknowledgeButton, findsOneWidget);
+          final trigger = role == UserRole.supervisor
+              ? find.descendant(of: queuedCard, matching: find.text('Details'))
+              : find.descendant(
+                  of: queuedCard,
+                  matching: find.widgetWithText(FilledButton, 'Acknowledge'),
+                );
+          await tester.tap(trigger);
+          await tester.pumpAndSettle();
 
-        // 2. Opening the queued ticket status popup shows 'Cancel ticket' below 'Acknowledge'
-        await tester.tap(cardAcknowledgeButton);
-        await tester.pumpAndSettle();
+          expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
+          expect(
+            find.byKey(
+              const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
+            ),
+            findsNothing,
+          );
+          expect(find.text('Cancel ticket'), findsNothing);
 
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        final dialogAckButton = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-action-button'),
-        );
-        final dialogCancelButton = find.byKey(
-          const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-        );
-        expect(dialogAckButton, findsOneWidget);
-        expect(dialogCancelButton, findsOneWidget);
-        expect(
-          find.descendant(
-            of: dialogCancelButton,
-            matching: find.text('Cancel ticket'),
-          ),
-          findsOneWidget,
-        );
-
-        final dialogAckRect = tester.getRect(dialogAckButton);
-        final dialogCancelRect = tester.getRect(dialogCancelButton);
-        expect(
-          dialogCancelRect.top,
-          greaterThanOrEqualTo(dialogAckRect.bottom),
-        );
-
-        // 3. Clicking 'Cancel ticket' inside the popup opens CancelKitchenTicketDialog
-        await tester.tap(dialogCancelButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(CancelKitchenTicketDialog), findsOneWidget);
-        expect(find.text('Cancel ticket T-016'), findsOneWidget);
-        expect(find.text('Cancellation reason'), findsOneWidget);
-        expect(find.text('0/200'), findsOneWidget);
-
-        final reasonFieldFinder = find.byKey(
-          const ValueKey('cancel-ticket-reason-field'),
-        );
-        expect(reasonFieldFinder, findsOneWidget);
-        expect(tester.widget<TextField>(reasonFieldFinder).maxLength, 200);
-
-        final submitButtonFinder = find.byKey(
-          const ValueKey('cancel-ticket-submit-button'),
-        );
-        expect(submitButtonFinder, findsOneWidget);
-        expect(find.text('Submit'), findsOneWidget);
-
-        // 4. Clicking Submit with empty reason displays validation banner
-        await tester.tap(submitButtonFinder);
-        await tester.pumpAndSettle();
-
-        expect(
-          find.byKey(const ValueKey('cancel-ticket-error-banner')),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Enter a cancellation reason (up to 200 characters).'),
-          findsOneWidget,
-        );
-        expect(find.byType(CancelKitchenTicketDialog), findsOneWidget);
-
-        // 5. Entering a reason updates character count and clicking Submit closes both popups and cancels ticket via API
-        await tester.enterText(
-          reasonFieldFinder,
-          'Customer requested cancellation',
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('31/200'), findsOneWidget);
-
-        await tester.tap(submitButtonFinder);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(CancelKitchenTicketDialog), findsNothing);
-        expect(find.byType(KitchenTicketStatusDialog), findsNothing);
-        expect(repo.cancelledTickets.length, 1);
-        expect(
-          repo.cancelledTickets.first.reason,
-          'Customer requested cancellation',
-        );
-        expect(
-          repo.cancelledTickets.first.orderId,
-          sampleKitchenBoardTickets.first.orderId,
-        );
-        // Cancelled ticket is removed from the board
-        expect(
-          find.byKey(const ValueKey('kitchen-ticket-card-T-016')),
-          findsNothing,
-        );
+          await tester.tap(
+            find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
+          );
+          await tester.pumpAndSettle();
+        }
       },
     );
 
     testWidgets(
-      'WT-MOB-KITCHEN-022 Cancel ticket button does NOT exist when user role is kitchen staff, but exists for allowed roles (kitchen head, supervisor, manager, superadmin)',
-      (tester) async {
-        final repo = _FakeKitchenBoardRepository(
-          () async => sampleKitchenBoardTickets,
-        );
-
-        // 1. Kitchen Staff: Cancel ticket button must NOT exist in the queued popup
-        await pumpBoard(tester, repository: repo, role: UserRole.kitchenStaff);
-
-        final queuedCard = find.byKey(
-          const ValueKey('kitchen-ticket-card-T-016'),
-        );
-        expect(queuedCard, findsOneWidget);
-
-        final cardAckButton = find.descendant(
-          of: queuedCard,
-          matching: find.widgetWithText(FilledButton, 'Acknowledge'),
-        );
-        await tester.tap(cardAckButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-          ),
-          findsNothing,
-        );
-        expect(find.text('Cancel ticket'), findsNothing);
-
-        // Close popup
-        await tester.tap(
-          find.byKey(const ValueKey('kitchen-ticket-dialog-close-button')),
-        );
-        await tester.pumpAndSettle();
-
-        // 2. Kitchen Head: Cancel ticket button MUST exist
-        await pumpBoard(tester, repository: repo, role: UserRole.kitchenHead);
-
-        await tester.tap(cardAckButton);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
-        expect(
-          find.byKey(
-            const ValueKey('kitchen-ticket-dialog-cancel-ticket-button'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text('Cancel ticket'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'WT-MOB-KITCHEN-023 Rework UI flow: card layout, Preparing lane priority, rework dialog with 200 char placeholder, and returning to QC displays rework note',
+      'WT-MOB-KITCHEN-023 Rework UI flow: card layout, Preparing lane priority, rework dialog without rework notes, and returning to QC',
       (tester) async {
         final reworkTicket = sampleKitchenBoardTickets[1].copyWith(
           rawStatus: 'REWORKING',
@@ -3070,22 +2985,14 @@ void main() {
         expect(find.text('REWORK'), findsOneWidget);
         expect(find.text('T-015'), findsAtLeast(1));
 
-        // Card 1: Rework info and notes
+        // Card 1: Rework info
         expect(find.text(' · returned from QC'), findsOneWidget);
         expect(find.text('Reason'), findsOneWidget);
         expect(find.text('Rice portion short; plate again'), findsAtLeast(1));
-        expect(find.text('Rework notes (optional)'), findsOneWidget);
-
-        // TextField has placeholder: "e.g. Replated with a full portion." and 200 char limit
-        final notesFieldFinder = find.byKey(
-          const ValueKey('rework-notes-input-field'),
-        );
-        expect(notesFieldFinder, findsOneWidget);
-        final textFieldWidget = tester.widget<TextField>(notesFieldFinder);
-        expect(textFieldWidget.maxLength, 200);
+        expect(find.text('Rework notes (optional)'), findsNothing);
         expect(
-          textFieldWidget.decoration?.hintText,
-          'e.g. Replated with a full portion.',
+          find.byKey(const ValueKey('rework-notes-input-field')),
+          findsNothing,
         );
 
         // Card 2: Items on this ticket
@@ -3105,22 +3012,12 @@ void main() {
         expect(reworkDoneButton, findsOneWidget);
         expect(find.text('Rework done · return to QC'), findsOneWidget);
 
-        // 4. Fill rework note and click "Rework done · return to QC"
-        await tester.enterText(
-          notesFieldFinder,
-          'Replated with a full portion.',
-        );
-        await tester.pumpAndSettle();
-
+        // 4. Click "Rework done · return to QC"
         currentTickets = [
           reworkTicket.copyWith(
             rawStatus: 'FOR_CHECKING',
             lane: KitchenBoardLane.qcCheck,
-            reworkNotes: 'Replated with a full portion.',
-            data: reworkTicket.data.copyWith(
-              status: KkfcStatus.checking,
-              reworkNotes: 'Replated with a full portion.',
-            ),
+            data: reworkTicket.data.copyWith(status: KkfcStatus.checking),
           ),
         ];
 
@@ -3130,7 +3027,7 @@ void main() {
         // Popup closed
         expect(find.byType(KitchenTicketStatusDialog), findsNothing);
 
-        // 5. Ticket is now in QC check lane and displays rework note on the card
+        // 5. Ticket is now in QC check lane and does NOT display rework note box
         final qcLaneCard = find.byKey(
           const ValueKey('kitchen-ticket-card-T-015'),
         );
@@ -3142,19 +3039,10 @@ void main() {
               const ValueKey('kitchen-ticket-rework-note-box'),
             ),
           ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: qcLaneCard,
-            matching: find.textContaining(
-              'Rework note: Replated with a full portion.',
-            ),
-          ),
-          findsOneWidget,
+          findsNothing,
         );
 
-        // 6. Opening the QC modal displays the rework note banner
+        // 6. Opening the QC modal does NOT display rework note banner
         final qcCardButton = find.descendant(
           of: qcLaneCard,
           matching: find.widgetWithText(FilledButton, 'QC check'),
@@ -3166,16 +3054,7 @@ void main() {
         expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
         expect(
           find.byKey(const ValueKey('qc-dialog-rework-note-banner')),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('qc-dialog-rework-note-banner')),
-            matching: find.textContaining(
-              'Rework note: Replated with a full portion.',
-            ),
-          ),
-          findsOneWidget,
+          findsNothing,
         );
       },
     );
@@ -3329,6 +3208,59 @@ void main() {
           const ValueKey('kitchen-ticket-card-T-014'),
         );
         expect(readyCard, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-KITCHEN-032 Supervisor can complete handover flow for ready takeaway ticket',
+      (tester) async {
+        final readyTakeawayTicket = sampleKitchenBoardTickets[2].copyWith(
+          kitchenTicketId: 'sup-handover-test-id',
+          data: sampleKitchenBoardTickets[2].data.copyWith(
+            ticketNumber: 'T-088',
+            channel: 'Takeaway',
+          ),
+        );
+
+        final repo = _FakeKitchenBoardRepository(
+          () async => [readyTakeawayTicket],
+        );
+
+        await pumpBoard(tester, repository: repo, role: UserRole.supervisor);
+
+        final card = find.byKey(const ValueKey('kitchen-ticket-card-T-088'));
+        expect(card, findsOneWidget);
+
+        final handOverButton = find.descendant(
+          of: card,
+          matching: find.widgetWithText(FilledButton, 'Hand over'),
+        );
+        expect(
+          tester.widget<FilledButton>(handOverButton).onPressed,
+          isNotNull,
+        );
+
+        await tester.ensureVisible(handOverButton);
+        await tester.tap(handOverButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KitchenTicketStatusDialog), findsOneWidget);
+
+        await tester.tap(find.text('All 2 items match the ticket'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cutlery, napkins and condiments included'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Packaging sealed'));
+        await tester.pumpAndSettle();
+
+        final confirmButton = find.byKey(
+          const ValueKey('kitchen-ticket-handover-confirm-button'),
+        );
+        expect(tester.widget<FilledButton>(confirmButton).onPressed, isNotNull);
+        await tester.tap(confirmButton);
+        await tester.pumpAndSettle();
+
+        expect(repo.handedOverTicketIds, contains('sup-handover-test-id'));
       },
     );
   });
