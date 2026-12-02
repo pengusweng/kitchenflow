@@ -120,6 +120,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     }
 
     final ord = order!;
+    final isCompact = MediaQuery.sizeOf(context).width < 600.0;
+    final horizontalPadding = isCompact ? KkfcSpace.s16 : KkfcSpace.s24;
 
     return Container(
       decoration: BoxDecoration(
@@ -150,12 +152,15 @@ class RecentOrderDetailPane extends StatelessWidget {
           // 2. Scrollable Body
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(KkfcSpace.s24),
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: isCompact ? KkfcSpace.s20 : KkfcSpace.s24,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Order Hero Header
-                  _buildHeroHeader(ord),
+                  _buildHeroHeader(ord, isCompact: isCompact),
 
                   const SizedBox(height: KkfcSpace.s20),
 
@@ -375,10 +380,14 @@ class RecentOrderDetailPane extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KkfcSpace.s24,
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width < 600.0
+                ? KkfcSpace.s16
+                : KkfcSpace.s24,
             KkfcSpace.s20,
-            KkfcSpace.s24,
+            MediaQuery.sizeOf(context).width < 600.0
+                ? KkfcSpace.s16
+                : KkfcSpace.s24,
             KkfcSpace.s24,
           ),
           child: Column(
@@ -457,7 +466,7 @@ class RecentOrderDetailPane extends StatelessWidget {
               onPressed: onOpenDrawer,
               icon: const Icon(Icons.menu, color: KkfcColors.ink, size: 22.0),
               label: const Text(
-                'Orders',
+                'Order list',
                 style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
                   fontSize: KkfcTextSizes.textSm,
@@ -484,7 +493,8 @@ class RecentOrderDetailPane extends StatelessWidget {
     );
   }
 
-  Widget _buildHeroHeader(RecentOrder order) {
+  Widget _buildHeroHeader(RecentOrder order, {bool isCompact = false}) {
+    final titleFontSize = isCompact ? 22.0 : 26.0;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -495,9 +505,9 @@ class RecentOrderDetailPane extends StatelessWidget {
             children: [
               Text(
                 'Order ${order.orderCode}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: KkfcFonts.ibmPlexSans,
-                  fontSize: 26.0,
+                  fontSize: titleFontSize,
                   fontWeight: FontWeight.w700,
                   color: KkfcColors.ink,
                   letterSpacing: -0.5,
@@ -516,13 +526,14 @@ class RecentOrderDetailPane extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(width: KkfcSpace.s12),
 
         // Right: Grand Total
         Text(
           formatPeso(order.totalCentavos),
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: KkfcFonts.ibmPlexSans,
-            fontSize: 26.0,
+            fontSize: titleFontSize,
             fontWeight: FontWeight.w700,
             color: KkfcColors.ink,
             letterSpacing: -0.5,

@@ -83,6 +83,7 @@ List<KkfcNavSection> kkfcNavSectionsForRole(UserRole? role) {
     );
   }
 
+  final canAccessAvailability = role?.canAccessAvailability ?? true;
   final kitchenDestinations = <KkfcNavDestination>[
     if (canAccessKitchen)
       const KkfcNavDestination(
@@ -92,18 +93,21 @@ List<KkfcNavSection> kkfcNavSectionsForRole(UserRole? role) {
         route: AppRoutes.kitchenTickets,
         matchPrefixes: [AppRoutes.kitchenTickets],
       ),
-    const KkfcNavDestination(
-      id: 'availability',
-      label: 'Availability',
-      icon: Icons.ramen_dining_outlined,
-      route: AppRoutes.availability,
-      matchPrefixes: [AppRoutes.availability],
-    ),
+    if (canAccessAvailability)
+      const KkfcNavDestination(
+        id: 'availability',
+        label: 'Availability',
+        icon: Icons.ramen_dining_outlined,
+        route: AppRoutes.availability,
+        matchPrefixes: [AppRoutes.availability],
+      ),
   ];
 
-  sections.add(
-    KkfcNavSection(title: 'KITCHEN', destinations: kitchenDestinations),
-  );
+  if (kitchenDestinations.isNotEmpty) {
+    sections.add(
+      KkfcNavSection(title: 'KITCHEN', destinations: kitchenDestinations),
+    );
+  }
 
   return sections;
 }

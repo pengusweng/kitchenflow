@@ -59,7 +59,7 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-NAV-002 Cashier Staff sees POS and Availability but not Kitchen Board',
+      'WT-MOB-NAV-002 Cashier Staff sees POS only and not Kitchen Board or Availability',
       (tester) async {
         final container = ProviderContainer(
           overrides: [
@@ -81,9 +81,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(find.text('POINT OF SALE'), findsOneWidget);
         expect(find.text('Menu'), findsOneWidget);
         expect(find.text('Orders'), findsOneWidget);
-        expect(find.text('Availability'), findsOneWidget);
+        expect(find.text('KITCHEN'), findsNothing);
+        expect(find.text('Availability'), findsNothing);
         expect(find.text('Kitchen Board'), findsNothing);
         expect(find.text('Cashier Staff'), findsOneWidget);
         expect(find.text('Point of Sale'), findsOneWidget);

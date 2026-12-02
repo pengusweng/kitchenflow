@@ -281,7 +281,7 @@ class _RecentOrderDetailSkeletonState extends State<RecentOrderDetailSkeleton>
                               color: KkfcColors.ink,
                               size: 22.0,
                             ),
-                            label: const Text('Orders'),
+                            label: const Text('Order list'),
                             style: TextButton.styleFrom(
                               foregroundColor: KkfcColors.ink,
                             ),

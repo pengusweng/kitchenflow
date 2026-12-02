@@ -293,55 +293,74 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         horizontal: KkfcSpace.s8,
                         vertical: KkfcSpace.s8,
                       ),
-                      child: Row(
+                      child: Stack(
+                        alignment: Alignment.center,
                         children: [
-                          TextButton.icon(
-                            key: const ValueKey(
-                              'checkout-receipt-drawer-button',
-                            ),
-                            onPressed: () =>
-                                _scaffoldKey.currentState?.openDrawer(),
-                            icon: const Icon(
-                              Icons.menu,
-                              color: Colors.white,
-                              size: 22.0,
-                            ),
-                            label: const Text(
-                              'Receipt',
-                              style: TextStyle(
-                                fontFamily: KkfcFonts.ibmPlexSans,
-                                fontSize: KkfcTextSizes.textSm,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              TextButton.icon(
+                                key: const ValueKey(
+                                  'checkout-receipt-drawer-button',
+                                ),
+                                onPressed: () =>
+                                    _scaffoldKey.currentState?.openDrawer(),
+                                icon: const Icon(
+                                  Icons.menu,
+                                  color: Colors.white,
+                                  size: 22.0,
+                                ),
+                                label: const Text(
+                                  'Receipt',
+                                  style: TextStyle(
+                                    fontFamily: KkfcFonts.ibmPlexSans,
+                                    fontSize: KkfcTextSizes.textSm,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: KkfcSpace.s8,
+                                    vertical: KkfcSpace.s8,
+                                  ),
+                                ),
                               ),
-                            ),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              orderLabel,
-                              textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontFamily: KkfcFonts.ibmPlexSans,
-                                fontSize: KkfcTextSizes.textBase,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                              IconButton(
+                                key: const ValueKey(
+                                  'checkout-vertical-back-button',
+                                ),
+                                tooltip: 'Back to Recent Orders',
+                                onPressed: _handleBack,
+                                icon: const Icon(
+                                  Icons.arrow_back,
+                                  color: Colors.white,
+                                  size: 20.0,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          IconButton(
-                            key: const ValueKey(
-                              'checkout-vertical-back-button',
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 100.0,
                             ),
-                            tooltip: 'Back to Recent Orders',
-                            onPressed: _handleBack,
-                            icon: const Icon(
-                              Icons.arrow_back,
-                              color: Colors.white,
-                              size: 20.0,
+                            child: IgnorePointer(
+                              child: Text(
+                                orderLabel,
+                                key: const ValueKey(
+                                  'checkout-header-order-label',
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontFamily: KkfcFonts.ibmPlexSans,
+                                  fontSize: KkfcTextSizes.textBase,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ),
                         ],

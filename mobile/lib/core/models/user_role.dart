@@ -55,6 +55,10 @@ enum UserRole {
   /// Whether this role is allowed to open the kitchen board page.
   bool get canAccessKitchenBoard => isKitchen || this == UserRole.superadmin;
 
+  /// Whether this role is allowed to open the availability screen.
+  /// Cashier staff cannot access availability management.
+  bool get canAccessAvailability => this != UserRole.cashierStaff;
+
   /// Whether this role is allowed to open POS pages (menu, orders, etc.).
   bool get canAccessPos => !isKitchen || this == UserRole.supervisor;
 

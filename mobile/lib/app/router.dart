@@ -130,6 +130,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           return AppRoutes.menu;
         }
 
+        // Cashier staff must never access the availability screen.
+        if (state.matchedLocation == AppRoutes.availability &&
+            role != null &&
+            !role.canAccessAvailability) {
+          return AppRoutes.menu;
+        }
+
         // Only supervisors and superadmins may access the cancel order screen.
         if (state.matchedLocation == AppRoutes.cancelOrder &&
             role != null &&

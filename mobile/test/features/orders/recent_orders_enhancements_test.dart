@@ -122,6 +122,10 @@ void main() {
           const ValueKey('recent-orders-drawer-button'),
         );
         expect(burgerButton, findsOneWidget);
+        expect(
+          find.descendant(of: burgerButton, matching: find.text('Order list')),
+          findsOneWidget,
+        );
 
         // Tap burger button to open drawer containing the left panel
         await tester.tap(burgerButton);

@@ -6,6 +6,7 @@ import 'package:mobile/app/routes.dart';
 import 'package:mobile/core/models/user_role.dart';
 import 'package:mobile/features/auth/presentation/pages/login_screen.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
+import 'package:mobile/features/availability/presentation/pages/kitchen_availability_screen.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/pages/kitchen_board_screen.dart';
 import 'package:mobile/features/new_order/presentation/pages/menu_screen.dart';
 import 'package:mobile/features/orders/cancel/presentation/pages/cancel_order_screen.dart';
@@ -216,6 +217,41 @@ void main() {
           AppRoutes.cancelOrder,
         );
         expect(find.byType(CancelOrderScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('Availability route gating', () {
+    testWidgets(
+      'WT-MOB-ROUTE-010 cashier staff navigating to availability is redirected to menu',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            initialTokenProvider.overrideWithValue('mock-cashier-token'),
+            initialRoleProvider.overrideWithValue(UserRole.cashierStaff),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(container: container, child: const App()),
+        );
+        await tester.pumpAndSettle();
+
+        container.read(routerProvider).go(AppRoutes.availability);
+        await tester.pumpAndSettle();
+
+        expect(
+          container
+              .read(routerProvider)
+              .routeInformationProvider
+              .value
+              .uri
+              .path,
+          AppRoutes.menu,
+        );
+        expect(find.byType(KitchenAvailabilityScreen), findsNothing);
+        expect(find.byType(MenuScreen), findsOneWidget);
       },
     );
   });

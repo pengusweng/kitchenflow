@@ -174,6 +174,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
             : null);
 
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final isPhone = screenWidth < 600.0;
     final isVeryNarrow = screenWidth < 360.0;
     final showCenteredLogo = channelWidget == null;
 
@@ -244,13 +245,17 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
       ],
     );
 
+    final showRoleChip = trailing == null && !isPhone && effectiveRole.isNotEmpty;
+    final hasRightContentBeforeLogout =
+        (actions?.isNotEmpty ?? false) || trailing != null || showRoleChip;
+
     final rightSection = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         ...?actions,
         if (trailing != null)
           trailing!
-        else if (effectiveRole.isNotEmpty)
+        else if (showRoleChip)
           Flexible(
             child: AppHeaderRoleChip(
               role: effectiveRole,
@@ -259,11 +264,12 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
             ),
           ),
         if (showLogout) ...[
-          SizedBox(
-            width: isCompact
-                ? (isVeryNarrow ? KkfcSpace.s2 : KkfcSpace.s4)
-                : KkfcSpace.s8,
-          ),
+          if (hasRightContentBeforeLogout)
+            SizedBox(
+              width: isCompact
+                  ? (isVeryNarrow ? KkfcSpace.s2 : KkfcSpace.s4)
+                  : KkfcSpace.s8,
+            ),
           LogoutButton(color: Colors.white, compact: isCompact),
         ],
       ],

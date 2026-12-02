@@ -12,6 +12,58 @@ class RecentOrderMetadataCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final statusRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.schedule_outlined,
+          size: 16.0,
+          color: KkfcColors.ink3,
+        ),
+        const SizedBox(width: KkfcSpace.s8),
+        Flexible(
+          child: Text(
+            order.statusLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textSm,
+              fontWeight: FontWeight.w500,
+              color: KkfcColors.ink,
+            ),
+          ),
+        ),
+        const SizedBox(width: KkfcSpace.s8),
+        _buildPaymentBadge(order),
+      ],
+    );
+
+    final channelRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.storefront_outlined,
+          size: 16.0,
+          color: KkfcColors.ink3,
+        ),
+        const SizedBox(width: KkfcSpace.s8),
+        Flexible(
+          child: Text(
+            'Channel: ${order.channel}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: KkfcFonts.ibmPlexSans,
+              fontSize: KkfcTextSizes.textSm,
+              fontWeight: FontWeight.w500,
+              color: KkfcColors.ink,
+            ),
+          ),
+        ),
+      ],
+    );
+
     return Container(
       padding: const EdgeInsets.all(KkfcSpace.s16),
       decoration: BoxDecoration(
@@ -19,66 +71,26 @@ class RecentOrderMetadataCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(KkfcRadius.md),
         border: Border.all(color: KkfcColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isCompact = constraints.maxWidth < 400.0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Left: Status & Payment Badge
-              Expanded(
-                child: Row(
+              if (isCompact) ...[
+                statusRow,
+                const SizedBox(height: KkfcSpace.s12),
+                channelRow,
+              ] else
+                Row(
                   children: [
-                    const Icon(
-                      Icons.schedule_outlined,
-                      size: 16.0,
-                      color: KkfcColors.ink3,
-                    ),
-                    const SizedBox(width: KkfcSpace.s8),
-                    Flexible(
-                      child: Text(
-                        order.statusLabel,
-                        style: const TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: KkfcTextSizes.textSm,
-                          fontWeight: FontWeight.w500,
-                          color: KkfcColors.ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: KkfcSpace.s8),
-                    _buildPaymentBadge(order),
+                    // Left: Status & Payment Badge
+                    Expanded(child: statusRow),
+                    const SizedBox(width: KkfcSpace.s16),
+                    // Right: Channel
+                    Expanded(child: channelRow),
                   ],
                 ),
-              ),
-
-              const SizedBox(width: KkfcSpace.s16),
-
-              // Right: Channel
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.storefront_outlined,
-                      size: 16.0,
-                      color: KkfcColors.ink3,
-                    ),
-                    const SizedBox(width: KkfcSpace.s8),
-                    Expanded(
-                      child: Text(
-                        'Channel: ${order.channel}',
-                        style: const TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: KkfcTextSizes.textSm,
-                          fontWeight: FontWeight.w500,
-                          color: KkfcColors.ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
           if (order.effectiveLastActionAt != null) ...[
             const SizedBox(height: KkfcSpace.s12),
             Row(
@@ -128,7 +140,9 @@ class RecentOrderMetadataCard extends StatelessWidget {
               ),
             ),
           ],
-        ],
+            ],
+          );
+        },
       ),
     );
   }
