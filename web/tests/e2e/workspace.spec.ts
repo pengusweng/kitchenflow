@@ -127,7 +127,7 @@ test.describe("Workspace across web roles", () => {
     expect(await segmentShares(chart)).toEqual([30, 60, 10]);
     await expect(chart).toHaveAccessibleName(/In QC 1 \(100%\)/);
     expect(await segmentShares(chart)).toEqual([100]);
-    await expect(page.getByText("No active kitchen tickets.")).toBeVisible();
+    await expect(page.getByText("No open tickets. The line is clear.")).toBeVisible();
     await expect(chart).toHaveCount(0);
     await expect(page.getByText("Live", { exact: true })).toHaveCount(0);
   });
