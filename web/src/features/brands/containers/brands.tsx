@@ -1,16 +1,18 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import BrandDetailModal from "../components/organisms/brand-detail-modal";
 import BrandsFilterBar from "../components/organisms/brands-filter-bar";
 import BrandsTable from "../components/organisms/brands-table";
-import CreateBrandModal from "../components/organisms/create-brand-modal";
-import EditBrandModal from "../components/organisms/edit-brand-modal";
+
+const BrandDetailModal = dynamic(() => import("../components/organisms/brand-detail-modal"), { ssr: false });
+const CreateBrandModal = dynamic(() => import("../components/organisms/create-brand-modal"), { ssr: false });
+const EditBrandModal = dynamic(() => import("../components/organisms/edit-brand-modal"), { ssr: false });
 import { BRANDS_PAGE_SIZE, useBrands } from "../hooks/useBrands";
 import { useDeactivateBrand } from "../hooks/useDeactivateBrand";
 import { toBrand, type Brand, type BrandStatusFilter } from "../utils/brands";
@@ -23,6 +25,8 @@ export default function BrandsPage() {
   const [status, setStatus] = useState<BrandStatusFilter>("all");
   const search = useDebouncedValue(query.trim());
   const [creating, setCreating] = useState(false);
+  const [createMounted, setCreateMounted] = useState(false);
+  if (creating && !createMounted) setCreateMounted(true);
 
   const [viewing, setViewing] = useState<Brand | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,49 +118,55 @@ export default function BrandsPage() {
         }
       />
 
-      <BrandDetailModal
-        brand={viewing}
-        open={modalOpen}
-        onOpenChange={(open) => {
-          setModalOpen(open);
-          if (!open) resetError();
-        }}
-        onDeactivate={(brand) => deactivate(brand)}
-        onEdit={() => {
-          resetError();
-          setModalOpen(false);
-          setEditFromRow(false);
-          setEditOpen(true);
-        }}
-        error={deactivateError}
-      />
+      {viewing || modalOpen ? (
+        <BrandDetailModal
+          brand={viewing}
+          open={modalOpen}
+          onOpenChange={(open) => {
+            setModalOpen(open);
+            if (!open) resetError();
+          }}
+          onDeactivate={(brand) => deactivate(brand)}
+          onEdit={() => {
+            resetError();
+            setModalOpen(false);
+            setEditFromRow(false);
+            setEditOpen(true);
+          }}
+          error={deactivateError}
+        />
+      ) : null}
 
-      <EditBrandModal
-        brand={viewing}
-        open={editOpen}
-        onOpenChange={(open) => {
-          setEditOpen(open);
-          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the brand details it came from
-        }}
-        onSaved={(brand) => {
-          const saved = toBrand(brand);
-          setViewing(saved);
-          setEditOpen(false);
-          if (editFromRow) setRowNotice(`${saved.name} was updated.`);
-          else setModalOpen(true);
-        }}
-      />
+      {viewing || editOpen ? (
+        <EditBrandModal
+          brand={viewing}
+          open={editOpen}
+          onOpenChange={(open) => {
+            setEditOpen(open);
+            if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the brand details it came from
+          }}
+          onSaved={(brand) => {
+            const saved = toBrand(brand);
+            setViewing(saved);
+            setEditOpen(false);
+            if (editFromRow) setRowNotice(`${saved.name} was updated.`);
+            else setModalOpen(true);
+          }}
+        />
+      ) : null}
 
-      <CreateBrandModal
-        open={creating}
-        onOpenChange={setCreating}
-        onCreated={(brand) => {
-          // Confirm by opening the new brand's details.
-          setCreating(false);
-          setViewing(toBrand(brand));
-          setModalOpen(true);
-        }}
-      />
+      {createMounted ? (
+        <CreateBrandModal
+          open={creating}
+          onOpenChange={setCreating}
+          onCreated={(brand) => {
+            // Confirm by opening the new brand's details.
+            setCreating(false);
+            setViewing(toBrand(brand));
+            setModalOpen(true);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

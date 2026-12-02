@@ -1,6 +1,6 @@
 "use client";
 
-import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import dynamic from "next/dynamic";
 import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -9,11 +9,13 @@ import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useRecipeBrands } from "@/src/features/recipes/hooks/useRecipeBrands";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import CreateModifierModal from "../components/organisms/create-modifier-modal";
-import EditModifierModal from "../components/organisms/edit-modifier-modal";
-import ModifierDetailModal from "../components/organisms/modifier-detail-modal";
 import ModifiersFilterBar from "../components/organisms/modifiers-filter-bar";
 import ModifiersTable from "../components/organisms/modifiers-table";
+
+const DeactivateDialog = dynamic(() => import("@/src/components/ui/molecules/deactivate-dialog"), { ssr: false });
+const CreateModifierModal = dynamic(() => import("../components/organisms/create-modifier-modal"), { ssr: false });
+const EditModifierModal = dynamic(() => import("../components/organisms/edit-modifier-modal"), { ssr: false });
+const ModifierDetailModal = dynamic(() => import("../components/organisms/modifier-detail-modal"), { ssr: false });
 import { useCreateModifier, useSetModifierActive, useUpdateModifier } from "../hooks/useModifierMutations";
 import { useModifier, useModifiers } from "../hooks/useModifiers";
 import { modifierStatusError } from "../utils/modifier-errors";
@@ -160,76 +162,84 @@ export default function ModifiersPage() {
         }
       />
 
-      <DeactivateDialog
-        name={deactivating?.name ?? ""}
-        description="It will no longer be offered on menu items. You can reactivate it later."
-        open={deactivating !== null}
-        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
-        pending={setActive.isPending}
-        error={setActive.error ? modifierStatusError(setActive.error, "deactivate") : null}
-        onConfirm={() => {
-          if (!deactivating) return;
-          setActive.mutate({ id: deactivating.id, active: false }, {
-            onSuccess: () => {
-              setRowNotice(`${deactivating.name} was deactivated.`);
-              setDeactivating(null);
-            },
-          });
-        }}
-      />
+      {deactivating !== null ? (
+        <DeactivateDialog
+          name={deactivating?.name ?? ""}
+          description="It will no longer be offered on menu items. You can reactivate it later."
+          open={deactivating !== null}
+          onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+          pending={setActive.isPending}
+          error={setActive.error ? modifierStatusError(setActive.error, "deactivate") : null}
+          onConfirm={() => {
+            if (!deactivating) return;
+            setActive.mutate({ id: deactivating.id, active: false }, {
+              onSuccess: () => {
+                setRowNotice(`${deactivating.name} was deactivated.`);
+                setDeactivating(null);
+              },
+            });
+          }}
+        />
+      ) : null}
 
-      <ModifierDetailModal
-        modifier={shown}
-        uses={uses}
-        usesError={detail.error?.message}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        brands={brands.brands}
-        onEdit={() => {
-          setModalOpen(false);
-          setEditFromRow(false);
-          setEditOpen(true);
-        }}
-        onDeactivate={(target) => changeStatus(target, false)}
-        onReactivate={(target) => changeStatus(target, true)}
-        pending={setActive.isPending}
-        actionError={
-          setActive.error
-            ? modifierStatusError(setActive.error, setActive.variables?.active ? "reactivate" : "deactivate")
-            : undefined
-        }
-      />
+      {shown || modalOpen ? (
+        <ModifierDetailModal
+          modifier={shown}
+          uses={uses}
+          usesError={detail.error?.message}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          brands={brands.brands}
+          onEdit={() => {
+            setModalOpen(false);
+            setEditFromRow(false);
+            setEditOpen(true);
+          }}
+          onDeactivate={(target) => changeStatus(target, false)}
+          onReactivate={(target) => changeStatus(target, true)}
+          pending={setActive.isPending}
+          actionError={
+            setActive.error
+              ? modifierStatusError(setActive.error, setActive.variables?.active ? "reactivate" : "deactivate")
+              : undefined
+          }
+        />
+      ) : null}
 
-      <EditModifierModal
-        modifier={shown}
-        open={editOpen}
-        onOpenChange={(open) => {
-          setEditOpen(open);
-          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the modifier's details
-        }}
-        onSubmit={async (payload) => {
-          if (!shown) return;
-          const saved = await updateModifier.mutateAsync({
-            id: shown.id,
-            payload,
-          });
-          setViewing(toModifier(saved, shown.useCount));
-          setEditOpen(false);
-          if (editFromRow) setRowNotice(`${shown.name} was updated.`);
-          else setModalOpen(true); // the details show what was saved
-        }}
-      />
+      {shown || editOpen ? (
+        <EditModifierModal
+          modifier={shown}
+          open={editOpen}
+          onOpenChange={(open) => {
+            setEditOpen(open);
+            if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the modifier's details
+          }}
+          onSubmit={async (payload) => {
+            if (!shown) return;
+            const saved = await updateModifier.mutateAsync({
+              id: shown.id,
+              payload,
+            });
+            setViewing(toModifier(saved, shown.useCount));
+            setEditOpen(false);
+            if (editFromRow) setRowNotice(`${shown.name} was updated.`);
+            else setModalOpen(true); // the details show what was saved
+          }}
+        />
+      ) : null}
 
-      <CreateModifierModal
-        open={creating}
-        onOpenChange={setCreating}
-        onSubmit={async (payload) => {
-          const created = await createModifier.mutateAsync(payload);
-          // Confirm by opening the new modifier's details.
-          setCreating(false);
-          view(toModifier(created));
-        }}
-      />
+      {creating ? (
+        <CreateModifierModal
+          open={creating}
+          onOpenChange={setCreating}
+          onSubmit={async (payload) => {
+            const created = await createModifier.mutateAsync(payload);
+            // Confirm by opening the new modifier's details.
+            setCreating(false);
+            view(toModifier(created));
+          }}
+        />
+      ) : null}
     </section>
   );
 }

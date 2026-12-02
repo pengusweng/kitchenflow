@@ -1,7 +1,9 @@
 "use client";
 
-import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import dynamic from "next/dynamic";
 import ActionNotice from "@/src/components/ui/molecules/action-notice";
+
+const DeactivateDialog = dynamic(() => import("@/src/components/ui/molecules/deactivate-dialog"), { ssr: false });
 import { useSetRecipeActive } from "../hooks/useRecipeMutations";
 import { recipeStatusError } from "../utils/recipe-errors";
 import type { Recipe } from "../utils/recipes";
@@ -130,23 +132,25 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
       />
 
       <ActionNotice message={rowNotice} onDismiss={() => setRowNotice(null)} />
-      <DeactivateDialog
-        name={deactivating?.name ?? ""}
-        description="No menu item can be linked to it while it's inactive, and it can't be edited. You can reactivate it later."
-        open={deactivating !== null}
-        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
-        pending={setActive.isPending}
-        error={setActive.error ? recipeStatusError(setActive.error, "deactivate") : null}
-        onConfirm={() => {
-          if (!deactivating) return;
-          setActive.mutate(false, {
-            onSuccess: () => {
-              setRowNotice(`${deactivating.name} was deactivated.`);
-              setDeactivating(null);
-            },
-          });
-        }}
-      />
+      {deactivating !== null ? (
+        <DeactivateDialog
+          name={deactivating?.name ?? ""}
+          description="No menu item can be linked to it while it's inactive, and it can't be edited. You can reactivate it later."
+          open={deactivating !== null}
+          onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+          pending={setActive.isPending}
+          error={setActive.error ? recipeStatusError(setActive.error, "deactivate") : null}
+          onConfirm={() => {
+            if (!deactivating) return;
+            setActive.mutate(false, {
+              onSuccess: () => {
+                setRowNotice(`${deactivating.name} was deactivated.`);
+                setDeactivating(null);
+              },
+            });
+          }}
+        />
+      ) : null}
 
       <RecipesTable
         recipes={rows}

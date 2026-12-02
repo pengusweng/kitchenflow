@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { CircleAlert, RotateCcw } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -10,9 +11,10 @@ import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 import { replaceSearchParams } from "@/src/lib/search-params";
 import { nextSort } from "@/src/lib/table-sort";
-import PaymentDetailModal from "../components/organisms/payment-detail-modal";
 import PaymentsFilterBar from "../components/organisms/payments-filter-bar";
 import PaymentsTable from "../components/organisms/payments-table";
+
+const PaymentDetailModal = dynamic(() => import("../components/organisms/payment-detail-modal"), { ssr: false });
 import { usePaidOrder, usePayments } from "../hooks/usePayments";
 import {
   PAYMENT_KINDS,
@@ -208,14 +210,16 @@ export default function PaymentsPage() {
         }
       />
 
-      <PaymentDetailModal
-        payment={viewing}
-        order={order.data ?? null}
-        error={order.error?.message ?? null}
-        onRetry={() => order.refetch()}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-      />
+      {viewing || modalOpen ? (
+        <PaymentDetailModal
+          payment={viewing}
+          order={order.data ?? null}
+          error={order.error?.message ?? null}
+          onRetry={() => order.refetch()}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+        />
+      ) : null}
     </section>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import DeactivateDialog from "@/src/components/ui/molecules/deactivate-dialog";
+import dynamic from "next/dynamic";
 import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
@@ -11,11 +11,13 @@ import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useRecipeBrands } from "@/src/features/recipes/hooks/useRecipeBrands";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import CreateMenuItemModal from "../components/organisms/create-menu-item-modal";
-import EditMenuItemModal from "../components/organisms/edit-menu-item-modal";
 import MenuFilterBar from "../components/organisms/menu-filter-bar";
-import MenuItemDetailModal from "../components/organisms/menu-item-detail-modal";
 import MenuTable from "../components/organisms/menu-table";
+
+const DeactivateDialog = dynamic(() => import("@/src/components/ui/molecules/deactivate-dialog"), { ssr: false });
+const CreateMenuItemModal = dynamic(() => import("../components/organisms/create-menu-item-modal"), { ssr: false });
+const EditMenuItemModal = dynamic(() => import("../components/organisms/edit-menu-item-modal"), { ssr: false });
+const MenuItemDetailModal = dynamic(() => import("../components/organisms/menu-item-detail-modal"), { ssr: false });
 import { useMenu } from "../hooks/useMenu";
 import {
   useCreateMenuItem,
@@ -266,76 +268,84 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         }
       />
 
-      <DeactivateDialog
-        name={deactivating?.name ?? ""}
-        description="It will stop selling and become unavailable. You can reactivate it later."
-        open={deactivating !== null}
-        onOpenChange={(open) => { if (!open) setDeactivating(null); }}
-        pending={setItemActive.isPending}
-        error={setItemActive.error ? menuActionError(setItemActive.error, "deactivate") : null}
-        onConfirm={() => {
-          if (!deactivating) return;
-          setItemActive.mutate({ id: deactivating.id, active: false }, {
-            onSuccess: () => {
-              setRowNotice(`${deactivating.name} was deactivated.`);
-              setDeactivating(null);
-            },
-          });
-        }}
-      />
+      {deactivating !== null ? (
+        <DeactivateDialog
+          name={deactivating?.name ?? ""}
+          description="It will stop selling and become unavailable. You can reactivate it later."
+          open={deactivating !== null}
+          onOpenChange={(open) => { if (!open) setDeactivating(null); }}
+          pending={setItemActive.isPending}
+          error={setItemActive.error ? menuActionError(setItemActive.error, "deactivate") : null}
+          onConfirm={() => {
+            if (!deactivating) return;
+            setItemActive.mutate({ id: deactivating.id, active: false }, {
+              onSuccess: () => {
+                setRowNotice(`${deactivating.name} was deactivated.`);
+                setDeactivating(null);
+              },
+            });
+          }}
+        />
+      ) : null}
 
-      <MenuItemDetailModal
-        item={viewing}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        onAvailabilityChange={setItemAvailability}
-        canManage={canManage}
-        busy={setItemActive.isPending}
-        error={detailError}
-        onEdit={() => {
-          setModalOpen(false);
-          setEditFromRow(false);
-          setEditOpen(true);
-        }}
-        onDeactivate={(target) => changeStatus(target, false)}
-        onReactivate={(target) => changeStatus(target, true)}
-      />
+      {viewing || modalOpen ? (
+        <MenuItemDetailModal
+          item={viewing}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          onAvailabilityChange={setItemAvailability}
+          canManage={canManage}
+          busy={setItemActive.isPending}
+          error={detailError}
+          onEdit={() => {
+            setModalOpen(false);
+            setEditFromRow(false);
+            setEditOpen(true);
+          }}
+          onDeactivate={(target) => changeStatus(target, false)}
+          onReactivate={(target) => changeStatus(target, true)}
+        />
+      ) : null}
 
       {canManage ? (
         <>
-          <EditMenuItemModal
-            item={viewing}
-            open={editOpen}
-            onOpenChange={(open) => {
-              setEditOpen(open);
-              if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the item's details
-            }}
-            onSubmit={async (values, photo) => {
-              if (!viewing) return;
-              const saved = await updateItem.mutateAsync({
-                item: viewing,
-                values,
-                photo,
-              });
-              setViewing(toMenuItem(saved, brandFor));
-              setEditOpen(false);
-              if (editFromRow) setRowNotice(`${viewing.name} was updated.`);
-              else setModalOpen(true); // the details show what was saved
-            }}
-          />
+          {viewing || editOpen ? (
+            <EditMenuItemModal
+              item={viewing}
+              open={editOpen}
+              onOpenChange={(open) => {
+                setEditOpen(open);
+                if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the item's details
+              }}
+              onSubmit={async (values, photo) => {
+                if (!viewing) return;
+                const saved = await updateItem.mutateAsync({
+                  item: viewing,
+                  values,
+                  photo,
+                });
+                setViewing(toMenuItem(saved, brandFor));
+                setEditOpen(false);
+                if (editFromRow) setRowNotice(`${viewing.name} was updated.`);
+                else setModalOpen(true); // the details show what was saved
+              }}
+            />
+          ) : null}
 
-          <CreateMenuItemModal
-            open={creating}
-            onOpenChange={setCreating}
-            brands={activeBrands}
-            defaultBrand={brand}
-            onSubmit={async (input) => {
-              const created = await createItem.mutateAsync(input);
-              // Confirm by opening the new item's details.
-              setCreating(false);
-              view(toMenuItem(created, brandFor));
-            }}
-          />
+          {creating ? (
+            <CreateMenuItemModal
+              open={creating}
+              onOpenChange={setCreating}
+              brands={activeBrands}
+              defaultBrand={brand}
+              onSubmit={async (input) => {
+                const created = await createItem.mutateAsync(input);
+                // Confirm by opening the new item's details.
+                setCreating(false);
+                view(toMenuItem(created, brandFor));
+              }}
+            />
+          ) : null}
         </>
       ) : null}
     </section>

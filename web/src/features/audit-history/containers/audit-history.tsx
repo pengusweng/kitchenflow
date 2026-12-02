@@ -1,12 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import AuditDetailModal from "../components/organisms/audit-detail-modal";
 import AuditFilterBar from "../components/organisms/audit-filter-bar";
 import AuditTable from "../components/organisms/audit-table";
+
+const AuditDetailModal = dynamic(() => import("../components/organisms/audit-detail-modal"), { ssr: false });
 import { useAuditLogs } from "../hooks/useAuditLogs";
 import type { AuditOutcomeFilter } from "../schemas/auditLogSchema";
 import { AUDIT_PAGE_SIZE, todayInManila, toAuditEntry, type AuditEntry } from "../utils/audit";
@@ -98,7 +100,9 @@ export default function AuditHistoryPage() {
         }
       />
 
-      <AuditDetailModal entry={viewing} open={modalOpen} onOpenChange={setModalOpen} />
+      {viewing || modalOpen ? (
+        <AuditDetailModal entry={viewing} open={modalOpen} onOpenChange={setModalOpen} />
+      ) : null}
     </section>
   );
 }

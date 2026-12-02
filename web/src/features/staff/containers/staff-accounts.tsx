@@ -1,15 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Button } from "@/components/ui/button";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
-import CreateStaffModal from "../components/organisms/create-staff-modal";
-import EditStaffModal from "../components/organisms/edit-staff-modal";
-import ResetPinModal from "../components/organisms/reset-pin-modal";
-import StaffDetailModal from "../components/organisms/staff-detail-modal";
 import StaffFilterBar from "../components/organisms/staff-filter-bar";
+
+const CreateStaffModal = dynamic(() => import("../components/organisms/create-staff-modal"), { ssr: false });
+const EditStaffModal = dynamic(() => import("../components/organisms/edit-staff-modal"), { ssr: false });
+const ResetPinModal = dynamic(() => import("../components/organisms/reset-pin-modal"), { ssr: false });
+const StaffDetailModal = dynamic(() => import("../components/organisms/staff-detail-modal"), { ssr: false });
 import Pagination from "@/src/components/ui/molecules/pagination";
 import StaffTable from "../components/organisms/staff-table";
 import { useDeactivateStaff } from "../hooks/useDeactivateStaff";
@@ -28,6 +30,8 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
   const [sort, setSort] = useState<StaffSort>(null);
   const search = useDebouncedValue(query.trim());
   const [creating, setCreating] = useState(false);
+  const [createMounted, setCreateMounted] = useState(false);
+  if (creating && !createMounted) setCreateMounted(true);
 
   const [viewing, setViewing] = useState<StaffMember | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -129,81 +133,89 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
         }
       />
 
-      <StaffDetailModal
-        member={viewing}
-        open={modalOpen}
-        onOpenChange={(open) => {
-          setModalOpen(open);
-          if (!open) {
+      {viewing || modalOpen ? (
+        <StaffDetailModal
+          member={viewing}
+          open={modalOpen}
+          onOpenChange={(open) => {
+            setModalOpen(open);
+            if (!open) {
+              resetError();
+              setNotice(null);
+            }
+          }}
+          onDeactivate={
+            viewing && viewing.id === currentUserId
+              ? undefined
+              : (member) => {
+                  setNotice(null);
+                  deactivate(member);
+                }
+          }
+          onEdit={() => {
             resetError();
             setNotice(null);
-          }
-        }}
-        onDeactivate={
-          viewing && viewing.id === currentUserId
-            ? undefined
-            : (member) => {
-                setNotice(null);
-                deactivate(member);
-              }
-        }
-        onEdit={() => {
-          resetError();
-          setNotice(null);
-          setModalOpen(false);
-          setEditFromRow(false);
-          setEditOpen(true);
-        }}
-        onResetPin={() => {
-          resetError();
-          setNotice(null);
-          setModalOpen(false);
-          setResetPinOpen(true);
-        }}
-        error={deactivateError}
-        notice={notice}
-      />
+            setModalOpen(false);
+            setEditFromRow(false);
+            setEditOpen(true);
+          }}
+          onResetPin={() => {
+            resetError();
+            setNotice(null);
+            setModalOpen(false);
+            setResetPinOpen(true);
+          }}
+          error={deactivateError}
+          notice={notice}
+        />
+      ) : null}
 
-      <ResetPinModal
-        member={viewing}
-        open={resetPinOpen}
-        onOpenChange={(open) => {
-          setResetPinOpen(open);
-          if (!open) setModalOpen(true); // cancel goes back to the profile
-        }}
-        onReset={(member) => {
-          setNotice(`${member.firstName}'s PIN has been reset. Share the new PIN with them in person.`);
-          setResetPinOpen(false);
-          setModalOpen(true);
-        }}
-      />
+      {viewing || resetPinOpen ? (
+        <ResetPinModal
+          member={viewing}
+          open={resetPinOpen}
+          onOpenChange={(open) => {
+            setResetPinOpen(open);
+            if (!open) setModalOpen(true); // cancel goes back to the profile
+          }}
+          onReset={(member) => {
+            setNotice(`${member.firstName}'s PIN has been reset. Share the new PIN with them in person.`);
+            setResetPinOpen(false);
+            setModalOpen(true);
+          }}
+        />
+      ) : null}
 
-      <EditStaffModal
-        member={viewing}
-        open={editOpen}
-        onOpenChange={(open) => {
-          setEditOpen(open);
-          if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the profile it came from
-        }}
-        onSaved={(user) => {
-          const saved = toStaffMember(user);
-          setViewing(saved);
-          setEditOpen(false);
-          if (editFromRow) setRowNotice(`${saved.name}'s account was updated.`);
-          else setModalOpen(true);
-        }}
-      />
+      {viewing || editOpen ? (
+        <EditStaffModal
+          member={viewing}
+          open={editOpen}
+          onOpenChange={(open) => {
+            setEditOpen(open);
+            if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the profile it came from
+          }}
+          onSaved={(user) => {
+            const saved = toStaffMember(user);
+            setViewing(saved);
+            setEditOpen(false);
+            if (editFromRow) setRowNotice(`${saved.name}'s account was updated.`);
+            else setModalOpen(true);
+          }}
+        />
+      ) : null}
 
-      <CreateStaffModal
-        open={creating}
-        onOpenChange={setCreating}
-        onCreated={(user) => {
-          // Confirm by opening the new account's profile.
-          setCreating(false);
-          setViewing(toStaffMember(user));
-          setModalOpen(true);
-        }}
-      />
+      {createMounted ? (
+        <CreateStaffModal
+          open={creating}
+          onOpenChange={setCreating}
+          onCreated={(user) => {
+            // Confirm by opening the new account's profile.
+            setCreating(false);
+            setViewing(toStaffMember(user));
+            setModalOpen(true);
+          }}
+        />
+      ) : null}
     </section>
   );
 }
