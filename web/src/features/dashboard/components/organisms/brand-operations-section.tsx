@@ -84,7 +84,7 @@ function BrandCard({ brand, children }: { brand: WorkspaceBrand; children: React
 function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]; menuLoading: boolean; menuError: boolean }) {
   return (
     <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-card px-2">
-      {rows.map(({ brand, unavailableItems }) => {
+      {rows.map(({ brand, unavailableItems, availableItems }) => {
         const reading = menuLoading
           ? "Loading"
           : menuError || unavailableItems === null
@@ -93,28 +93,44 @@ function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]
         const off = unavailableItems !== null && unavailableItems > 0;
         return (
           <li key={brand.id}>
-            <Link
-              href={menuHref({ brandCode: brand.code, availability: "unavailable" })}
-              aria-label={`Unavailable items for ${brand.name}, ${reading}`}
-              className="group my-1 flex min-h-14 items-center justify-between gap-3 rounded-md px-2 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
-            >
+            <div className="my-1 flex min-h-14 items-center justify-between gap-3 rounded-md px-2 text-sm">
               <span className="flex min-w-0 items-center gap-2.5">
                 <BrandMark code={brand.code} name={brand.name} logoUrl={brand.logoUrl} size="sm" />
                 {brand.isActive ? null : <span className="text-xs text-ink-muted">Inactive</span>}
               </span>
-              <span className="flex shrink-0 items-center gap-1.5 text-ink-muted">
-                {menuLoading ? (
-                  <SkeletonBar className="h-4 w-16" />
-                ) : menuError || unavailableItems === null ? (
-                  <span>—</span>
-                ) : (
-                  <span className={cn("tabular-nums", off ? "font-semibold text-primary-ink" : undefined)}>
-                    {off ? `${unavailableItems.toLocaleString()} off` : "All on"}
-                  </span>
-                )}
-                <ChevronRight className="size-3.5 group-hover:text-ink" aria-hidden="true" />
+              <span className="flex shrink-0 items-center gap-1 text-ink-muted">
+                <Link
+                  href={menuHref({ brandCode: brand.code, availability: "available" })}
+                  aria-label={`Available items for ${brand.name}, ${menuLoading ? "Loading" : menuError || availableItems === null ? "Unavailable" : availableItems.toLocaleString()}`}
+                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+                >
+                  {menuLoading ? (
+                    <SkeletonBar className="h-4 w-12" />
+                  ) : menuError || availableItems === null ? (
+                    <span>—</span>
+                  ) : (
+                    <span className="tabular-nums">{availableItems.toLocaleString()} on</span>
+                  )}
+                </Link>
+                <span aria-hidden="true">·</span>
+                <Link
+                  href={menuHref({ brandCode: brand.code, availability: "unavailable" })}
+                  aria-label={`Unavailable items for ${brand.name}, ${reading}`}
+                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+                >
+                  {menuLoading ? (
+                    <SkeletonBar className="h-4 w-12" />
+                  ) : menuError || unavailableItems === null ? (
+                    <span>—</span>
+                  ) : (
+                    <span className={cn("tabular-nums", off ? "font-semibold text-primary-ink" : undefined)}>
+                      {unavailableItems.toLocaleString()} off
+                    </span>
+                  )}
+                  <ChevronRight className="size-3.5 group-hover:text-ink" aria-hidden="true" />
+                </Link>
               </span>
-            </Link>
+            </div>
           </li>
         );
       })}
@@ -194,6 +210,14 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
           {props.mode === "operations"
             ? props.rows.map((row) => (
                 <BrandCard key={row.brand.id} brand={row.brand}>
+                  <MetricLink
+                    label="Available items"
+                    brandName={row.brand.name}
+                    value={row.availableItems}
+                    href={menuHref({ brandCode: row.brand.code, availability: "available" })}
+                    isLoading={props.menuLoading}
+                    isError={props.menuError}
+                  />
                   <MetricLink
                     label="Unavailable items"
                     brandName={row.brand.name}
