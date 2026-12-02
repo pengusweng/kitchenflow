@@ -180,7 +180,7 @@ void main() {
 
         final logout = find.byType(LogoutButton);
         expect(logout, findsOneWidget);
-        expect(find.text('Cashier Staff'), findsOneWidget);
+        expect(find.text('Cashier Staff'), findsNothing);
         expect(find.text('Orders'), findsOneWidget);
         expect(
           tester.getTopRight(logout).dx,

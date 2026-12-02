@@ -341,7 +341,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-ORDER-FLOW-003 MobileOrderFlowScreen renders curved sheet and squishes header on scroll across mobile and iPad',
+    'WT-MOB-ORDER-FLOW-010 MobileOrderFlowScreen renders curved sheet and squishes header on scroll across mobile and iPad',
     (tester) async {
       for (final entry in [
         (size: const Size(412, 560), expanded: 72.0, collapsed: 44.0),
@@ -403,7 +403,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-ORDER-FLOW-004 Takeaway hides the customer name input and allows continuing to review',
+    'WT-MOB-ORDER-FLOW-011 Takeaway hides the customer name input and allows continuing to review',
     (tester) async {
       final container = ProviderContainer(
         overrides: [
@@ -442,7 +442,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-ORDER-FLOW-005 animates forward from MenuScreen to MobileOrderFlowScreen and reverse back to MenuScreen',
+    'WT-MOB-ORDER-FLOW-012 animates forward from MenuScreen to MobileOrderFlowScreen and reverse back to MenuScreen',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1.0;
