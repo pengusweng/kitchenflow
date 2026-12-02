@@ -389,4 +389,43 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'WT-MOB-ORDER-FLOW-004 Takeaway hides the customer name input and allows continuing to review',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          orderEntryRepositoryProvider.overrideWithValue(
+            FakeOrderEntryRepository(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(cartProvider.notifier).add(sampleItem);
+
+      await tester.pumpWidget(createSubject(container));
+      await tester.pumpAndSettle();
+
+      // Default channel (Dine-in) displays the Table input
+      expect(find.text('Table'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+
+      // Select Takeaway: Customer name label and TextField are removed
+      await tester.tap(find.byKey(const ValueKey('channel-takeaway')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Customer name'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      // Can proceed directly to Review order without entering a name
+      await tester.tap(find.text('Review order'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Review order'), findsOneWidget);
+      expect(find.text('Takeaway'), findsOneWidget);
+      expect(find.text('Reference'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

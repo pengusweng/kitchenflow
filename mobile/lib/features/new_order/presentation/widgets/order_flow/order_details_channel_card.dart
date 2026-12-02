@@ -122,109 +122,111 @@ class OrderDetailsChannelCard extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
+          if (selectedChannel != MenuChannel.takeaway) ...[
+            const SizedBox(height: 18),
 
-          // Field Label
-          Text(
-            _fieldLabel(selectedChannel),
-            style: const TextStyle(
-              fontFamily: KkfcFonts.ibmPlexSans,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF19293E),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Table / Reference TextField
-          TextField(
-            controller: controller,
-            focusNode: focusNode,
-            onChanged: onChanged,
-            style: const TextStyle(
-              fontFamily: KkfcFonts.ibmPlexSans,
-              fontSize: 14.5,
-              color: Color(0xFF19293E),
-            ),
-            decoration: InputDecoration(
-              hintText: _fieldHint(selectedChannel),
-              hintStyle: const TextStyle(
-                fontFamily: KkfcFonts.text,
+            // Field Label
+            Text(
+              _fieldLabel(selectedChannel),
+              style: const TextStyle(
+                fontFamily: KkfcFonts.ibmPlexSans,
                 fontSize: 14.5,
-                color: Color(0xFF76849A),
-              ),
-              filled: true,
-              fillColor: Colors.white,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 13,
-              ),
-              suffixIcon: controller.text.isNotEmpty
-                  ? IconButton(
-                      key: const ValueKey('clear-table-reference-button'),
-                      icon: const Icon(
-                        Icons.cancel,
-                        size: 18.0,
-                        color: Color(0xFF76849A),
-                      ),
-                      onPressed: () {
-                        controller.clear();
-                        onChanged('');
-                      },
-                    )
-                  : null,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFD32F2F)
-                      : const Color(0xFF76849A),
-                  width: hasError ? 1.2 : 1.0,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFD32F2F)
-                      : const Color(0xFF76849A),
-                  width: hasError ? 1.2 : 1.0,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8.0),
-                borderSide: BorderSide(
-                  color: hasError
-                      ? const Color(0xFFD32F2F)
-                      : const Color(0xFF19293E),
-                  width: 1.5,
-                ),
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF19293E),
               ),
             ),
-          ),
-
-          if (hasError && errorMessage != null) ...[
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(
-                  Icons.warning_amber_rounded,
-                  size: 16.0,
-                  color: Color(0xFFB42318),
+
+            // Table / Reference TextField
+            TextField(
+              controller: controller,
+              focusNode: focusNode,
+              onChanged: onChanged,
+              style: const TextStyle(
+                fontFamily: KkfcFonts.ibmPlexSans,
+                fontSize: 14.5,
+                color: Color(0xFF19293E),
+              ),
+              decoration: InputDecoration(
+                hintText: _fieldHint(selectedChannel),
+                hintStyle: const TextStyle(
+                  fontFamily: KkfcFonts.text,
+                  fontSize: 14.5,
+                  color: Color(0xFF76849A),
                 ),
-                const SizedBox(width: 6.0),
-                Text(
-                  errorMessage!,
-                  style: const TextStyle(
-                    fontFamily: KkfcFonts.ibmPlexSans,
-                    fontSize: 13.0,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFB42318),
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                suffixIcon: controller.text.isNotEmpty
+                    ? IconButton(
+                        key: const ValueKey('clear-table-reference-button'),
+                        icon: const Icon(
+                          Icons.cancel,
+                          size: 18.0,
+                          color: Color(0xFF76849A),
+                        ),
+                        onPressed: () {
+                          controller.clear();
+                          onChanged('');
+                        },
+                      )
+                    : null,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: BorderSide(
+                    color: hasError
+                        ? const Color(0xFFD32F2F)
+                        : const Color(0xFF76849A),
+                    width: hasError ? 1.2 : 1.0,
                   ),
                 ),
-              ],
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: BorderSide(
+                    color: hasError
+                        ? const Color(0xFFD32F2F)
+                        : const Color(0xFF76849A),
+                    width: hasError ? 1.2 : 1.0,
+                  ),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8.0),
+                  borderSide: BorderSide(
+                    color: hasError
+                        ? const Color(0xFFD32F2F)
+                        : const Color(0xFF19293E),
+                    width: 1.5,
+                  ),
+                ),
+              ),
             ),
+
+            if (hasError && errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    size: 16.0,
+                    color: Color(0xFFB42318),
+                  ),
+                  const SizedBox(width: 6.0),
+                  Text(
+                    errorMessage!,
+                    style: const TextStyle(
+                      fontFamily: KkfcFonts.ibmPlexSans,
+                      fontSize: 13.0,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFB42318),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ],
       ),
