@@ -79,7 +79,7 @@ call 200 GET /auth/me "$staff"
 preparer=$(json get "$response" user_id)
 call 200 GET /auth/me "$head"
 checker=$(json get "$response" user_id)
-call 200 GET "/menu-items/${E2E_MENU_ITEM_CODE:-GC-KIMCHI-FRIED-RICE}" "$cashier"
+call 200 GET "/menu-items/${E2E_MENU_ITEM_CODE:-GC-BEEF-BULGOGI-DOSH}" "$cashier"
 item=$(json get "$response" menu_item_id)
 brand=$(json get "$response" brand_id)
 if [[ ${1:-} == --check ]]; then
