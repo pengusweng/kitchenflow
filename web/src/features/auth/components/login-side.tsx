@@ -43,7 +43,7 @@ export default function LoginSide({ className }: { className?: string }) {
         ))}
       </svg>
 
-      <div className="flex items-center gap-3 motion-safe:animate-rise lg:block">
+      <div className="flex items-center gap-3 motion-safe:animate-page-in lg:block">
         <WordmarkTransition>
           <span className="inline-block">
             <Logo height={40} eager className="h-7 lg:h-10" />

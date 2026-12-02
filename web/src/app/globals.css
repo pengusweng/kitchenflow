@@ -84,9 +84,11 @@
     }
   }
 
+  /* Subtle compositor-only settle without opacity: 0 so Suspense handoffs never flash
+     and above-the-fold headings remain eligible for immediate LCP on first paint. */
   @keyframes page-in {
     from {
-      opacity: 0;
+      opacity: 0.92;
       transform: translate3d(0, 0.375rem, 0);
     }
   }
