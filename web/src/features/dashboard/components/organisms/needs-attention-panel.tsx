@@ -2,7 +2,8 @@ import { AlertTriangle, CheckCircle2, Clock, RotateCcw } from "lucide-react";
 import { cn } from "cn";
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import type { KitchenStreamStatus } from "@/src/features/kitchen-overview/hooks/useDayTickets";
-import type { FlagReason } from "@/src/features/kitchen-overview/utils/tickets";
+import { useNow } from "@/src/features/kitchen-overview/hooks/useNow";
+import { elapsedMs, formatElapsed, type FlagReason, type KitchenTicket } from "@/src/features/kitchen-overview/utils/tickets";
 import { CHANNEL_LABEL } from "@/src/features/orders/utils/orders";
 import WorkspaceLink from "../atoms/workspace-link";
 import KitchenPanelError from "../molecules/kitchen-panel-error";
@@ -14,6 +15,16 @@ const CONDITIONS = {
   recheck: { icon: AlertTriangle, tone: "text-primary-ink" },
   late: { icon: Clock, tone: "text-danger-ink" },
 } satisfies Record<FlagReason, { icon: typeof Clock; tone: string }>;
+
+/** Isolated 1-second leaf timer so ticking elapsed strings never re-render the dashboard. */
+function LiveElapsed({ ticket, fallback }: { ticket: KitchenTicket; fallback: string }) {
+  const now = useNow();
+  return (
+    <span className="inline-block min-w-[7ch]">
+      {now === undefined ? fallback : formatElapsed(elapsedMs(ticket, now))}
+    </span>
+  );
+}
 
 type NeedsAttentionPanelProps = {
   flaggedTickets: FlaggedTicketItem[];
@@ -93,7 +104,7 @@ export default function NeedsAttentionPanel({
                         {reasonLabel}
                       </span>
                       <span className="whitespace-nowrap text-ink-muted tabular-nums">
-                        Elapsed <span className="inline-block min-w-[7ch]">{elapsedLabel}</span>
+                        Elapsed <LiveElapsed ticket={ticket} fallback={elapsedLabel} />
                       </span>
                     </p>
                   </div>

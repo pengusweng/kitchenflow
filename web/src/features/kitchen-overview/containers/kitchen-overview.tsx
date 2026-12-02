@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
@@ -7,10 +8,11 @@ import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useTodayInManila } from "@/src/features/orders/hooks/useTodayInManila";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { replaceSearchParams } from "@/src/lib/search-params";
-import TicketDetailModal from "../components/organisms/ticket-detail-modal";
 import TicketsFilterBar from "../components/organisms/tickets-filter-bar";
 import TicketsTable from "../components/organisms/tickets-table";
-import { useNow } from "../hooks/useNow";
+
+const TicketDetailModal = dynamic(() => import("../components/organisms/ticket-detail-modal"), { ssr: false });
+import { useCoarseNow } from "../hooks/useNow";
 import { useDayTickets } from "../hooks/useDayTickets";
 import { useHandoffPhotos, useQcHistory } from "../hooks/useTicketDetail";
 import { toKitchenTickets } from "../utils/ticket-records";
@@ -27,7 +29,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // back on: every ticket from that day, open ones first.
 export default function KitchenOverviewPage() {
   const searchParams = useSearchParams();
-  const now = useNow();
+  // Coarse clock for sorting/threshold bucketing; open row timers tick at 1s inside SinceSent.
+  const now = useCoarseNow();
   const todayDate = useTodayInManila();
 
   // Undefined is today, live from the server's stream; otherwise an earlier day (YYYY-MM-DD).
@@ -161,14 +164,16 @@ export default function KitchenOverviewPage() {
         }
       />
 
-      <TicketDetailModal
-        ticket={viewing}
-        now={now}
-        open={modalOpen}
-        onOpenChange={handleModalOpenChange}
-        qc={{ data: qc.data, loading: qc.isPending, error: qc.error?.message }}
-        photos={{ data: photos.data, loading: photos.isPending, error: photos.error?.message }}
-      />
+      {viewing || modalOpen ? (
+        <TicketDetailModal
+          ticket={viewing}
+          now={now}
+          open={modalOpen}
+          onOpenChange={handleModalOpenChange}
+          qc={{ data: qc.data, loading: qc.isPending, error: qc.error?.message }}
+          photos={{ data: photos.data, loading: photos.isPending, error: photos.error?.message }}
+        />
+      ) : null}
     </section>
   );
 }

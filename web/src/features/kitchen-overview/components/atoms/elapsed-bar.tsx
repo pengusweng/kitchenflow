@@ -26,8 +26,8 @@ export default function ElapsedBar({ ms, tone, flagged = false, className }: Ela
     <span aria-hidden="true" className={cn("relative flex h-3 items-center", className)}>
       <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-ink/8">
         <span
-          className={cn("absolute inset-y-0 left-0 rounded-full", FILL[flagged ? "late" : tone])}
-          style={{ width: `${fill * 100}%` }}
+          className={cn("absolute inset-0 origin-left rounded-full", FILL[flagged ? "late" : tone])}
+          style={{ transform: `scaleX(${fill})` }}
         />
       </span>
       {/* Each notch is an ink line cut out of the bar by a card-colored gap on either side. */}

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Pagination from "@/src/components/ui/molecules/pagination";
@@ -7,9 +8,10 @@ import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 import { replaceSearchParams } from "@/src/lib/search-params";
-import OrderDetailModal from "../components/organisms/order-detail-modal";
 import OrdersFilterBar from "../components/organisms/orders-filter-bar";
 import OrdersTable from "../components/organisms/orders-table";
+
+const OrderDetailModal = dynamic(() => import("../components/organisms/order-detail-modal"), { ssr: false });
 import { useOrder, useOrderPayment, useOrders } from "../hooks/useOrders";
 import { useTodayInManila } from "../hooks/useTodayInManila";
 import {
@@ -169,18 +171,20 @@ export default function OrdersPage() {
         }
       />
 
-      <OrderDetailModal
-        order={viewing}
-        detail={viewing && detail.data ? toOrderDetail(viewing, detail.data) : null}
-        error={detail.error?.message ?? null}
-        payment={viewingPayment.data ?? null}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        onOpenTicket={(ticket) => {
-          setModalOpen(false);
-          router.push(`/dashboard/kitchen-overview?ticket=${encodeURIComponent(ticket.id)}`);
-        }}
-      />
+      {viewing || modalOpen ? (
+        <OrderDetailModal
+          order={viewing}
+          detail={viewing && detail.data ? toOrderDetail(viewing, detail.data) : null}
+          error={detail.error?.message ?? null}
+          payment={viewingPayment.data ?? null}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          onOpenTicket={(ticket) => {
+            setModalOpen(false);
+            router.push(`/dashboard/kitchen-overview?ticket=${encodeURIComponent(ticket.id)}`);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

@@ -12,12 +12,15 @@ type LogoProps = {
 
 // Light-ink KitchenFlow logo for the navy rail, which stays navy in both themes.
 export function Logo({ height, className, eager = false }: LogoProps) {
+  const width = Math.round((logoOnDark.width * height) / logoOnDark.height);
   return (
     <Image
       src={logoOnDark}
       alt="KitchenFlow"
       height={height}
-      width={Math.round((logoOnDark.width * height) / logoOnDark.height)}
+      width={width}
+      sizes={`${width}px`}
+      preload={eager}
       loading={eager ? "eager" : "lazy"}
       className={cn("block w-auto", className)}
     />

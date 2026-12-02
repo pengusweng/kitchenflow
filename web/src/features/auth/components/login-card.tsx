@@ -43,10 +43,12 @@ export default function LoginCard({
   const [returned, setReturned] = useState(false);
   if ((pinStep || pinSetup) && !returned) setReturned(true);
 
-  // Each block rises in slightly after the one above it.
-  const rise = (step: number): { className: string; style?: CSSProperties } => returned
-    ? { className: "motion-safe:animate-page-in" }
-    : { className: "motion-safe:animate-rise", style: { animationDelay: `${180 + step * 70}ms` } };
+  // Step 0 settles without opacity: 0 so the hero heading paints immediately for LCP;
+  // form fields below stagger in smoothly.
+  const rise = (step: number): { className: string; style?: CSSProperties } =>
+    returned || step === 0
+      ? { className: "motion-safe:animate-page-in" }
+      : { className: "motion-safe:animate-rise", style: { animationDelay: `${step * 45}ms` } };
 
   if (pinSetup) {
     return (

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { Archive, Ban, CircleAlert, LoaderCircle, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -13,8 +14,9 @@ import RecipePanel, { PanelEmpty, type PanelNotice } from "../components/atoms/r
 import IngredientList from "../components/molecules/ingredient-list";
 import StepList from "../components/molecules/step-list";
 import UsedByList from "../components/molecules/used-by-list";
-import DeactivateRecipeModal from "../components/organisms/deactivate-recipe-modal";
 import RecipeHistory from "../components/organisms/recipe-history";
+
+const DeactivateRecipeModal = dynamic(() => import("../components/organisms/deactivate-recipe-modal"), { ssr: false });
 import RecipeNotFound from "../components/organisms/recipe-not-found";
 import { useRecipe } from "../hooks/useRecipe";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
@@ -241,19 +243,21 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
         </p>
       )}
 
-      <DeactivateRecipeModal
-        open={confirming}
-        onOpenChange={setConfirming}
-        recipeName={record.name}
-        usedBy={usedByItems}
-        onConfirm={deactivate}
-        pending={setActive.isPending}
-        error={deactivateError}
-        // Kept: back to Deactivate. Deactivated: on to Reactivate, which replaced it.
-        finalFocus={() =>
-          document.getElementById(ACTION_IDS.deactivate) ?? document.getElementById(ACTION_IDS.reactivate)
-        }
-      />
+      {confirming ? (
+        <DeactivateRecipeModal
+          open={confirming}
+          onOpenChange={setConfirming}
+          recipeName={record.name}
+          usedBy={usedByItems}
+          onConfirm={deactivate}
+          pending={setActive.isPending}
+          error={deactivateError}
+          // Kept: back to Deactivate. Deactivated: on to Reactivate, which replaced it.
+          finalFocus={() =>
+            document.getElementById(ACTION_IDS.deactivate) ?? document.getElementById(ACTION_IDS.reactivate)
+          }
+        />
+      ) : null}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <div className="grid gap-4">

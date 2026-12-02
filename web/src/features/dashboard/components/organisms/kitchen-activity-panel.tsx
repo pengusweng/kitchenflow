@@ -71,16 +71,21 @@ export default function KitchenActivityPanel({
       aria-labelledby="workspace-kitchen-heading"
       className="min-w-0 rounded-xl border border-hairline bg-card px-4 pb-3 sm:px-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 pt-1.5 pb-1">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 py-1">
+      <div className="pt-1.5 pb-2">
+        <div className="flex items-center justify-between gap-x-2">
           <h2 id="workspace-kitchen-heading" className="text-base font-semibold tracking-tight text-ink">
             Kitchen activity
           </h2>
+          <WorkspaceLink href={kitchenHref({ day })} className="-mr-2 shrink-0">Kitchen overview</WorkspaceLink>
+        </div>
+        <div className="flex min-h-5 items-center justify-between gap-x-2">
           {summary ? (
             <span className="text-sm font-semibold text-ink tabular-nums">{summary.totalOpen} open</span>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-1.5">
+          ) : isLoading ? (
+            <SkeletonBar className="h-4 w-14" />
+          ) : (
+            <span aria-hidden="true" />
+          )}
           <span role="status" className={cn("inline-flex items-center gap-1.5 text-xs font-medium", connection?.tone)}>
             {connection ? (
               <>
@@ -89,14 +94,19 @@ export default function KitchenActivityPanel({
               </>
             ) : null}
           </span>
-          <WorkspaceLink href={kitchenHref({ day })} className="-mr-2">Kitchen overview</WorkspaceLink>
         </div>
       </div>
 
       {isLoading ? (
         <div aria-busy="true" aria-label="Loading kitchen activity" className="space-y-2">
-          <SkeletonBar className="mb-4 h-2.5 w-full rounded-full" />
-          {Array.from({ length: 7 }, (_, index) => <SkeletonBar key={index} className="h-8 w-full" />)}
+          <SkeletonBar className="h-2.5 w-full rounded-full" />
+          <div className="divide-y divide-hairline">
+            {Array.from({ length: 7 }, (_, index) => (
+              <div key={index} className="flex min-h-11 items-center px-2 lg:pointer-fine:min-h-9">
+                <SkeletonBar className="h-4 w-full" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : summary ? (
         <div className="space-y-2">

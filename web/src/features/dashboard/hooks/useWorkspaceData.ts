@@ -5,7 +5,7 @@ import { useCallback, useMemo } from "react";
 import type { WebRole } from "@/src/features/auth/utils/webRoles";
 import { getBrands } from "@/src/features/brands/services/brands.service";
 import { useDayTickets, type KitchenStreamStatus } from "@/src/features/kitchen-overview/hooks/useDayTickets";
-import { useNow } from "@/src/features/kitchen-overview/hooks/useNow";
+import { useCoarseNow } from "@/src/features/kitchen-overview/hooks/useNow";
 import { toKitchenTickets } from "@/src/features/kitchen-overview/utils/ticket-records";
 import type { KitchenTicket } from "@/src/features/kitchen-overview/utils/tickets";
 import { getMenu } from "@/src/features/menu/services/menu.service";
@@ -78,8 +78,9 @@ function errorMessage(error: unknown, fallback: string): string | null {
 }
 
 export function useWorkspaceData(role: WebRole): WorkspaceData {
-  const now = useNow();
-  // Deriving the Manila calendar date from the live 1s clock rolls midnight over automatically.
+  // Coarse clock avoids re-rendering the entire workspace every second; leaf timers tick at 1s.
+  const now = useCoarseNow();
+  // Deriving the Manila calendar date from useTodayInManila rolls midnight over automatically.
   const today = useTodayInManila();
 
   const canSeeOrders = isOrderWorkspaceRole(role);

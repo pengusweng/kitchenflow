@@ -27,7 +27,7 @@ export default function PageBackground({
       <svg
         aria-hidden="true"
         viewBox="345 393 441 212"
-        className="pointer-events-none absolute right-0 bottom-0 -z-10 h-auto w-64 max-w-full lg:w-100"
+        className="pointer-events-none fixed right-0 bottom-0 -z-10 h-auto w-64 max-w-full lg:w-100"
       >
         <path
           d="M345 605C402 551 435 542 507 553C644 578 659 449 786 393V605Z"

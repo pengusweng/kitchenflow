@@ -39,9 +39,9 @@ function SegmentContent({ item }: { item: SummaryStripItem }) {
         ) : null}
       </div>
 
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex min-h-7 items-center justify-between gap-3 sm:min-h-8">
         {item.isLoading ? (
-          <SkeletonBar className="h-7 w-16" />
+          <SkeletonBar className="h-6 w-14 sm:h-7 sm:w-16" />
         ) : item.isError || item.value === null ? (
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink-muted" aria-label="Unavailable">

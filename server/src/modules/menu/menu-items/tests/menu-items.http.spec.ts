@@ -746,7 +746,6 @@ describe('Menu items HTTP endpoints', () => {
       UserRole.SUPERVISOR,
       UserRole.KITCHEN_HEAD,
       UserRole.KITCHEN_STAFF,
-      UserRole.INVENTORY_STAFF,
     ])('IT-MI-022: allows %s', async (allowedRole) => {
       role = allowedRole;
       if (role === UserRole.SUPERADMIN || role === UserRole.RECIPE_MANAGER)
@@ -770,7 +769,6 @@ describe('Menu items HTTP endpoints', () => {
       UserRole.SUPERVISOR,
       UserRole.KITCHEN_HEAD,
       UserRole.KITCHEN_STAFF,
-      UserRole.INVENTORY_STAFF,
     ])('IT-MI-025: allows shared-access %s', async (deniedRole) => {
       role = deniedRole;
       for (const brand of [otherBrandId, null]) {

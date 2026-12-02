@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "cn";
+import { useNow } from "../../hooks/useNow";
 import { ageTone, elapsedMs, flagReason, formatElapsed, isHandedOver, type KitchenTicket } from "../../utils/tickets";
 import ElapsedBar from "../atoms/elapsed-bar";
 
@@ -8,8 +11,7 @@ const REASON: Record<NonNullable<ReturnType<typeof flagReason>>, string> = {
   recheck: "waiting for a QC recheck",
 };
 
-// The live timer: minutes and seconds since the order reached the kitchen, then the bar.
-export default function SinceSent({
+function SinceSentDisplay({
   ticket,
   now,
   className,
@@ -37,4 +39,34 @@ export default function SinceSent({
       <ElapsedBar ms={ms} tone={done ? "normal" : ageTone(ms)} flagged={reason !== null} className="min-w-12 flex-1" />
     </span>
   );
+}
+
+/** Subscribes to the 1-second clock only for open tickets, isolating re-renders to this cell. */
+function LiveSinceSent({
+  ticket,
+  fallbackNow,
+  className,
+}: {
+  ticket: KitchenTicket;
+  fallbackNow: number;
+  className?: string;
+}) {
+  const liveNow = useNow();
+  return <SinceSentDisplay ticket={ticket} now={liveNow ?? fallbackNow} className={className} />;
+}
+
+// The live timer: minutes and seconds since the order reached the kitchen, then the bar.
+export default function SinceSent({
+  ticket,
+  now,
+  className,
+}: {
+  ticket: KitchenTicket;
+  now: number;
+  className?: string;
+}) {
+  if (isHandedOver(ticket)) {
+    return <SinceSentDisplay ticket={ticket} now={now} className={className} />;
+  }
+  return <LiveSinceSent ticket={ticket} fallbackNow={now} className={className} />;
 }
