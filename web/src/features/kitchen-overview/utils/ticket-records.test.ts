@@ -54,8 +54,12 @@ describe("toKitchenTickets", () => {
     });
   });
 
-  test("drops cancelled tickets, which never reach the line", () => {
-    const tickets = toKitchenTickets([record(), record({ kitchen_ticket_id: "gone", status: "CANCELLED" })]);
+  test("drops cancelled and voided tickets, which never reach the line", () => {
+    const tickets = toKitchenTickets([
+      record(),
+      record({ kitchen_ticket_id: "gone", status: "CANCELLED" }),
+      record({ kitchen_ticket_id: "voided", status: "VOIDED" }),
+    ]);
     expect(tickets.map((t) => t.id)).toEqual(["ticket-1"]);
   });
 
@@ -116,6 +120,7 @@ describe("toQcAttempts", () => {
 test("the schemas accept the API's payloads and ignore fields the board doesn't use", () => {
   const extra = { preparer_id: null, order_id: "o-1", modified_at: "2026-11-23T09:00:00.000Z" };
   expect(kitchenTicketListSchema.safeParse([{ ...record(), ...extra }]).success).toBe(true);
+  expect(kitchenTicketListSchema.safeParse([{ ...record(), status: "VOIDED" }]).success).toBe(true);
   expect(kitchenTicketListSchema.safeParse([{ ...record(), status: "LOST" }]).success).toBe(false);
   expect(
     qcHistorySchema.safeParse([

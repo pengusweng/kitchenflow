@@ -89,6 +89,7 @@ const ACTION_LABEL: Record<string, string> = {
   ORDER_CREATED: "Created order",
   ORDER_CONFIRMED: "Confirmed order",
   ORDER_CANCELLED: "Cancelled order",
+  ORDER_VOIDED: "Voided order",
   KITCHEN_TICKET_PREPARER_ASSIGNED: "Assigned ticket preparer",
   KITCHEN_TICKET_CHECKER_ASSIGNED: "Assigned ticket checker",
   KITCHEN_TICKET_ACKNOWLEDGED: "Acknowledged ticket",

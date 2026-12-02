@@ -22,7 +22,15 @@ import {
 } from "../utils/orders";
 import LoadError from "@/src/components/ui/molecules/load-error";
 
-const VALID_STATUS = new Set<OrderStatusFilter>(["all", "DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"]);
+const VALID_STATUS = new Set<OrderStatusFilter>([
+  "all",
+  "DRAFT",
+  "CONFIRMED",
+  "PREPARING",
+  "COMPLETED",
+  "CANCELLED",
+  "VOIDED",
+]);
 const VALID_PAYMENT = new Set<PaymentStatus>(["PAID", "UNPAID", "REFUNDED"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 

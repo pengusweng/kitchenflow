@@ -2,13 +2,13 @@ import type { KitchenTicketRecord, QcAttemptRecord } from "../schemas/kitchenTic
 import type { KitchenTicket, QcAttempt } from "./tickets";
 
 /**
- * Today's tickets as the board shows them. Cancelled tickets never reach the
- * line, so they're dropped here.
+ * Today's tickets as the board shows them. Cancelled and voided tickets never
+ * reach the line, so they're dropped here.
  */
 export function toKitchenTickets(records: KitchenTicketRecord[]): KitchenTicket[] {
   return records.flatMap((record) => {
     const { status } = record;
-    if (status === "CANCELLED") return [];
+    if (status === "CANCELLED" || status === "VOIDED") return [];
     return [
       {
         id: record.kitchen_ticket_id,

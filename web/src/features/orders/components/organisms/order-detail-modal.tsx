@@ -48,6 +48,7 @@ function Code({ children }: { children: string }) {
 // No kitchen ticket exists until an order is confirmed, so say why the button is missing.
 function noTicketReason(order: OrderDetail) {
   if (order.status === "CANCELLED") return "Cancelled before it reached the kitchen.";
+  if (order.status === "VOIDED") return "Voided before it reached the kitchen.";
   return "The kitchen gets a ticket once the order is confirmed.";
 }
 
