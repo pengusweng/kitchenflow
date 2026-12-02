@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:mobile/app/routes.dart';
 import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/core/models/user_role.dart';
@@ -9,10 +7,9 @@ import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/availability/presentation/widgets/availability_item_card.dart';
 import 'package:mobile/features/availability/presentation/widgets/availability_list_skeleton.dart';
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_search_bar.dart';
-import 'package:mobile/features/new_order/presentation/widgets/menu_selector/choose_menu_modal.dart';
-import 'package:mobile/features/new_order/presentation/widgets/menu_selector/current_menu_card.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
+import 'package:mobile/shared/widgets/kkfc_brand_picker.dart';
 import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
 import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
@@ -65,7 +62,6 @@ class _KitchenAvailabilityScreenState
   @override
   Widget build(BuildContext context) {
     final activeBrand = ref.watch(activeBrandProvider);
-    final assignedBrands = ref.watch(assignedBrandsProvider);
     final selectedChannel = ref.watch(menuChannelProvider);
     final visibleItemsAsync = ref.watch(visibleMenuItemsProvider);
     final userRole = ref.watch(userRoleProvider);
@@ -123,97 +119,7 @@ class _KitchenAvailabilityScreenState
                                         minWidth: 140.0,
                                         maxWidth: 240.0,
                                       ),
-                                      child: CurrentMenuCard(
-                                        brand: activeBrand,
-                                        channel: selectedChannel,
-                                        compact: true,
-                                        onTap: () async {
-                                          final result =
-                                              await showChooseMenuModal(
-                                                context,
-                                                brands: assignedBrands,
-                                                currentBrand: activeBrand,
-                                                currentChannel: selectedChannel,
-                                              );
-                                          if (result != null) {
-                                            if (!context.mounted) return;
-                                            ref
-                                                .read(
-                                                  activeBrandProvider.notifier,
-                                                )
-                                                .select(result.brand);
-                                            ref
-                                                .read(
-                                                  menuChannelProvider.notifier,
-                                                )
-                                                .select(result.channel);
-                                          }
-                                        },
-                                      ),
-                                    );
-
-                                    final backButton = OutlinedButton(
-                                      key: const ValueKey(
-                                        'availability-back-to-kitchen-board-button',
-                                      ),
-                                      onPressed: () {
-                                        final navigator = Navigator.maybeOf(
-                                          context,
-                                        );
-                                        if (navigator != null &&
-                                            navigator.canPop()) {
-                                          navigator.pop();
-                                          return;
-                                        }
-                                        final goRouter = GoRouter.maybeOf(
-                                          context,
-                                        );
-                                        if (goRouter != null) {
-                                          if (goRouter.canPop()) {
-                                            goRouter.pop();
-                                          } else {
-                                            goRouter.go(
-                                              AppRoutes.kitchenTickets,
-                                            );
-                                          }
-                                        }
-                                      },
-                                      style: OutlinedButton.styleFrom(
-                                        backgroundColor: KkfcColors.surface,
-                                        side: const BorderSide(
-                                          color: KkfcColors.ink3,
-                                          width: KkfcBorderWidth.thin,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            KkfcRadius.sm,
-                                          ),
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16.0,
-                                          vertical: 10.0,
-                                        ),
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.arrow_back_rounded,
-                                            size: 18.0,
-                                            color: KkfcColors.ink,
-                                          ),
-                                          SizedBox(width: 6.0),
-                                          Text(
-                                            'Kitchen Board',
-                                            style: TextStyle(
-                                              fontFamily: KkfcFonts.ibmPlexSans,
-                                              fontSize: 14.0,
-                                              fontWeight: FontWeight.w700,
-                                              color: KkfcColors.ink,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                      child: const KkfcBrandPicker(),
                                     );
 
                                     if (isSingleRow) {
@@ -226,8 +132,6 @@ class _KitchenAvailabilityScreenState
                                           const Expanded(
                                             child: CatalogSearchBar(),
                                           ),
-                                          const SizedBox(width: 12.0),
-                                          backButton,
                                         ],
                                       );
                                     }
@@ -236,17 +140,9 @@ class _KitchenAvailabilityScreenState
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                              child: Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: menuSelector,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8.0),
-                                            backButton,
-                                          ],
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: menuSelector,
                                         ),
                                         const SizedBox(height: 8.0),
                                         const CatalogSearchBar(),

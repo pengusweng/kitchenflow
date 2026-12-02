@@ -94,7 +94,7 @@ List<KkfcNavSection> kkfcNavSectionsForRole(UserRole? role) {
       ),
     const KkfcNavDestination(
       id: 'availability',
-      label: 'Menu & Availability',
+      label: 'Availability',
       icon: Icons.ramen_dining_outlined,
       route: AppRoutes.availability,
       matchPrefixes: [AppRoutes.availability],

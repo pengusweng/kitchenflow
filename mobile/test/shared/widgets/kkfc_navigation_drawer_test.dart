@@ -51,7 +51,7 @@ void main() {
           expect(find.text('Menu'), findsOneWidget);
           expect(find.text('Orders'), findsOneWidget);
           expect(find.text('Kitchen Board'), findsOneWidget);
-          expect(find.text('Menu & Availability'), findsOneWidget);
+          expect(find.text('Availability'), findsOneWidget);
           expect(find.text(role.displayName), findsOneWidget);
           expect(find.text('POS & Kitchen'), findsOneWidget);
         }
@@ -83,7 +83,7 @@ void main() {
 
         expect(find.text('Menu'), findsOneWidget);
         expect(find.text('Orders'), findsOneWidget);
-        expect(find.text('Menu & Availability'), findsOneWidget);
+        expect(find.text('Availability'), findsOneWidget);
         expect(find.text('Kitchen Board'), findsNothing);
         expect(find.text('Cashier Staff'), findsOneWidget);
         expect(find.text('Point of Sale'), findsOneWidget);
@@ -118,7 +118,7 @@ void main() {
           expect(find.text('Menu'), findsNothing);
           expect(find.text('Recent Orders'), findsNothing);
           expect(find.text('Kitchen Board'), findsOneWidget);
-          expect(find.text('Menu & Availability'), findsOneWidget);
+          expect(find.text('Availability'), findsOneWidget);
           expect(find.text(role.displayName), findsOneWidget);
           expect(find.text('Kitchen Display'), findsOneWidget);
         }
