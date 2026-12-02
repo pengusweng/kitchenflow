@@ -163,7 +163,6 @@ export class MenuItemsController {
     UserRole.SUPERVISOR,
     UserRole.KITCHEN_HEAD,
     UserRole.KITCHEN_STAFF,
-    UserRole.INVENTORY_STAFF,
   )
   async updateAvailability(
     @Param('id', ParseUUIDPipe) id: string,

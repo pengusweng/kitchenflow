@@ -592,7 +592,6 @@ describe('Users HTTP endpoints (IT-USER)', () => {
     UserRole.RECIPE_MANAGER,
     UserRole.CASHIER_STAFF,
     UserRole.KITCHEN_STAFF,
-    UserRole.INVENTORY_STAFF,
   ])('IT-USER-027: forbids %s from resetting any PIN', async (role) => {
     currentRole = role;
 

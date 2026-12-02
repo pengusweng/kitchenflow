@@ -431,11 +431,7 @@ async function check() {
   assert.equal(modifiers.get('MOD-EXTRA-RICE').is_active, false);
   assert.deepEqual(
     new Set(TEST_USERS.map((user) => user.role)),
-    new Set(
-      Object.values(UserRole).filter(
-        (role) => role !== UserRole.INVENTORY_STAFF,
-      ),
-    ),
+    new Set(Object.values(UserRole)),
   );
   assert.equal(
     new Set([...TEST_USERS, TEST_UNASSIGNED_OWNER].map((user) => user.username))

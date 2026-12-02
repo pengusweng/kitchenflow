@@ -33,7 +33,6 @@ import {
   UserRole.RECIPE_MANAGER,
   UserRole.SUPERVISOR,
   UserRole.KITCHEN_HEAD,
-  UserRole.INVENTORY_STAFF,
   UserRole.KITCHEN_STAFF,
 )
 export class RecipesController {
