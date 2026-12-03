@@ -8,6 +8,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@
 import ViewButton from "@/src/components/ui/atoms/view-button";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import { CHANNEL_LABEL } from "@/src/features/orders/utils/orders";
+import { useNow } from "../../hooks/useNow";
 import {
   elapsedMs,
   flagReason,
@@ -15,8 +16,11 @@ import {
   hasQcHistory,
   LATE_MIN,
   qcSummary,
-  timesWord,
   showsHandoffPhotos,
+  STAGE_LABEL,
+  stageStartedAt,
+  timesWord,
+  totalElapsedMs,
   type FlagReason,
   type KitchenTicket,
   type Loadable,
@@ -57,10 +61,10 @@ function flagMessage(reason: FlagReason, ticket: KitchenTicket, now: number) {
         // Only the ticking figures are tabular; the face gives the period a figure's width too.
         title: (
           <>
-            Open <span className="tabular-nums">{formatElapsed(elapsedMs(ticket, now))}</span>.
+            In stage <span className="tabular-nums">{formatElapsed(elapsedMs(ticket, now))}</span>.
           </>
         ),
-        body: `It passed the ${LATE_MIN}-minute mark since the order was sent.`,
+        body: `It passed the ${LATE_MIN}-minute mark for this stage (${STAGE_LABEL[ticket.stage]}).`,
       };
     case "rework":
       return { title: "In rework.", body: "QC sent it back to the cook to fix before checking it again." };
@@ -70,6 +74,16 @@ function flagMessage(reason: FlagReason, ticket: KitchenTicket, now: number) {
         body: `It has failed QC ${timesWord(ticket.qcFailureCount)} and is back in line to be checked.`,
       };
   }
+}
+
+/** Quiet 1-second leaf for cumulative order time once a ticket has moved past Queued. */
+function LiveTotalElapsed({ ticket, fallbackNow }: { ticket: KitchenTicket; fallbackNow: number }) {
+  const liveNow = useNow();
+  return (
+    <span className="text-xs text-ink-muted tabular-nums slashed-zero">
+      Total since order sent: {formatElapsed(totalElapsedMs(ticket, liveNow ?? fallbackNow))}
+    </span>
+  );
 }
 
 export default function TicketDetailModal({
@@ -190,8 +204,13 @@ export default function TicketDetailModal({
               <DetailRow label="Stage">
                 <StageBadge ticket={ticket} />
               </DetailRow>
-              <DetailRow label={ticket.handedOverAt ? "Order to handover" : "Since order sent"}>
-                <SinceSent ticket={ticket} now={now} className="max-w-72" />
+              <DetailRow label={ticket.handedOverAt ? "Order to handover" : "Time in stage"}>
+                <div className="flex flex-col gap-1">
+                  <SinceSent ticket={ticket} now={now} className="max-w-72" />
+                  {!ticket.handedOverAt && stageStartedAt(ticket) !== ticket.orderSentAt ? (
+                    <LiveTotalElapsed ticket={ticket} fallbackNow={now} />
+                  ) : null}
+                </div>
               </DetailRow>
               {hasQcHistory(ticket) ? (
                 <DetailRow label="QC">

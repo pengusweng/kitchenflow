@@ -34,28 +34,40 @@ export default function RecentRecipesPanel({
         loading={isLoading}
         columnCount={6}
         skeletonRows={4}
-        skeletonRow={(index) => (
-          <TableRow key={index} aria-hidden="true" className="border-hairline hover:bg-transparent motion-safe:animate-pulse">
-            <TableCell className={`px-3 py-3 md:px-4 ${COL.recipe}`}>
-              <SkeletonBar className="h-4 w-44" />
-            </TableCell>
-            <TableCell className={`hidden px-4 py-3 md:table-cell ${COL.brand}`}>
-              <SkeletonBar className="h-4 w-28" />
-            </TableCell>
-            <TableCell className={`hidden px-4 py-3 md:table-cell ${COL.version}`}>
-              <SkeletonBar className="h-4 w-10" />
-            </TableCell>
-            <TableCell className={`hidden px-4 py-3 lg:table-cell ${COL.updated}`}>
-              <SkeletonBar className="h-4 w-28" />
-            </TableCell>
-            <TableCell className={`px-3 py-3 md:px-4 ${COL.status}`}>
-              <SkeletonBar className="h-5 w-16 rounded-full" />
-            </TableCell>
-            <TableCell className={`py-3 pr-2 pl-1 text-right ${COL.view}`}>
-              <SkeletonBar className="ml-auto h-7 w-14" />
-            </TableCell>
-          </TableRow>
-        )}
+        skeletonRow={(index) => {
+          const widths = [
+            { name: "w-44", code: "w-28", brand: "w-24" },
+            { name: "w-36", code: "w-24", brand: "w-32" },
+            { name: "w-48", code: "w-32", brand: "w-28" },
+            { name: "w-32", code: "w-20", brand: "w-24" },
+          ];
+          const w = widths[index % widths.length];
+          return (
+            <TableRow key={index} aria-hidden="true" className="border-hairline hover:bg-transparent">
+              <TableCell className={`px-3 py-3 md:px-4 ${COL.recipe}`}>
+                <div className="flex flex-col gap-0.5">
+                  <SkeletonBar className={w.name} />
+                  <SkeletonBar className={`h-3 opacity-75 ${w.code}`} />
+                </div>
+              </TableCell>
+              <TableCell className={`hidden px-4 py-3 md:table-cell ${COL.brand}`}>
+                <SkeletonBar className={w.brand} />
+              </TableCell>
+              <TableCell className={`hidden px-4 py-3 md:table-cell ${COL.version}`}>
+                <SkeletonBar className="w-8" />
+              </TableCell>
+              <TableCell className={`hidden px-4 py-3 lg:table-cell ${COL.updated}`}>
+                <SkeletonBar className="w-24" />
+              </TableCell>
+              <TableCell className={`px-3 py-3 md:px-4 ${COL.status}`}>
+                <span className="block h-6 w-18 rounded-full skeleton-shimmer" />
+              </TableCell>
+              <TableCell className={`py-3 pr-2 pl-1 text-right ${COL.view}`}>
+                <span className="ml-auto block h-8 w-14 rounded-md skeleton-shimmer" />
+              </TableCell>
+            </TableRow>
+          );
+        }}
         emptyMessage={
           error ? (
             <div className="flex flex-col items-center gap-2 py-2">

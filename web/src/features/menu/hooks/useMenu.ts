@@ -13,11 +13,12 @@ export const menuKeys = {
 };
 
 /** One page of the menu table. The previous page stays shown (isPlaceholderData) until the next arrives. */
-export function useMenu(params: GetMenuParams) {
+export function useMenu(params: GetMenuParams, enabled = true) {
   return useQuery({
     queryKey: menuKeys.list(params),
     queryFn: ({ signal }) => getMenu(params, signal),
     placeholderData: keepPreviousData,
+    enabled,
     retry: false,
   });
 }

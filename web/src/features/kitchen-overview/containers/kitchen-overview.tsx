@@ -24,9 +24,9 @@ const VALID_STAGES = new Set<TicketStage>(TICKET_STAGES);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Every ticket still on the line, across brands, with the ones that need
-// someone flagged in red and sorted to the top: open 15 minutes or more, in
-// rework, or waiting for QC again after failing. Earlier days can be looked
-// back on: every ticket from that day, open ones first.
+// someone flagged in red and sorted to the top: 15 minutes or more in their
+// current stage, in rework, or waiting for QC again after failing. Earlier days
+// can be looked back on: every ticket from that day, open ones first.
 export default function KitchenOverviewPage() {
   const searchParams = useSearchParams();
   // Coarse clock for sorting/threshold bucketing; open row timers tick at 1s inside SinceSent.

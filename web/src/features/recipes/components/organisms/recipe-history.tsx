@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { describeChanges, type RecipeVersion } from "../../utils/recipe-history";
 import { formatQuantity, formatRecipeDate } from "../../utils/recipes";
 import RecipePanel, { PanelEmpty, PanelMessage, type PanelNotice } from "../atoms/recipe-panel";
+import { RecipeHistorySkeleton } from "./recipe-skeletons";
 
 // Every saved version, newest first, each saying what changed from the one
 // before. Opening a version shows the recipe as it was then.
@@ -16,7 +17,9 @@ export default function RecipeHistory({ versions, notice }: { versions: RecipeVe
       title="History"
       aside={!notice && versions.length > 0 ? `${versions.length} ${versions.length === 1 ? "version" : "versions"}` : null}
     >
-      {notice ? (
+      {notice?.kind === "loading" ? (
+        <RecipeHistorySkeleton label={notice.text} />
+      ) : notice ? (
         <PanelMessage notice={notice} />
       ) : rows.length === 0 ? (
         <PanelEmpty>No saved versions yet.</PanelEmpty>

@@ -4,7 +4,7 @@ import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 // same headings and rhythm, so nothing jumps when the real content arrives.
 export default function OrderDetailSkeleton() {
   return (
-    <div aria-hidden="true" className="motion-safe:animate-pulse">
+    <div aria-hidden="true">
       <section className="mt-6">
         <p className="mb-1 text-sm font-semibold text-ink">Items</p>
         {["w-40", "w-32"].map((width) => (
@@ -12,7 +12,7 @@ export default function OrderDetailSkeleton() {
             <SkeletonBar className="w-5" />
             <div className="flex flex-col gap-1.5">
               <SkeletonBar className={width} />
-              <SkeletonBar className="w-24" />
+              <SkeletonBar className="h-3 w-24 opacity-75" />
             </div>
             <SkeletonBar className="w-16" />
           </div>
@@ -23,9 +23,9 @@ export default function OrderDetailSkeleton() {
         <div className="flex flex-col gap-4 border-t border-hairline pt-3">
           {["w-28", "w-24", "w-36"].map((width) => (
             <div key={width} className="grid grid-cols-[0.625rem_minmax(0,1fr)_auto] items-center gap-x-3">
-              <span className="size-2.5 rounded-full bg-ink/10" />
+              <span className="size-2.5 rounded-full skeleton-shimmer" />
               <SkeletonBar className={width} />
-              <SkeletonBar className="w-20" />
+              <SkeletonBar className="w-20 opacity-75" />
             </div>
           ))}
         </div>

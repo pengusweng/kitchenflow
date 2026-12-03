@@ -55,7 +55,7 @@ function LiveSinceSent({
   return <SinceSentDisplay ticket={ticket} now={liveNow ?? fallbackNow} className={className} />;
 }
 
-// The live timer: minutes and seconds since the order reached the kitchen, then the bar.
+// The live timer: time in the current stage (resetting on each stage change), or total time once handed over, then the bar.
 export default function SinceSent({
   ticket,
   now,

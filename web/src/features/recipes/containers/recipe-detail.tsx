@@ -18,6 +18,7 @@ import IngredientList from "../components/molecules/ingredient-list";
 import StepList from "../components/molecules/step-list";
 import UsedByList from "../components/molecules/used-by-list";
 import RecipeHistory from "../components/organisms/recipe-history";
+import { RecipeDetailSkeleton } from "../components/organisms/recipe-skeletons";
 
 const DeactivateRecipeModal = dynamic(() => import("../components/organisms/deactivate-recipe-modal"), { ssr: false });
 import RecipeNotFound from "../components/organisms/recipe-not-found";
@@ -92,14 +93,7 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
   });
 
   if (recipe.isPending) {
-    return (
-      <section className="motion-safe:animate-page-in">
-        <BackLink />
-        <p role="status" className="mt-4 text-sm text-ink-muted">
-          Loading recipe…
-        </p>
-      </section>
-    );
+    return <RecipeDetailSkeleton canSeeNotes={canSeeNotes} canManage={canManage} />;
   }
   if (recipe.error) {
     if (isNotFound(recipe.error)) return <RecipeNotFound />;
