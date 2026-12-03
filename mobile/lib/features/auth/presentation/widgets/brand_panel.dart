@@ -102,19 +102,51 @@ class BrandPanel extends StatelessWidget {
   /// Turns the maroon circular badge into a crisp white disc while knocking
   /// out the "gamcheon" lettering so the navy header shows through.
   static const ColorFilter _gamcheonWhiteFilter = ColorFilter.matrix(<double>[
-    0, 0, 0, 0, 255,
-    0, 0, 0, 0, 255,
-    0, 0, 0, 0, 255,
-    0, -1.2, 0, 1.2, 0,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    -1.2,
+    0,
+    1.2,
+    0,
   ]);
 
   /// Keeps the dark brown monkey/wordmark and gold crown opaque white while
   /// dropping the cream outer halo and white face fill to transparent.
   static const ColorFilter _kingKungsWhiteFilter = ColorFilter.matrix(<double>[
-    0, 0, 0, 0, 255,
-    0, 0, 0, 0, 255,
-    0, 0, 0, 0, 255,
-    0, 0, -1.3, 1.3, -30,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    0,
+    0,
+    255,
+    0,
+    0,
+    -1.3,
+    1.3,
+    -30,
   ]);
 
   Widget _buildBrandLogo({
