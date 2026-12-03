@@ -51,7 +51,9 @@ export class AuditController {
   }
 
   @Get(':id')
-  @NoAudit('viewing an audit record would flood the trail with its own view rows')
+  @NoAudit(
+    'viewing an audit record would flood the trail with its own view rows',
+  )
   @ApiOperation({ summary: 'Get one audit log entry (owner).' })
   @ApiResponse({ status: 200, description: 'The audit record.' })
   @ApiResponse({ status: 400, description: 'Invalid audit log ID.' })
