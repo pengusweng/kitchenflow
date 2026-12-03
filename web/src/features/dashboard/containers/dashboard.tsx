@@ -11,6 +11,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { isWebRole, type WebRole } from "@/src/features/auth/utils/webRoles";
+import AccountSecurityCard from "@/src/features/account-security/components/organisms/account-security-card";
 import PageTitle from "../components/atoms/page-title";
 import SummaryStrip, { type SummaryStripItem } from "../components/molecules/summary-strip";
 import WorkspaceHeader from "../components/molecules/workspace-header";
@@ -31,6 +32,7 @@ import {
 } from "../utils/workspace";
 
 type WorkspacePageProps = {
+  userId?: string;
   firstName: string;
   role: string;
 };
@@ -147,7 +149,7 @@ function buildSummaryItems(role: WebRole, data: WorkspaceData): { label: string;
   };
 }
 
-function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: WebRole }) {
+function AuthorizedWorkspace({ userId, firstName, role }: { userId?: string; firstName: string; role: WebRole }) {
   const data = useWorkspaceData(role);
   const greeting = timeGreeting(firstName, data.now);
   const businessDate = formatBusinessDate(data.today, data.now);
@@ -256,11 +258,13 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
       ) : (
         kitchenLayout
       )}
+
+      {role === "SUPERADMIN" && userId ? <AccountSecurityCard userId={userId} /> : null}
     </div>
   );
 }
 
-export default function WorkspacePage({ firstName, role }: WorkspacePageProps) {
+export default function WorkspacePage({ userId, firstName, role }: WorkspacePageProps) {
   if (!isWebRole(role)) {
     return (
       <section className="w-full space-y-4 motion-safe:animate-page-in">
@@ -272,5 +276,5 @@ export default function WorkspacePage({ firstName, role }: WorkspacePageProps) {
     );
   }
 
-  return <AuthorizedWorkspace firstName={firstName} role={role} />;
+  return <AuthorizedWorkspace userId={userId} firstName={firstName} role={role} />;
 }

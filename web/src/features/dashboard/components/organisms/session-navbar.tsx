@@ -10,6 +10,7 @@ export default async function SessionNavbar() {
   return (
     <Navbar
       user={{
+        id: user.user_id,
         name: `${user.first_name} ${user.last_name}`.trim() || user.username,
         role: user.role,
         username: user.username,

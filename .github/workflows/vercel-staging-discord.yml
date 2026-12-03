@@ -1,0 +1,44 @@
+name: Notify Discord on Vercel staging builds
+
+# Reports completed Vercel builds for the staging branch/environment to Discord.
+# Requires repository Actions secret: DISCORD_WEBHOOK_URL.
+# Note: GitHub triggers deployment_status workflows from the repository's default branch.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  notify-discord:
+    name: Report Vercel staging build to Discord
+    if: >-
+      (github.event.deployment_status.state == 'success' ||
+       github.event.deployment_status.state == 'failure' ||
+       github.event.deployment_status.state == 'error') &&
+      (github.event.deployment.ref == 'staging' ||
+       github.event.deployment.ref == 'refs/heads/staging' ||
+       contains(format('{0}', github.event.deployment.environment), 'staging'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout notification script
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Send Vercel staging build status to Discord
+        uses: actions/github-script@v7
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        with:
+          script: |
+            const notify = require('./.github/scripts/notify-vercel-staging-discord.cjs');
+            await notify({
+              github,
+              context,
+              core,
+              webhookUrl: process.env.DISCORD_WEBHOOK_URL,
+            });

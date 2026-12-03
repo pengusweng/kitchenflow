@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { useAccountSecurity } from "@/src/features/account-security/containers/account-security-provider";
 import { useLogout } from "@/src/features/auth/hooks/useLogout";
 import { RailTransition, WordmarkTransition } from "@/src/components/layout/shared-transitions";
 import { Logo } from "@/src/components/ui/atoms/logo";
@@ -23,13 +24,19 @@ function subscribeDesktop(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "role" | "username"> }) {
+export default function Navbar({
+  user,
+}: {
+  user: Pick<NavUserProps, "name" | "role" | "username"> & { id?: string };
+}) {
   const pathname = usePathname();
   const groups = navGroupsFor(user.role);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const close = () => setOpen(false);
   const logout = useLogout();
+  const { openResetPin, openResetPassword } = useAccountSecurity();
+  const isSuperadmin = user.role === "SUPERADMIN";
 
   const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
   // Once the route has changed (the click landed, or back/forward moved us), the
@@ -205,10 +212,30 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
         <div className="border-t border-rail-line">
           <NavThemeToggle collapsed={collapsed} />
           <NavUser
-            {...user}
+            name={user.name}
+            role={user.role}
+            username={user.username}
             collapsed={collapsed}
             signingOut={logout.isPending}
             onSignOut={() => logout.mutate()}
+            onResetPin={
+              isSuperadmin
+                ? () => {
+                    close();
+                    openResetPin(user.id);
+                  }
+                : undefined
+            }
+            onResetPassword={
+              isSuperadmin && user.id
+                ? () => {
+                    const id = user.id;
+                    if (!id) return;
+                    close();
+                    openResetPassword(id);
+                  }
+                : undefined
+            }
           />
         </div>
         </div>
