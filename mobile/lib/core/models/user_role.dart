@@ -86,7 +86,11 @@ enum UserRole {
 
   /// Whether this role operates in read-only mode on the kitchen board,
   /// with the exception of quality control (QC) checks and handover.
-  bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;
+  ///
+  /// Matches backend `KitchenFulfillmentController` and `KitchenTicketController`,
+  /// where SUPERVISOR, KITCHEN_HEAD, KITCHEN_STAFF, and SUPERADMIN can all
+  /// perform ticket preparation, QC (except KITCHEN_STAFF), and handover.
+  bool get isKitchenReadOnlyExceptQc => false;
 
   /// Whether this role is authorized to hand over tickets on the kitchen board.
   bool get canHandover =>
@@ -98,15 +102,13 @@ enum UserRole {
 
   /// Whether this role can change or advance ticket status on the kitchen board.
   ///
-  /// Supervisors can perform QC checks and hand over tickets.
-  /// Kitchen staff cannot pass QC checks.
+  /// Matches backend `KitchenFulfillmentController`:
+  /// - SUPERADMIN, SUPERVISOR, KITCHEN_HEAD: all lanes (prep, QC, handover).
+  /// - KITCHEN_STAFF: prep and handover lanes, but cannot perform QC checks.
   bool canChangeTicketStatus({
     required bool isQcCheck,
     bool isHandover = false,
   }) {
-    if (this == UserRole.supervisor) {
-      return isQcCheck || isHandover;
-    }
     if (isQcCheck) {
       return canPassQc;
     }

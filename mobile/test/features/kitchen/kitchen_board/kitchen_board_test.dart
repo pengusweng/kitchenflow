@@ -1387,15 +1387,15 @@ void main() {
       expect(UserRole.inventoryStaff.canPassQc, isFalse);
     });
 
-    test('UT-MOB-KITCHEN-021 UserRole supervisor read-only and ticket transition authorization rules', () {
-      // Supervisor is explicitly read-only on the kitchen board except for QC
-      expect(UserRole.supervisor.isKitchenReadOnlyExceptQc, isTrue);
+    test('UT-MOB-KITCHEN-021 UserRole supervisor and kitchen ticket transition authorization rules match backend permissions', () {
+      // Backend allows SUPERVISOR on all kitchen fulfillment endpoints
+      expect(UserRole.supervisor.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.kitchenHead.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.kitchenStaff.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.manager.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.superadmin.isKitchenReadOnlyExceptQc, isFalse);
 
-      // Supervisor can change ticket status for QC check and handover
+      // Supervisor can change ticket status across all lanes (prep, QC, handover)
       expect(
         UserRole.supervisor.canChangeTicketStatus(isQcCheck: true),
         isTrue,
@@ -1412,11 +1412,11 @@ void main() {
           isQcCheck: false,
           isHandover: false,
         ),
-        isFalse,
+        isTrue,
       );
       expect(
         UserRole.supervisor.canChangeTicketStatus(isQcCheck: false),
-        isFalse,
+        isTrue,
       );
       expect(UserRole.supervisor.canHandover, isTrue);
 
@@ -1444,7 +1444,7 @@ void main() {
     });
 
     testWidgets(
-      'WT-MOB-KITCHEN-008 Supervisor is in read-only mode for Queued and Preparing tickets, but can execute QC check and handover Ready tickets',
+      'WT-MOB-KITCHEN-008 Supervisor can execute all kitchen board actions across Queued, Preparing, QC check, and Ready tickets',
       (tester) async {
         final queuedTicket = sampleKitchenBoardTickets[0]; // T-016 (Queued)
         final preparingTicket =
@@ -1470,14 +1470,14 @@ void main() {
         // Header displays Supervisor role
         expect(find.text('Supervisor'), findsOneWidget);
 
-        // Toolbar displays read-only mode indicator badge
+        // Toolbar does NOT display read-only mode badge for Supervisor
         expect(
           find.byKey(const ValueKey('kitchen-board-readonly-badge')),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(find.text('QC check and handover only'), findsOneWidget);
+        expect(find.text('QC check and handover only'), findsNothing);
 
-        // 1. Queued Ticket (T-016): Action button is disabled
+        // 1. Queued Ticket (T-016): Action button is enabled for Supervisor
         final queuedCard = find.byKey(
           const ValueKey('kitchen-ticket-card-T-016'),
         );
@@ -1485,9 +1485,9 @@ void main() {
           of: queuedCard,
           matching: find.byType(FilledButton),
         );
-        expect(tester.widget<FilledButton>(queuedAction).onPressed, isNull);
+        expect(tester.widget<FilledButton>(queuedAction).onPressed, isNotNull);
 
-        // Tapping Details on queued ticket opens dialog in read-only mode
+        // Tapping Details on queued ticket opens dialog with action enabled
         final queuedDetails = find.descendant(
           of: queuedCard,
           matching: find.text('Details'),
@@ -1501,7 +1501,7 @@ void main() {
         );
         expect(
           tester.widget<FilledButton>(queuedDialogAction).onPressed,
-          isNull,
+          isNotNull,
         );
         expect(find.text('Cancel ticket'), findsNothing);
 
@@ -1511,7 +1511,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 2. Preparing Ticket (T-015): Action button is disabled
+        // 2. Preparing Ticket (T-015): Action button is enabled for Supervisor
         final preparingCard = find.byKey(
           const ValueKey('kitchen-ticket-card-T-015'),
         );
@@ -1519,7 +1519,10 @@ void main() {
           of: preparingCard,
           matching: find.byType(FilledButton),
         );
-        expect(tester.widget<FilledButton>(preparingAction).onPressed, isNull);
+        expect(
+          tester.widget<FilledButton>(preparingAction).onPressed,
+          isNotNull,
+        );
 
         // 3. Ready Ticket (T-014): Action button is enabled for Supervisor
         final readyCard = find.byKey(
@@ -1590,7 +1593,7 @@ void main() {
       },
     );
 
-    test('UT-MOB-KITCHEN-022 KitchenBoardNotifier rejects status transitions for supervisor except QC and handover', () async {
+    test('UT-MOB-KITCHEN-022 KitchenBoardNotifier allows all kitchen fulfillment transitions for supervisor', () async {
       final repo = _FakeKitchenBoardRepository(
         () async => sampleKitchenBoardTickets,
       );
@@ -1607,10 +1610,10 @@ void main() {
 
       final notifier = container.read(kitchenBoardProvider.notifier);
 
-      // Non-QC and non-handover actions are rejected (return false)
-      expect(await notifier.acknowledgeTicket('any-id'), isFalse);
-      expect(await notifier.prepareTicket('any-id'), isFalse);
-      expect(await notifier.sendToQc('any-id'), isFalse);
+      // Preparation transitions are allowed for supervisor (matching backend)
+      expect(await notifier.acknowledgeTicket('any-id'), isTrue);
+      expect(await notifier.prepareTicket('any-id'), isTrue);
+      expect(await notifier.sendToQc('any-id'), isTrue);
 
       // Handover is allowed for supervisor
       expect(await notifier.handOverTicket('any-id'), isTrue);
