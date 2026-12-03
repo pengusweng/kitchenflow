@@ -1,1324 +1,491 @@
-import { OrderItemsService } from '../../order-items/order-items.service';
-import { OrderItemsRepository } from '../../order-items/order-items.repository';
 import {
   BadRequestException,
   ConflictException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { OrderStatus, Prisma } from '@prisma/client';
+import {
+  OrderChannel,
+  OrderStatus,
+  PaymentStatus,
+  Prisma,
+} from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
+import { CreateOrderDTO } from '../dto/create-order.dto';
 import { OrdersRepository } from '../orders.repository';
 import { OrdersService } from '../orders.service';
-import { CreateOrderDTO } from '../dto/order.dto';
-
-function adapterError(originalCode: string, kind = 'TransactionWriteConflict') {
-  const error = new Error(kind, { cause: { kind, originalCode } });
-  error.name = 'DriverAdapterError';
-  return error;
-}
 
 describe('OrdersService', () => {
-  const payment = { payment_method: 'CASH', payment_status: 'UNPAID' } as const;
-  const request: CreateOrderDTO = {
-    order_id: 'order',
-    order_channel: 'TAKEAWAY',
-    lines: [{ menu_item_id: 'menu', quantity: 2, modifier_ids: ['extra'] }],
+  const orderId = 'order';
+  const actorId = 'cashier';
+  const tx = {} as Prisma.TransactionClient;
+  const orderDate = new Date('2026-11-30T00:00:00.000Z');
+
+  let repository: {
+    create: jest.Mock;
+    nextOrderNumber: jest.Mock;
+    findOneById: jest.Mock;
+    findOneDetailedById: jest.Mock;
+    updateStatus: jest.Mock;
+    cancelDraft: jest.Mock;
+    markPaid: jest.Mock;
+    markRefunded: jest.Mock;
+    setTotals: jest.Mock;
   };
-  const draft = {
-    order_id: 'order',
-    order_code: 'GC-00001',
-    order_date: new Date('2026-10-29T00:00:00Z'),
-    order_number: 1,
-    created_at: new Date('2026-10-28T16:00:00Z'),
-    brand_id: 'brand',
-    status: 'DRAFT',
-    create_request_hash: null,
-    order_channel: 'TAKEAWAY',
-    kitchen_tickets_order: null,
-    order_items_order: [
-      {
-        order_item_id: 'line',
-        menu_item_id: 'menu',
-        quantity: 2,
-        notes: null,
-        recipe_snapshot: null,
-        order_item_modifiers_order_item: [{ modifier_id: 'extra' }],
-      },
-    ],
-  };
-  const recipe = {
-    recipe_id: 'recipe',
-    is_active: true,
-    version: 2,
-    instructions: 'Restricted',
-  };
-  function mockClient() {
+  let service: OrdersService;
+
+  function order(overrides: object = {}) {
     return {
-      order: {
-        findUnique: jest.fn().mockResolvedValue(null),
-        findFirst: jest.fn().mockResolvedValue(draft),
-        findMany: jest.fn().mockResolvedValue([draft]),
-        count: jest.fn().mockResolvedValue(1),
-        create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
-          Promise.resolve({
-            ...draft,
-            ...data,
-            order_items_order: draft.order_items_order,
-          }),
-        ),
-        update: jest.fn().mockResolvedValue({
-          ...draft,
-          status: 'CONFIRMED',
-          kitchen_tickets_order: { ticket_number: 'T-014' },
-        }),
-      },
-      brand: {
-        findFirst: jest
-          .fn()
-          .mockResolvedValue({ brand_id: 'brand', code: 'GC  ' }),
-      },
-      orderDailyCounter: {
-        upsert: jest.fn().mockResolvedValue({ last_number: 1 }),
-      },
-      menuItem: {
-        findFirst: jest.fn().mockResolvedValue({
-          menu_item_id: 'menu',
-          is_available: true,
-          name: 'Meal',
-          base_price: new Prisma.Decimal(10),
-          recipe_id: 'recipe',
-          recipe,
-          menu_item_channels_menu_item: [
-            { price: new Prisma.Decimal(12), is_available: true },
-          ],
-          menu_item_modifiers_menu_item: [
-            {
-              modifier_id: 'extra',
-              additional_price: new Prisma.Decimal(2),
-              modifier: { name: 'Extra', is_active: true },
-            },
-          ],
-        }),
-      },
-      orderItem: { update: jest.fn() },
-      orderItemModifier: { update: jest.fn() },
-      kitchenTicket: { create: jest.fn(), update: jest.fn() },
-      $queryRaw: jest.fn().mockResolvedValue([
-        {
-          number: 14n,
-          created_at: draft.created_at,
-          order_date: draft.order_date,
-        },
-      ]),
+      order_id: orderId,
+      order_code: 'ORD-00012',
+      order_channel: OrderChannel.DINE_IN,
+      status: OrderStatus.DRAFT,
+      payment_status: PaymentStatus.UNPAID,
+      kitchen_tickets_order: null,
+      created_at: new Date('2026-11-30T02:00:00.000Z'),
+      ...overrides,
     };
   }
-  let tx: ReturnType<typeof mockClient>;
-  let prisma: { $transaction: jest.Mock };
-  let service: OrdersService;
+
+  function dineIn(overrides: Partial<CreateOrderDTO> = {}): CreateOrderDTO {
+    return {
+      order_channel: OrderChannel.DINE_IN,
+      table_reference: 'T1',
+      ...overrides,
+    };
+  }
+
+  function expectNoStatusWrite() {
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+    expect(repository.cancelDraft).not.toHaveBeenCalled();
+  }
+
   beforeEach(() => {
-    tx = mockClient();
-    prisma = {
-      $transaction: jest.fn(
-        (work: (client: Prisma.TransactionClient) => unknown) =>
-          work(tx as unknown as Prisma.TransactionClient),
+    jest.spyOn(Logger.prototype, 'debug').mockImplementation();
+    jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+
+    repository = {
+      create: jest.fn((dto: CreateOrderDTO) =>
+        Promise.resolve(order({ ...dto })),
       ),
-    };
-    service = new OrdersService(
-      new OrdersRepository(prisma as unknown as PrismaService),
-      new OrderItemsService(new OrderItemsRepository()),
-    );
-  });
-
-  it.each(['verify', 'confirm'] as const)(
-    'UT-ORD-001 Given no channel override When %s runs Then use the base price',
-    async (operation) => {
-      const menu = (await tx.menuItem.findFirst()) as Record<string, unknown>;
-      tx.menuItem.findFirst.mockResolvedValue({
-        ...menu,
-        menu_item_channels_menu_item: [],
-      });
-      if (operation === 'verify') {
-        const result = await service.verify('brand', 'order', payment);
-        expect(result.lines[0].unit_price.toString()).toBe('10');
-      } else {
-        await service.confirm('brand', 'order', 'actor', payment);
-        const saved = (tx.orderItem.update.mock.calls as unknown[][])[0][0] as {
-          data: { unit_price: Prisma.Decimal };
-        };
-        expect(saved.data.unit_price.toString()).toBe('10');
-      }
-    },
-  );
-
-  it.each(['verify', 'confirm'] as const)(
-    'UT-ORD-002 Given an unavailable override When %s runs Then reject before writing',
-    async (operation) => {
-      const menu = (await tx.menuItem.findFirst()) as Record<string, unknown>;
-      tx.menuItem.findFirst.mockResolvedValue({
-        ...menu,
-        menu_item_channels_menu_item: [
-          { price: new Prisma.Decimal(12), is_available: false },
-        ],
-      });
-      const result =
-        operation === 'verify'
-          ? service.verify('brand', 'order', payment)
-          : service.confirm('brand', 'order', 'actor', payment);
-      await expect(result).rejects.toThrow(
-        'Menu item is unavailable on this channel.',
-      );
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { name: 'missing', recipe: null },
-    { name: 'inactive', recipe: { ...recipe, is_active: false } },
-  ])(
-    'UT-ORD-003 Given a $name recipe When confirming Then reject without writes',
-    async ({ recipe: invalidRecipe }) => {
-      const menu = (await tx.menuItem.findFirst()) as Record<string, unknown>;
-      tx.menuItem.findFirst.mockResolvedValue({
-        ...menu,
-        recipe: invalidRecipe,
-      });
-      await expect(
-        service.confirm('brand', 'order', 'actor', payment),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(
-    (['DINE_IN', 'TAKEAWAY'] as const).flatMap((channel) =>
-      (['CASH', 'E_WALLET', 'CARD'] as const).flatMap((payment_method) =>
-        (['UNPAID', 'PAID'] as const).map((payment_status) => ({
-          channel,
-          payment_method,
-          payment_status,
-        })),
+      nextOrderNumber: jest
+        .fn()
+        .mockResolvedValue({ orderDate, orderNumber: 12 }),
+      findOneById: jest.fn().mockResolvedValue(order()),
+      findOneDetailedById: jest.fn().mockResolvedValue(order()),
+      updateStatus: jest.fn(
+        (_id: string, status: OrderStatus, _from: unknown, data: object) =>
+          Promise.resolve(order({ status, ...data })),
       ),
-    ),
-  )(
-    'UT-ORD-004 Given $channel with $payment_method/$payment_status When verifying Then preserve payment',
-    async ({ channel, ...inputs }) => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        order_channel: channel,
-      });
-      await expect(
-        service.verify('brand', 'order', inputs),
-      ).resolves.toMatchObject(inputs);
-      expect(tx.order.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    {
-      channel: 'TAKEAWAY',
-      payment_method: 'PLATFORM_SETTLED',
-      payment_status: 'PAID',
-    },
-    { channel: 'DINE_IN', payment_method: 'CASH', payment_status: 'REFUNDED' },
-    { channel: 'GRABFOOD', payment_method: 'CASH', payment_status: 'PAID' },
-    {
-      channel: 'FOODPANDA',
-      payment_method: 'PLATFORM_SETTLED',
-      payment_status: 'UNPAID',
-    },
-  ] as const)(
-    'UT-ORD-005 Given incompatible $channel payment When confirming Then reject without writes',
-    async ({ channel, ...inputs }) => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        order_channel: channel,
-      });
-      await expect(
-        service.confirm('brand', 'order', 'actor', inputs),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { order_channel: 'DINE_IN', table_reference: '   ' },
-    { order_channel: 'GRABFOOD', merchant_store_reference: 'store' },
-    { order_channel: 'FOODPANDA', external_order_reference: 'external' },
-    {
-      order_channel: 'GRABFOOD',
-      merchant_store_reference: '  ',
-      external_order_reference: 'external',
-    },
-  ] as const)(
-    'UT-ORD-006 Given missing references for $order_channel When creating Then reject without inserting',
-    async (references) => {
-      tx.order.findFirst.mockResolvedValue(null);
-      await expect(
-        service.create('brand', 'actor', { ...request, ...references }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.order.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    {
-      order_channel: 'DINE_IN',
-      references: { table_reference: 'Table 3' },
-      settlement: {},
-    },
-    {
-      order_channel: 'GRABFOOD',
-      references: {
-        merchant_store_reference: 'grab-store',
-        external_order_reference: 'grab-order',
-      },
-      settlement: {
-        payment_method: 'PLATFORM_SETTLED',
-        payment_status: 'PAID',
-      },
-    },
-    {
-      order_channel: 'FOODPANDA',
-      references: {
-        merchant_store_reference: 'panda-store',
-        external_order_reference: 'panda-order',
-      },
-      settlement: {
-        payment_method: 'PLATFORM_SETTLED',
-        payment_status: 'PAID',
-      },
-    },
-  ] as const)(
-    'UT-ORD-043: persists $order_channel draft fields and validated item snapshots',
-    async ({ order_channel, references, settlement }) => {
-      tx.order.findFirst.mockResolvedValue(null);
-      const dto: CreateOrderDTO = {
-        ...request,
-        ...references,
-        order_channel,
-        notes: 'Order note',
-        lines: [{ ...request.lines[0], notes: 'Line note' }],
-      };
-
-      await service.create('brand', 'actor', dto);
-
-      expect(tx.order.create).toHaveBeenCalledWith({
-        data: {
-          order_id: dto.order_id,
-          order_channel,
-          merchant_store_reference: dto.merchant_store_reference,
-          external_order_reference: dto.external_order_reference,
-          table_reference: dto.table_reference,
-          notes: 'Order note',
-          brand_id: 'brand',
-          created_by_id: 'actor',
-          order_code: 'GC-00001',
-          order_number: 1,
-          order_date: draft.order_date,
-          created_at: draft.created_at,
-          create_request_hash: expect.stringMatching(
-            /^[a-f0-9]{64}$/,
-          ) as string,
-          ...settlement,
-          order_items_order: {
-            create: [
-              {
-                menu_item_id: 'menu',
-                item_name: 'Meal',
-                quantity: 2,
-                unit_price: new Prisma.Decimal(12),
-                notes: 'Line note',
-                order_item_modifiers_order_item: {
-                  create: [
-                    {
-                      modifier_id: 'extra',
-                      modifier_name: 'Extra',
-                      additional_price: new Prisma.Decimal(2),
-                    },
-                  ],
-                },
-              },
-            ],
-          },
-        },
-        include: {
-          order_items_order: {
-            include: { order_item_modifiers_order_item: true },
-          },
-          kitchen_tickets_order: true,
-        },
-      });
-    },
-  );
-
-  it('UT-ORD-010: creates a draft without a ticket or final recipe', async () => {
-    await service.create('brand', 'actor', request);
-    const { data } = (tx.order.create.mock.calls as unknown[][])[0][0] as {
-      data: {
-        create_request_hash: string;
-        order_items_order: { create: Record<string, unknown>[] };
-      };
-    };
-    expect(data.order_items_order.create[0].applied_recipe_id).toBeUndefined();
-    expect(data.order_items_order.create[0].recipe_snapshot).toBeUndefined();
-    expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    tx.order.findUnique.mockResolvedValue({
-      ...draft,
-      create_request_hash: data.create_request_hash,
-    });
-    await service.create('brand', 'actor', request);
-    expect(tx.order.create).toHaveBeenCalledTimes(1);
-    await expect(
-      service.create('brand', 'actor', { ...request, notes: 'changed' }),
-    ).rejects.toBeInstanceOf(ConflictException);
-  });
-
-  it('UT-ORD-011: verifies without persisting any effects or exposing recipe instructions', async () => {
-    const result = await service.verify('brand', 'order', payment);
-    expect(result.valid).toBe(true);
-    expect(JSON.stringify(result)).not.toContain('Restricted');
-    expect(tx.orderItem.update).not.toHaveBeenCalled();
-    expect(tx.order.update).not.toHaveBeenCalled();
-    expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [1, 'GC-00001'],
-    [42, 'GC-00042'],
-    [99999, 'GC-99999'],
-    [100000, 'GC-100000'],
-  ])(
-    'UT-ORD-012: assigns order number %s as %s on draft creation',
-    async (number, code) => {
-      tx.orderDailyCounter.upsert.mockResolvedValue({ last_number: number });
-      const result = await service.create('brand', 'actor', request);
-      expect(result).toMatchObject({
-        order_code: code,
-        order_date: draft.order_date,
-        order_number: number,
-        created_at: draft.created_at,
-      });
-      expect(tx.orderDailyCounter.upsert).toHaveBeenCalledWith({
-        where: {
-          brand_id_order_date: {
-            brand_id: 'brand',
-            order_date: draft.order_date,
-          },
-        },
-        create: {
-          brand_id: 'brand',
-          order_date: draft.order_date,
-          last_number: 1,
-        },
-        update: { last_number: { increment: 1 } },
-      });
-    },
-  );
-
-  it('UT-ORD-013: uses the database Manila date to start a new counter after midnight', async () => {
-    const nextDate = new Date('2026-10-30T00:00:00Z');
-    tx.$queryRaw
-      .mockResolvedValueOnce([{ order_date: draft.order_date }])
-      .mockResolvedValueOnce([{ order_date: nextDate }]);
-    tx.orderDailyCounter.upsert
-      .mockResolvedValueOnce({ last_number: 25 })
-      .mockResolvedValueOnce({ last_number: 1 });
-    const before = await service.create('brand', 'actor', request);
-    const after = await service.create('brand', 'actor', {
-      ...request,
-      order_id: 'next-order',
-    });
-    expect(before).toMatchObject({
-      order_code: 'GC-00025',
-      order_date: draft.order_date,
-    });
-    expect(after).toMatchObject({
-      order_code: 'GC-00001',
-      order_date: nextDate,
-    });
-    expect(tx.$queryRaw).toHaveBeenCalledWith([
-      "SELECT CURRENT_TIMESTAMP AS created_at, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date",
-    ]);
-  });
-
-  it('UT-ORD-014: preserves the original code on a UUID replay across midnight and a brand code change', async () => {
-    const original = await service.create('brand', 'actor', request);
-    const { data } = tx.order.create.mock.calls[0][0];
-    tx.order.findUnique.mockResolvedValue({
-      ...original,
-      create_request_hash: data.create_request_hash,
-    });
-    tx.$queryRaw.mockResolvedValue([
-      { order_date: new Date('2026-10-30T00:00:00Z') },
-    ]);
-    tx.brand.findFirst.mockResolvedValue({ brand_id: 'brand', code: 'NEW' });
-    expect(await service.create('brand', 'actor', request)).toEqual(original);
-    expect(tx.orderDailyCounter.upsert).toHaveBeenCalledTimes(1);
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
-  });
-
-  it('UT-ORD-015: retries a counter serialization conflict before saving an order', async () => {
-    tx.orderDailyCounter.upsert.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError('conflict', {
-        code: 'P2034',
-        clientVersion: '7',
-      }),
-    );
-    await expect(
-      service.create('brand', 'actor', request),
-    ).resolves.toMatchObject({ order_code: 'GC-00001' });
-    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(tx.order.create).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    { name: 'create', run: () => service.create('brand', 'actor', request) },
-    { name: 'verify', run: () => service.verify('brand', 'order', payment) },
-    {
-      name: 'confirm',
-      run: () => service.confirm('brand', 'order', 'actor', payment),
-    },
-  ])(
-    'UT-ORD-016: $name rejects an inactive menu modifier before writing',
-    async ({ run }) => {
-      const menu = (await tx.menuItem.findFirst()) as {
-        menu_item_modifiers_menu_item: { modifier: { is_active: boolean } }[];
-      };
-      menu.menu_item_modifiers_menu_item[0].modifier.is_active = false;
-      tx.menuItem.findFirst.mockResolvedValue(menu);
-
-      await expect(run()).rejects.toThrow(
-        'Modifier is unavailable for this menu item.',
-      );
-      expect(tx.order.create).not.toHaveBeenCalled();
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.orderItemModifier.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-      expect(tx.order.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { name: 'create', run: () => service.create('brand', 'actor', request) },
-    { name: 'verify', run: () => service.verify('brand', 'order', payment) },
-    {
-      name: 'confirm',
-      run: () => service.confirm('brand', 'order', 'actor', payment),
-    },
-  ])(
-    'UT-ORD-017: $name rejects an unavailable menu item before writing',
-    async ({ run }) => {
-      const menu = (await tx.menuItem.findFirst()) as { is_available: boolean };
-      menu.is_available = false;
-      tx.menuItem.findFirst.mockResolvedValue(menu);
-
-      await expect(run()).rejects.toThrow(
-        'Menu item or recipe is unavailable.',
-      );
-      expect(tx.order.create).not.toHaveBeenCalled();
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.orderItemModifier.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-      expect(tx.order.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it('UT-ORD-018: confirms with channel price, modifier and full recipe snapshots', async () => {
-    const result = await service.confirm('brand', 'order', 'actor', payment);
-    expect(result.status).toBe('CONFIRMED');
-    expect(tx.order.update).toHaveBeenCalledWith({
-      where: { order_id: 'order', status: 'DRAFT' },
-      data: {
-        status: 'CONFIRMED',
-        confirmed_at: expect.any(Date) as Date,
-        modified_at: expect.any(Date) as Date,
-        ...payment,
-        payment_reference: null,
-      },
-      include: {
-        order_items_order: {
-          include: { order_item_modifiers_order_item: true },
-        },
-        kitchen_tickets_order: true,
-      },
-    });
-    expect(
-      (
-        (tx.orderItem.update.mock.calls as unknown[][])[0][0] as {
-          data: unknown;
-        }
-      ).data,
-    ).toMatchObject({
-      applied_recipe_id: 'recipe',
-      recipe_snapshot: recipe,
-      unit_price: new Prisma.Decimal(12),
-    });
-    expect(
-      (
-        (tx.orderItemModifier.update.mock.calls as unknown[][])[0][0] as {
-          data: unknown;
-        }
-      ).data,
-    ).toMatchObject({
-      modifier_name: 'Extra',
-      additional_price: new Prisma.Decimal(2),
-    });
-    expect(tx.kitchenTicket.create).toHaveBeenCalledWith({
-      data: {
-        order_id: 'order',
-        order_code: draft.order_code,
-        ticket_number: 'T-014',
-        created_by_id: 'actor',
-      },
-    });
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-      isolationLevel: 'Serializable',
-    });
-  });
-
-  it('UT-ORD-019: returns the original ticket on retries without refreshing snapshots', async () => {
-    tx.order.findFirst.mockResolvedValue({
-      ...draft,
-      status: 'CONFIRMED',
-      kitchen_tickets_order: { ticket_number: 'T-014' },
-    });
-    const result = await service.confirm('brand', 'order', 'actor', {});
-    expect(result.kitchen_tickets_order?.ticket_number).toBe('T-014');
-    expect(tx.menuItem.findFirst).not.toHaveBeenCalled();
-    expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    expect(tx.$queryRaw).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-020: retries a serialization conflict and observes the winning confirmation', async () => {
-    prisma.$transaction.mockRejectedValueOnce(
-      new Prisma.PrismaClientKnownRequestError('conflict', {
-        code: 'P2034',
-        clientVersion: '7',
-      }),
-    );
-    tx.order.findFirst.mockResolvedValue({
-      ...draft,
-      status: 'CONFIRMED',
-      kitchen_tickets_order: { ticket_number: 'T-014' },
-    });
-    const result = await service.confirm('brand', 'order', 'actor', payment);
-    expect(result.kitchen_tickets_order?.ticket_number).toBe('T-014');
-    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-    expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-021: does not mark an order confirmed when ticket insertion fails', async () => {
-    tx.kitchenTicket.create.mockRejectedValue(new Error('database failure'));
-    await expect(
-      service.confirm('brand', 'order', 'actor', payment),
-    ).rejects.toThrow('database failure');
-    expect(tx.order.update).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [99999n, 'T-99999'],
-    [100000n, 'T-100000'],
-    [9007199254740993n, 'T-9007199254740993'],
-    [9223372036854775807n, 'T-9223372036854775807'],
-  ])(
-    'UT-ORD-022: formats ticket %s without truncation or numeric precision loss',
-    async (number, ticket) => {
-      tx.$queryRaw.mockResolvedValue([{ number }]);
-      await service.confirm('brand', 'order', 'actor', payment);
-      expect(tx.kitchenTicket.create).toHaveBeenCalledWith({
-        data: {
-          order_id: 'order',
-          order_code: draft.order_code,
-          ticket_number: ticket,
-          created_by_id: 'actor',
-        },
-      });
-    },
-  );
-
-  it.each([
-    { name: 'missing row', rows: [] },
-    { name: 'zero', rows: [{ number: 0n }] },
-    { name: 'negative', rows: [{ number: -1n }] },
-    { name: 'non-bigint', rows: [{ number: 100000 }] },
-  ])(
-    'UT-ORD-023: rejects an invalid sequence result ($name) without issuing a ticket',
-    async ({ rows }) => {
-      tx.$queryRaw.mockResolvedValue(rows);
-      await expect(
-        service.confirm('brand', 'order', 'actor', payment),
-      ).rejects.toThrow('Ticket sequence returned an invalid number.');
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-      expect(tx.order.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([0, -1, 1.5, 10000, Number.NaN, Number.POSITIVE_INFINITY])(
-    'UT-ORD-024: rejects corrupted saved quantity %s before writes',
-    async (quantity) => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        order_items_order: [{ ...draft.order_items_order[0], quantity }],
-      });
-      await expect(
-        service.confirm('brand', 'order', 'actor', payment),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each(['-0.01', 'NaN', 'Infinity', '10000000000'])(
-    'UT-ORD-025: rejects invalid catalog price %s',
-    async (price) => {
-      const menu = (await tx.menuItem.findFirst()) as {
-        menu_item_channels_menu_item: {
-          price: Prisma.Decimal;
-          is_available: boolean;
-        }[];
-      };
-      tx.menuItem.findFirst.mockResolvedValue({
-        ...menu,
-        menu_item_channels_menu_item: [
-          { price: new Prisma.Decimal(price), is_available: true },
-        ],
-      });
-      await expect(
-        service.confirm('brand', 'order', 'actor', payment),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    { status: 'DRAFT', kitchen_tickets_order: { ticket_number: 'T-014' } },
-    { status: 'CONFIRMED', kitchen_tickets_order: null },
-    { status: 'CANCELLED', kitchen_tickets_order: { ticket_number: 'T-014' } },
-  ])(
-    'UT-ORD-026: rejects inconsistent or cancelled state $status',
-    async (state) => {
-      tx.order.findFirst.mockResolvedValue({ ...draft, ...state });
-      await expect(
-        service.confirm('brand', 'order', 'actor', payment),
-      ).rejects.toBeInstanceOf(ConflictException);
-      expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-    },
-  );
-
-  it('UT-ORD-027: bounds conflict retries without creating a ticket', async () => {
-    prisma.$transaction.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('conflict', {
-        code: 'P2034',
-        clientVersion: '7',
-      }),
-    );
-    await expect(
-      service.confirm('brand', 'order', 'actor', payment),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(prisma.$transaction).toHaveBeenCalledTimes(5);
-    expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-028: uses platform references for duplicate lookup', async () => {
-    await expect(
-      service.create('brand', 'actor', {
-        ...request,
-        order_channel: 'GRABFOOD',
-        merchant_store_reference: 'store',
-        external_order_reference: 'external',
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(tx.order.findFirst).toHaveBeenCalledWith({
-      where: {
-        order_channel: 'GRABFOOD',
-        merchant_store_reference: 'store',
-        external_order_reference: 'external',
-      },
-      include: {
-        order_items_order: {
-          include: { order_item_modifiers_order_item: true },
-        },
-        kitchen_tickets_order: true,
-      },
-    });
-    expect(tx.order.create).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-029: rejects duplicate modifier IDs even when invoked outside the HTTP validator', async () => {
-    await expect(
-      service.create('brand', 'actor', {
-        ...request,
-        lines: [{ ...request.lines[0], modifier_ids: ['extra', 'extra'] }],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-030: rejects invalid payment and unavailable modifiers before writing', async () => {
-    await expect(
-      service.confirm('brand', 'order', 'actor', {}),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    tx.menuItem.findFirst.mockResolvedValue(null);
-    await expect(
-      service.confirm('brand', 'order', 'actor', payment),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(tx.orderItem.update).not.toHaveBeenCalled();
-  });
-
-  it('UT-ORD-031: does not expose orders outside the requested brand', async () => {
-    tx.order.findFirst.mockResolvedValue(null);
-    await expect(
-      service.confirm('other', 'order', 'actor', payment),
-    ).rejects.toBeInstanceOf(NotFoundException);
-    expect(tx.order.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { order_id: 'order', brand_id: 'other' },
-      }),
-    );
-  });
-
-  it.each(['GRABFOOD', 'FOODPANDA'] as const)(
-    'UT-ORD-032: forces platform settlement for %s',
-    async (channel) => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        order_channel: channel,
-      });
-      await service.confirm('brand', 'order', 'actor', {});
-      expect(
-        ((tx.order.update.mock.calls as unknown[][])[0][0] as { data: unknown })
-          .data,
-      ).toMatchObject({
-        payment_method: 'PLATFORM_SETTLED',
-        payment_status: 'PAID',
-      });
-    },
-  );
-
-  it('UT-ORD-033: rejects duplicate platform references even with a different order ID', async () => {
-    await expect(
-      service.create('brand', 'actor', {
-        ...request,
-        order_channel: 'GRABFOOD',
-        merchant_store_reference: 'store',
-        external_order_reference: 'external',
-      }),
-    ).rejects.toBeInstanceOf(ConflictException);
-    expect(tx.order.create).not.toHaveBeenCalled();
-  });
-
-  it.each(['brand', 'other-brand'])(
-    'UT-ORD-034: returns duplicate details only for the requested brand (%s)',
-    async (existingBrand) => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        brand_id: existingBrand,
-        create_request_hash: 'private-hash',
-        order_items_order: [
-          { ...draft.order_items_order[0], recipe_snapshot: recipe },
-        ],
-      });
-      const error = await service
-        .create('brand', 'actor', {
-          ...request,
-          order_id: 'different-order',
-          order_channel: 'GRABFOOD',
-          merchant_store_reference: 'store',
-          external_order_reference: 'external',
-        })
-        .catch((error: unknown) => error);
-      expect(error).toBeInstanceOf(ConflictException);
-      const body = (error as ConflictException).getResponse();
-      expect(body).toMatchObject({
-        statusCode: 409,
-        code: 'DUPLICATE_PLATFORM_ORDER',
-        existing_order:
-          existingBrand === 'brand' ? { order_id: 'order' } : null,
-      });
-      expect(JSON.stringify(body)).not.toContain('recipe_snapshot');
-      expect(JSON.stringify(body)).not.toContain('private-hash');
-      expect(JSON.stringify(body)).not.toContain('other-brand');
-      expect(tx.orderDailyCounter.upsert).not.toHaveBeenCalled();
-      expect(tx.order.create).not.toHaveBeenCalled();
-    },
-  );
-
-  it('UT-ORD-035: returns an opaque conflict when an order UUID belongs to another brand', async () => {
-    tx.order.findUnique.mockResolvedValue({
-      ...draft,
-      brand_id: 'other-brand',
-    });
-    const error = await service
-      .create('brand', 'actor', request)
-      .catch((error: unknown) => error);
-    expect(error).toBeInstanceOf(ConflictException);
-    expect((error as ConflictException).getResponse()).toEqual({
-      statusCode: 409,
-      error: 'Conflict',
-      code: 'ORDER_ID_CONFLICT',
-      message: 'Order ID was already used for a different request.',
-    });
-    expect(tx.order.create).not.toHaveBeenCalled();
-  });
-  describe('transaction conflict recovery', () => {
-    const conflicts = [
-      ...['P2034', 'P2002'].map((code) => ({
-        name: code,
-        error: new Prisma.PrismaClientKnownRequestError('conflict', {
-          code,
-          clientVersion: '7',
+      cancelDraft: jest
+        .fn()
+        .mockResolvedValue(order({ status: OrderStatus.CANCELLED })),
+      markPaid: jest
+        .fn()
+        .mockResolvedValue(order({ payment_status: PaymentStatus.PAID })),
+      markRefunded: jest
+        .fn()
+        .mockResolvedValue(order({ payment_status: PaymentStatus.REFUNDED })),
+      setTotals: jest.fn().mockResolvedValue(
+        order({
+          subtotal: new Prisma.Decimal('560.00'),
+          total: new Prisma.Decimal('400.00'),
         }),
-      })),
-      ...['40001', '40P01'].map((code) => ({
-        name: `pg adapter ${code}`,
-        error: adapterError(code),
-      })),
-    ];
+      ),
+    };
+    service = new OrdersService(repository as unknown as OrdersRepository);
+  });
 
-    it.each(conflicts)(
-      'UT-ORD-007: retries confirmation after $name at commit',
-      async ({ error }) => {
-        prisma.$transaction.mockImplementationOnce(
-          async (
-            callback: (client: Prisma.TransactionClient) => Promise<unknown>,
-          ) => {
-            await callback(tx as unknown as Prisma.TransactionClient);
-            throw error;
-          },
-        );
-        await expect(
-          service.confirm('brand', 'order', 'actor', payment),
-        ).resolves.toMatchObject({ status: 'CONFIRMED' });
-        expect(tx.order.findFirst).toHaveBeenCalledTimes(2);
-        expect(prisma.$transaction).toHaveBeenCalledTimes(2);
-      },
-    );
+  afterEach(() => jest.restoreAllMocks());
 
-    it.each(conflicts)(
-      'UT-ORD-008: bounds $name retries and returns a stable recovery code',
-      async ({ error }) => {
-        prisma.$transaction.mockRejectedValue(error);
-        const result = await service
-          .confirm('brand', 'order', 'actor', payment)
-          .catch((error: unknown) => error);
-        expect(result).toBeInstanceOf(ConflictException);
-        expect((result as ConflictException).getResponse()).toEqual({
-          statusCode: 409,
-          error: 'Conflict',
-          code: 'ORDER_RETRY_REQUIRED',
-          message: 'Concurrent order request; retry using the same order ID.',
+  describe('create', () => {
+    it('UT-ORD-001: saves a draft with the next daily order code, the actor and the request fields', async () => {
+      const dto = dineIn({ notes: 'No onions' });
+
+      await service.create(actorId, dto, tx);
+
+      expect(repository.nextOrderNumber).toHaveBeenCalledWith(tx);
+      expect(repository.create).toHaveBeenCalledWith(
+        dto,
+        {
+          actorId,
+          orderDate,
+          orderNumber: 12,
+          orderCode: 'ORD-00012',
+        },
+        tx,
+      );
+    });
+
+    it.each([
+      [1, 'ORD-00001'],
+      [12, 'ORD-00012'],
+      [99999, 'ORD-99999'],
+      [123456, 'ORD-123456'],
+    ])(
+      'UT-ORD-002: formats order number %d as %s without truncating',
+      async (orderNumber, orderCode) => {
+        repository.nextOrderNumber.mockResolvedValue({
+          orderDate,
+          orderNumber,
         });
-        expect(prisma.$transaction).toHaveBeenCalledTimes(5);
-        expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
+
+        await service.create(actorId, dineIn(), tx);
+
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ orderNumber, orderCode }),
+          tx,
+        );
       },
     );
 
     it.each([
-      new Error('Connection lost; commit outcome unknown'),
-      adapterError('08006', 'ConnectionClosed'),
-      adapterError('23503', 'ForeignKeyConstraintViolation'),
-      adapterError('40001', 'UnexpectedError'),
-      new Prisma.PrismaClientKnownRequestError('not found', {
-        code: 'P2025',
-        clientVersion: '7',
-      }),
+      {
+        order_channel: OrderChannel.GRABFOOD,
+        merchant_store_reference: undefined,
+        external_order_reference: 'GF-12345',
+      },
+      {
+        order_channel: OrderChannel.FOODPANDA,
+        merchant_store_reference: 'FP-STORE-1',
+        external_order_reference: undefined,
+      },
     ])(
-      'UT-ORD-009: propagates non-retryable errors without replaying confirmation (%s)',
-      async (error) => {
-        prisma.$transaction.mockRejectedValue(error);
-        await expect(
-          service.confirm('brand', 'order', 'actor', payment),
-        ).rejects.toBe(error);
-        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-        expect(tx.kitchenTicket.create).not.toHaveBeenCalled();
+      'UT-ORD-003: rejects a $order_channel order without both platform references as EMPTY_DELIVERY_REFERENCES',
+      async (dto) => {
+        const result = service.create(actorId, dto, tx);
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'EMPTY_DELIVERY_REFERENCES' },
+        });
+        expect(repository.nextOrderNumber).not.toHaveBeenCalled();
+        expect(repository.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('UT-ORD-004: rejects a dine-in order without a table reference as DINE_IN_NO_TABLE_REFERENCE', async () => {
+      const result = service.create(
+        actorId,
+        dineIn({ table_reference: undefined }),
+        tx,
+      );
+
+      await expect(result).rejects.toBeInstanceOf(BadRequestException);
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'DINE_IN_NO_TABLE_REFERENCE' },
+      });
+      expect(repository.nextOrderNumber).not.toHaveBeenCalled();
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { order_channel: OrderChannel.TAKEAWAY },
+      {
+        order_channel: OrderChannel.GRABFOOD,
+        merchant_store_reference: 'GF-STORE-1',
+        external_order_reference: 'GF-12345',
+      },
+    ])(
+      'UT-ORD-005: saves a $order_channel order that needs no table reference',
+      async (dto) => {
+        await service.create(actorId, dto, tx);
+
+        expect(repository.create).toHaveBeenCalledWith(
+          dto,
+          expect.anything(),
+          tx,
+        );
       },
     );
   });
 
-  describe.each([
-    ['prepare', OrderStatus.CONFIRMED, OrderStatus.PREPARING],
-    ['complete', OrderStatus.PREPARING, OrderStatus.COMPLETED],
-  ] as const)('%s', (action, fromStatus, toStatus) => {
-    beforeEach(() => {
-      service = new OrdersService(
-        new OrdersRepository(tx as unknown as PrismaService),
-        new OrderItemsService(new OrderItemsRepository()),
+  describe('findOne', () => {
+    it('UT-ORD-006: returns the order with its lines, ticket and discount', async () => {
+      await expect(service.findOne(orderId, tx)).resolves.toEqual(order());
+      expect(repository.findOneDetailedById).toHaveBeenCalledWith(orderId, tx);
+    });
+
+    it('UT-ORD-007: returns ORDER_NOT_FOUND for a missing order', async () => {
+      repository.findOneDetailedById.mockResolvedValue(null);
+      const result = service.findOne(orderId);
+
+      await expect(result).rejects.toBeInstanceOf(NotFoundException);
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'ORDER_NOT_FOUND' },
+      });
+    });
+  });
+
+  describe('confirm', () => {
+    it('UT-ORD-008: moves a draft to CONFIRMED with its confirmation time', async () => {
+      await service.confirm(orderId, actorId, tx);
+
+      expect(repository.updateStatus).toHaveBeenCalledWith(
+        orderId,
+        OrderStatus.CONFIRMED,
+        OrderStatus.DRAFT,
+        { confirmed_at: expect.any(Date) as Date },
+        tx,
       );
     });
 
-    it.each([false, true])(
-      'UT-ORD-044: Given a valid source status, When transitioning with transaction=%s, Then update only the expected state and redact private fields',
-      async (useTransaction) => {
-        const client = useTransaction ? mockClient() : tx;
-        const transaction = useTransaction
-          ? (client as unknown as Prisma.TransactionClient)
-          : undefined;
-        client.order.findUnique.mockResolvedValue({
-          ...draft,
-          status: fromStatus,
+    it.each([
+      OrderStatus.CONFIRMED,
+      OrderStatus.PREPARING,
+      OrderStatus.COMPLETED,
+      OrderStatus.CANCELLED,
+    ])(
+      'UT-ORD-009: rejects a %s order as ORDER_NOT_CONFIRMABLE without writing',
+      async (status) => {
+        repository.findOneDetailedById.mockResolvedValue(order({ status }));
+        const result = service.confirm(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'ORDER_NOT_CONFIRMABLE' },
         });
-        client.order.update.mockImplementation(
-          ({ data }: { data: Record<string, unknown> }) =>
-            Promise.resolve({ ...draft, ...data }),
-        );
-
-        const result = await service[action]('order', transaction);
-
-        expect(result.status).toBe(toStatus);
-        expect(result).not.toHaveProperty('create_request_hash');
-        expect(result.order_items_order[0]).not.toHaveProperty(
-          'recipe_snapshot',
-        );
-        expect(client.order.findUnique).toHaveBeenCalledWith(
-          expect.objectContaining({ where: { order_id: 'order' } }),
-        );
-        expect(client.order.update).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: { order_id: 'order', status: fromStatus },
-            data: {
-              status: toStatus,
-              modified_at: expect.any(Date) as Date,
-              ...(action === 'complete'
-                ? { completed_at: expect.any(Date) as Date }
-                : {}),
-            },
-          }),
-        );
-        expect(prisma.$transaction).not.toHaveBeenCalled();
-        if (useTransaction) {
-          expect(tx.order.findUnique).not.toHaveBeenCalled();
-          expect(tx.order.update).not.toHaveBeenCalled();
-        }
+        expectNoStatusWrite();
       },
     );
 
-    it('UT-ORD-045: Given a missing order, When transitioning, Then return ORDER_NOT_FOUND before writing', async () => {
-      await expect(
-        service[action]('order', tx as unknown as Prisma.TransactionClient),
-      ).rejects.toMatchObject({ response: { code: 'ORDER_NOT_FOUND' } });
-      expect(tx.order.update).not.toHaveBeenCalled();
+    it('UT-ORD-010: rejects a draft that already has a ticket as DRAFT_ORDER_HAS_TICKET without writing', async () => {
+      repository.findOneDetailedById.mockResolvedValue(
+        order({ kitchen_tickets_order: { kitchen_ticket_id: 'ticket' } }),
+      );
+      const result = service.confirm(orderId, actorId, tx);
+
+      await expect(result).rejects.toMatchObject({
+        response: { code: 'DRAFT_ORDER_HAS_TICKET' },
+      });
+      expectNoStatusWrite();
     });
 
-    it.each(
-      Object.values(OrderStatus).filter((status) => status !== fromStatus),
-    )(
-      'UT-ORD-046: Given invalid source status %s, When transitioning, Then return ORDER_INVALID_STATUS before writing',
-      async (status) => {
-        tx.order.findUnique.mockResolvedValue({ ...draft, status });
+    it('UT-ORD-011: rejects a missing order as ORDER_NOT_FOUND without writing', async () => {
+      repository.findOneDetailedById.mockResolvedValue(null);
 
-        await expect(
-          service[action]('order', tx as unknown as Prisma.TransactionClient),
-        ).rejects.toMatchObject({
+      await expect(service.confirm(orderId, actorId, tx)).rejects.toMatchObject(
+        { response: { code: 'ORDER_NOT_FOUND' } },
+      );
+      expectNoStatusWrite();
+    });
+  });
+
+  describe('kitchen progress', () => {
+    it.each([
+      ['prepare', OrderStatus.CONFIRMED, OrderStatus.PREPARING, {}],
+      [
+        'complete',
+        OrderStatus.PREPARING,
+        OrderStatus.COMPLETED,
+        { completed_at: expect.any(Date) as Date },
+      ],
+    ] as const)(
+      'UT-ORD-012: %s moves a %s order to %s',
+      async (method, from, to, data) => {
+        repository.findOneById.mockResolvedValue(order({ status: from }));
+
+        await expect(service[method](orderId, tx)).resolves.toMatchObject({
+          status: to,
+        });
+        expect(repository.updateStatus).toHaveBeenCalledWith(
+          orderId,
+          to,
+          from,
+          data,
+          tx,
+        );
+      },
+    );
+
+    it.each([
+      ['prepare', OrderStatus.DRAFT],
+      ['prepare', OrderStatus.PREPARING],
+      ['complete', OrderStatus.CONFIRMED],
+      ['complete', OrderStatus.CANCELLED],
+    ] as const)(
+      'UT-ORD-013: %s rejects a %s order as ORDER_INVALID_STATUS without writing',
+      async (method, status) => {
+        repository.findOneById.mockResolvedValue(order({ status }));
+        const result = service[method](orderId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({
           response: { code: 'ORDER_INVALID_STATUS' },
-          status: 409,
         });
-        expect(tx.order.update).not.toHaveBeenCalled();
+        expectNoStatusWrite();
       },
     );
-
-    it('UT-ORD-047: Given a failed conditional write, When transitioning, Then propagate the failure without retrying', async () => {
-      tx.order.findUnique.mockResolvedValue({ ...draft, status: fromStatus });
-      const error = new Prisma.PrismaClientKnownRequestError(
-        'Order changed concurrently',
-        { code: 'P2025', clientVersion: 'test' },
-      );
-      tx.order.update.mockRejectedValue(error);
-
-      await expect(
-        service[action]('order', tx as unknown as Prisma.TransactionClient),
-      ).rejects.toBe(error);
-      expect(tx.order.update).toHaveBeenCalledTimes(1);
-    });
   });
 
-  describe('cancellation', () => {
-    const reason = { cancellation_reason: '  Customer changed their mind.  ' };
-    beforeEach(() => {
-      tx.order.update.mockImplementation(
-        ({ data }: { data: Record<string, unknown> }) =>
-          Promise.resolve({ ...draft, ...data }),
-      );
-    });
-
-    it('UT-ORD-036: cancels a draft, records actor/reason/time and redacts private fields', async () => {
-      const result = await service.cancel('brand', 'order', 'actor', reason);
-      expect(result).toMatchObject({
-        status: 'CANCELLED',
-        cancelled_by_id: 'actor',
-        cancellation_reason: 'Customer changed their mind.',
-        order_code: draft.order_code,
-      });
-      expect(result.cancelled_at).toBeInstanceOf(Date);
-      expect(result).not.toHaveProperty('create_request_hash');
-      expect(result.order_items_order[0]).not.toHaveProperty('recipe_snapshot');
-      expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-      expect(tx.orderItem.update).not.toHaveBeenCalled();
-      expect(tx.order.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: {
-            status: 'CANCELLED',
-            cancelled_by_id: 'actor',
-            cancellation_reason: 'Customer changed their mind.',
-            cancelled_at: result.cancelled_at,
-            modified_at: result.cancelled_at,
-          },
-        }),
-      );
-    });
-
-    it.each([
-      ['CONFIRMED', 'QUEUED'],
-      ['CONFIRMED', 'ACKNOWLEDGED'],
-      ['PREPARING', 'PREPARING'],
-      ['PREPARING', 'CHECKING'],
-      ['PREPARING', 'REWORKING'],
-      ['PREPARING', 'READY'],
-    ])(
-      'UT-ORD-037: cancels only a %s order and leaves its %s kitchen ticket untouched',
-      async (status, ticketStatus) => {
-        tx.order.findFirst.mockResolvedValue({
-          ...draft,
-          status,
-          kitchen_tickets_order: { status: ticketStatus },
-        });
-        const result = await service.cancel('brand', 'order', 'actor', reason);
-        expect(result.status).toBe('CANCELLED');
-        expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-        expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
-          isolationLevel: 'Serializable',
-        });
-      },
-    );
-
-    it.each([null, { status: 'CANCELLED' }])(
-      'UT-ORD-038: returns the original cancellation on retries without writing',
-      async (ticket) => {
-        const saved = {
-          ...draft,
-          status: 'CANCELLED',
-          kitchen_tickets_order: ticket,
-          cancelled_by_id: 'original-actor',
-          cancellation_reason: 'Original reason',
-          cancelled_at: new Date(),
-        };
-        tx.order.findFirst.mockResolvedValue(saved);
-        const result = await service.cancel(
-          'brand',
-          'order',
-          'other-actor',
-          reason,
-        );
-        expect(result).toMatchObject({
-          cancelled_by_id: saved.cancelled_by_id,
-          cancellation_reason: saved.cancellation_reason,
-          cancelled_at: saved.cancelled_at,
-        });
-        expect(tx.order.update).not.toHaveBeenCalled();
-        expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
-      ['COMPLETED', 'HANDED_OVER'],
-      ['COMPLETED', null],
-    ])(
-      'UT-ORD-039: rejects invalid state %s / %s before writing',
-      async (status, ticketStatus) => {
-        tx.order.findFirst.mockResolvedValue({
-          ...draft,
-          status,
-          kitchen_tickets_order: ticketStatus ? { status: ticketStatus } : null,
-        });
-        await expect(
-          service.cancel('brand', 'order', 'actor', reason),
-        ).rejects.toBeInstanceOf(ConflictException);
-        expect(tx.order.update).not.toHaveBeenCalled();
-        expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each(['', '   ', 'x'.repeat(1001), null, 123])(
-      'UT-ORD-040: rejects an invalid cancellation reason (%p)',
-      async (value) => {
-        await expect(
-          service.cancel('brand', 'order', 'actor', {
-            cancellation_reason: value as string,
-          }),
-        ).rejects.toBeInstanceOf(BadRequestException);
-        expect(prisma.$transaction).not.toHaveBeenCalled();
-      },
-    );
-
-    it('UT-ORD-041: rejects a missing order or order outside the requested brand', async () => {
-      tx.order.findFirst.mockResolvedValue(null);
-      await expect(
-        service.cancel('other-brand', 'order', 'actor', reason),
-      ).rejects.toBeInstanceOf(NotFoundException);
-      expect(tx.order.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { order_id: 'order', brand_id: 'other-brand' },
-        }),
-      );
-    });
-
-    it('UT-ORD-042: propagates an order cancellation write failure without touching the ticket', async () => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        status: 'CONFIRMED',
-        kitchen_tickets_order: { status: 'QUEUED' },
-      });
-      tx.order.update.mockRejectedValue(new Error('Order write failed'));
-      await expect(
-        service.cancel('brand', 'order', 'actor', reason),
-      ).rejects.toThrow('Order write failed');
-      expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-    });
-
-    it.each(['DRAFT', 'CANCELLED'])(
-      'UT-ORD-048: accepts a %s draft through cancelDraft without touching tickets',
+  describe('cancel', () => {
+    it.each([OrderStatus.CONFIRMED, OrderStatus.PREPARING])(
+      'UT-ORD-014: cancels a %s order with its actor, trimmed reason and time',
       async (status) => {
-        tx.order.findFirst.mockResolvedValue({ ...draft, status });
+        repository.findOneById.mockResolvedValue(order({ status }));
 
-        await expect(
-          service.cancelDraft('brand', 'order', 'actor', reason),
-        ).resolves.toMatchObject({ status: 'CANCELLED' });
-        expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-        expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
+        await service.cancel(orderId, actorId, '  Customer left.  ', tx);
+
+        expect(repository.updateStatus).toHaveBeenCalledWith(
+          orderId,
+          OrderStatus.CANCELLED,
+          [OrderStatus.CONFIRMED, OrderStatus.PREPARING],
+          {
+            cancelled_at: expect.any(Date) as Date,
+            cancellation_reason: 'Customer left.',
+            cancelled_by: { connect: { user_id: actorId } },
+          },
+          tx,
+        );
       },
     );
 
     it.each([
-      ['CONFIRMED', null, null],
-      ['PREPARING', null, null],
-      ['COMPLETED', null, null],
-      ['DRAFT', { status: 'QUEUED' }, null],
-      ['CANCELLED', { status: 'CANCELLED' }, null],
-      ['CANCELLED', null, new Date()],
+      [OrderStatus.CANCELLED, 'ORDER_ALREADY_CANCELLED'],
+      [OrderStatus.COMPLETED, 'ORDER_ALREADY_COMPLETED'],
+      [OrderStatus.DRAFT, 'ORDER_IS_DRAFT'],
     ])(
-      'UT-ORD-049: rejects non-draft cancellation through cancelDraft with state %s / %p',
-      async (status, ticket, confirmedAt) => {
-        tx.order.findFirst.mockResolvedValue({
-          ...draft,
-          status,
-          kitchen_tickets_order: ticket,
-          confirmed_at: confirmedAt,
-        });
+      'UT-ORD-015: rejects cancelling a %s order as %s without writing',
+      async (status, code) => {
+        repository.findOneById.mockResolvedValue(order({ status }));
+        const result = service.cancel(orderId, actorId, 'Customer left.', tx);
 
-        await expect(
-          service.cancelDraft('brand', 'order', 'actor', reason),
-        ).rejects.toMatchObject({ response: { code: 'ORDER_NOT_DRAFT' } });
-        expect(tx.order.update).not.toHaveBeenCalled();
-        expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({ response: { code } });
+        expectNoStatusWrite();
       },
     );
 
-    it('UT-ORD-050: uses the supplied transaction for order cancellation without opening another', async () => {
-      await service.cancel(
-        'brand',
-        'order',
-        'actor',
-        reason,
-        tx as unknown as Prisma.TransactionClient,
-      );
-      expect(tx.order.findFirst).toHaveBeenCalled();
-      expect(tx.order.update).toHaveBeenCalled();
-      expect(tx.kitchenTicket.update).not.toHaveBeenCalled();
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('retrieval', () => {
-    let reads: OrdersService;
-    beforeEach(() => {
-      // Reads use the repository's root client rather than a transaction.
-      reads = new OrdersService(
-        new OrdersRepository(tx as unknown as PrismaService),
-        new OrderItemsService(new OrderItemsRepository()),
-      );
-    });
-
-    it('UT-ORD-051: lists brand orders with filters, pagination and redaction', async () => {
-      tx.order.findMany.mockResolvedValue([
-        { ...draft, create_request_hash: 'secret' },
-      ]);
-
-      const result = await reads.findAll('brand', {
-        page: 3,
-        limit: 5,
-        status: OrderStatus.CONFIRMED,
-        order_channel: 'DINE_IN',
-        order_date: '2026-10-29',
-      });
-
-      const where = {
-        brand_id: 'brand',
-        status: OrderStatus.CONFIRMED,
-        order_channel: 'DINE_IN',
-        order_date: new Date('2026-10-29T00:00:00.000Z'),
-      };
-      expect(tx.order.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where,
-          skip: 10,
-          take: 5,
-          orderBy: [{ created_at: 'desc' }, { order_id: 'asc' }],
-        }),
-      );
-      expect(tx.order.count).toHaveBeenCalledWith({ where });
-      expect(result.total).toBe(1);
-      expect(result.orders[0]).not.toHaveProperty('create_request_hash');
-      expect(result.orders[0].order_items_order[0]).not.toHaveProperty(
-        'recipe_snapshot',
-      );
-    });
-
-    it('UT-ORD-052: lists only the brand when no filters are supplied', async () => {
-      await reads.findAll('brand', { page: 1, limit: 10 });
-      expect(tx.order.count).toHaveBeenCalledWith({
-        where: { brand_id: 'brand' },
-      });
-    });
-
-    it('UT-ORD-053: rejects a page whose offset exceeds the supported range', async () => {
+    it('UT-ORD-016: cancels a draft through cancelDraft in the given transaction', async () => {
       await expect(
-        reads.findAll('brand', { page: 2_147_483_647, limit: 100 }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.order.findMany).not.toHaveBeenCalled();
+        service.cancelDraft(orderId, actorId, tx),
+      ).resolves.toMatchObject({ status: OrderStatus.CANCELLED });
+      expect(repository.findOneById).toHaveBeenCalledWith(orderId, tx);
+      expect(repository.cancelDraft).toHaveBeenCalledWith(orderId, actorId, tx);
     });
 
-    it('UT-ORD-054: returns one redacted order scoped to the brand', async () => {
-      tx.order.findFirst.mockResolvedValue({
-        ...draft,
-        create_request_hash: 'secret',
+    it.each([
+      [OrderStatus.CONFIRMED, 'ORDER_NOT_DRAFT'],
+      [OrderStatus.PREPARING, 'ORDER_NOT_DRAFT'],
+      [OrderStatus.COMPLETED, 'ORDER_ALREADY_COMPLETED'],
+      [OrderStatus.CANCELLED, 'ORDER_ALREADY_CANCELLED'],
+    ])(
+      'UT-ORD-017: cancelDraft rejects a %s order as %s without writing',
+      async (status, code) => {
+        repository.findOneById.mockResolvedValue(order({ status }));
+        const result = service.cancelDraft(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({
+          response: { code },
+        });
+        expectNoStatusWrite();
+      },
+    );
+  });
+
+  describe('payment state and totals', () => {
+    it('UT-ORD-018: marks the order PAID in the given transaction', async () => {
+      await expect(service.markPaid(orderId, tx)).resolves.toMatchObject({
+        payment_status: PaymentStatus.PAID,
       });
-      const order = await reads.findOne('brand', 'order');
-      expect(tx.order.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { order_id: 'order', brand_id: 'brand' },
-        }),
-      );
-      expect(order).not.toHaveProperty('create_request_hash');
-      expect(order.order_items_order[0]).not.toHaveProperty('recipe_snapshot');
+      expect(repository.markPaid).toHaveBeenCalledWith(orderId, tx);
     });
 
-    it('UT-ORD-055: returns 404 for a missing or other-brand order', async () => {
-      tx.order.findFirst.mockResolvedValue(null);
-      await expect(reads.findOne('brand', 'order')).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+    it('UT-ORD-035: marks the order REFUNDED in the given transaction', async () => {
+      await expect(service.markRefunded(orderId, tx)).resolves.toMatchObject({
+        payment_status: PaymentStatus.REFUNDED,
+      });
+      expect(repository.markRefunded).toHaveBeenCalledWith(orderId, tx);
+    });
+
+    it('UT-ORD-019: saves the subtotal and total in the given transaction', async () => {
+      const totals = {
+        subtotal: new Prisma.Decimal('560.00'),
+        total: new Prisma.Decimal('400.00'),
+      };
+
+      await service.setTotals(orderId, totals, tx);
+
+      expect(repository.setTotals).toHaveBeenCalledWith(orderId, totals, tx);
     });
   });
 
-  describe('cross-brand listing', () => {
+  describe('voidOrder', () => {
+    it.each([OrderStatus.DRAFT, OrderStatus.CONFIRMED])(
+      'UT-ORD-036: voids an unpaid %s non-platform order with actor and timestamp',
+      async (status) => {
+        repository.findOneDetailedById.mockResolvedValue(order({ status }));
+
+        await expect(
+          service.voidOrder(orderId, actorId, tx),
+        ).resolves.toMatchObject({ status: OrderStatus.VOIDED });
+        expect(repository.updateStatus).toHaveBeenCalledWith(
+          orderId,
+          OrderStatus.VOIDED,
+          status,
+          {
+            voided_at: expect.any(Date) as unknown,
+            voided_by: { connect: { user_id: actorId } },
+          },
+          tx,
+        );
+      },
+    );
+
+    it.each([OrderChannel.GRABFOOD, OrderChannel.FOODPANDA])(
+      'UT-ORD-037: rejects voiding a %s order as VOID_NOT_ALLOWED_FOR_PLATFORM without writing',
+      async (order_channel) => {
+        repository.findOneDetailedById.mockResolvedValue(
+          order({ order_channel, status: OrderStatus.CONFIRMED }),
+        );
+        const result = service.voidOrder(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+        await expect(result).rejects.toMatchObject({
+          response: { code: 'VOID_NOT_ALLOWED_FOR_PLATFORM' },
+        });
+        expectNoStatusWrite();
+      },
+    );
+
+    it.each([
+      [{ status: OrderStatus.PREPARING }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.COMPLETED }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.CANCELLED }, 'ORDER_INVALID_STATUS'],
+      [{ status: OrderStatus.VOIDED }, 'ORDER_ALREADY_VOIDED'],
+      [
+        { status: OrderStatus.CONFIRMED, payment_status: PaymentStatus.PAID },
+        'ORDER_ALREADY_PAID',
+      ],
+      [
+        {
+          status: OrderStatus.CONFIRMED,
+          payment_status: PaymentStatus.REFUNDED,
+        },
+        'ORDER_ALREADY_REFUNDED',
+      ],
+    ])(
+      'UT-ORD-038: rejects voiding %o as %s without writing',
+      async (overrides, code) => {
+        repository.findOneDetailedById.mockResolvedValue(order(overrides));
+        const result = service.voidOrder(orderId, actorId, tx);
+
+        await expect(result).rejects.toBeInstanceOf(ConflictException);
+        await expect(result).rejects.toMatchObject({ response: { code } });
+        expectNoStatusWrite();
+      },
+    );
+  });
+
+  describe('listing', () => {
     const summary = {
-      order_id: 'order',
-      order_code: 'GC-00001',
+      order_id: orderId,
+      order_code: 'ORD-00001',
       status: OrderStatus.DRAFT,
-      brand: { brand_id: 'brand', code: 'GC', name: 'Gamcheon' },
     };
     const perStatus: Record<OrderStatus, number> = {
       DRAFT: 2,
@@ -1326,6 +493,7 @@ describe('OrdersService', () => {
       PREPARING: 1,
       COMPLETED: 7,
       CANCELLED: 4,
+      VOIDED: 0,
     };
     let root: {
       $transaction: jest.Mock;
@@ -1348,26 +516,23 @@ describe('OrdersService', () => {
       };
       overview = new OrdersService(
         new OrdersRepository(root as unknown as PrismaService),
-        new OrderItemsService(new OrderItemsRepository()),
       );
     });
 
-    it('UT-ORD-056: Given every filter, When listing all brands, Then AND the filters, page newest first, and count each status without the status filter', async () => {
+    it('UT-ORD-020: ANDs every filter, pages newest first and counts each status without the status filter', async () => {
       const result = await overview.findOverview({
         page: 2,
         limit: 5,
-        search: 'gc-000',
+        search: 'ord-000',
         status: OrderStatus.CONFIRMED,
-        brand_id: 'brand',
-        payment_status: 'PAID',
+        payment_status: PaymentStatus.PAID,
         from: '2026-11-01',
         to: '2026-11-14',
       });
 
       const where = {
-        order_code: { contains: 'gc-000', mode: 'insensitive' },
-        brand_id: 'brand',
-        payment_status: 'PAID',
+        order_code: { contains: 'ord-000', mode: 'insensitive' },
+        payment_status: PaymentStatus.PAID,
         order_date: {
           gte: new Date('2026-11-01T00:00:00.000Z'),
           lte: new Date('2026-11-14T00:00:00.000Z'),
@@ -1378,10 +543,6 @@ describe('OrdersService', () => {
         skip: 5,
         take: 5,
         orderBy: [{ created_at: 'desc' }, { order_id: 'asc' }],
-        omit: { create_request_hash: true },
-        include: {
-          brand: { select: { brand_id: true, code: true, name: true } },
-        },
       });
       for (const status of Object.values(OrderStatus)) {
         expect(root.order.count).toHaveBeenCalledWith({
@@ -1400,16 +561,18 @@ describe('OrdersService', () => {
       });
     });
 
-    it('UT-ORD-057: Given no filters, When listing all brands, Then match every order and total every status', async () => {
+    it('UT-ORD-021: matches every order and totals every status without filters', async () => {
       const result = await overview.findOverview({ page: 1, limit: 10 });
+
       expect(root.order.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: {}, skip: 0, take: 10 }),
       );
       expect(result.meta).toMatchObject({ total: 17, totalPages: 2 });
     });
 
-    it('UT-ORD-058: Given only one date bound, When listing all brands, Then bound order_date on that side only', async () => {
+    it('UT-ORD-022: bounds order_date on one side when only one date is given', async () => {
       await overview.findOverview({ page: 1, limit: 10, to: '2026-11-14' });
+
       expect(root.order.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { order_date: { lte: new Date('2026-11-14T00:00:00.000Z') } },
@@ -1417,7 +580,7 @@ describe('OrdersService', () => {
       );
     });
 
-    it('UT-ORD-059: Given from after to, When listing all brands, Then reject before querying', async () => {
+    it('UT-ORD-023: rejects a from date after the to date before querying', async () => {
       await expect(
         overview.findOverview({
           page: 1,
@@ -1429,11 +592,49 @@ describe('OrdersService', () => {
       expect(root.$transaction).not.toHaveBeenCalled();
     });
 
-    it('UT-ORD-060: Given a page whose offset exceeds the supported range, When listing all brands, Then reject before querying', async () => {
+    it('UT-ORD-024: rejects a page beyond the supported offset before querying', async () => {
       await expect(
         overview.findOverview({ page: 2_147_483_647, limit: 100 }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(root.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("UT-ORD-025: lists today's confirmed, unpaid orders oldest first", async () => {
+      jest.useFakeTimers({ now: new Date('2026-11-30T17:00:00.000Z') });
+      root.order.count.mockResolvedValue(1);
+
+      try {
+        const result = await overview.findUnpaidToday({
+          page: 1,
+          limit: 10,
+        });
+
+        expect(root.order.findMany).toHaveBeenCalledWith({
+          where: {
+            order_date: {
+              gte: new Date('2026-12-01T00:00:00.000Z'),
+              lte: new Date('2026-12-01T00:00:00.000Z'),
+            },
+            payment_status: PaymentStatus.UNPAID,
+            status: {
+              notIn: [
+                OrderStatus.DRAFT,
+                OrderStatus.CANCELLED,
+                OrderStatus.VOIDED,
+              ],
+            },
+          },
+          skip: 0,
+          take: 10,
+          orderBy: [{ created_at: 'asc' }, { order_id: 'asc' }],
+        });
+        expect(result).toEqual({
+          data: [summary],
+          meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });

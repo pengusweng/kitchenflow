@@ -24,7 +24,7 @@ export default function AvailabilitySwitch({ itemName, available, onChange, show
       aria-checked={available}
       aria-label={`${itemName} available`}
       onClick={() => onChange(!available)}
-      className="group -mx-1.5 inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-lg px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      className="group -mx-1.5 inline-flex h-10 cursor-pointer items-center gap-2.5 rounded-lg px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span
         aria-hidden="true"
@@ -32,7 +32,7 @@ export default function AvailabilitySwitch({ itemName, available, onChange, show
           "flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ease-out-quart",
           available
             ? "bg-ink group-hover:bg-[color-mix(in_oklab,var(--ink),var(--card)_14%)]"
-            : "bg-hairline ring-1 ring-ink/10 ring-inset group-hover:bg-[color-mix(in_oklab,var(--hairline),var(--ink)_8%)]",
+            : "bg-hairline ring-1 ring-control ring-inset group-hover:bg-[color-mix(in_oklab,var(--hairline),var(--ink)_8%)]",
         )}
       >
         <span

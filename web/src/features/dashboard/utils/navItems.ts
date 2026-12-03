@@ -2,6 +2,7 @@ import {
   BookOpen,
   Clock,
   House,
+  ReceiptText,
   ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
@@ -10,7 +11,15 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { BRAND_ROLES, MODIFIER_ROLES, STAFF_ACCOUNT_ROLES } from "@/src/features/auth/utils/webRoles";
+import {
+  AUDIT_ROLES,
+  BRAND_ROLES,
+  KITCHEN_ROLES,
+  MODIFIER_ROLES,
+  ORDER_ROLES,
+  PAYMENT_ROLES,
+  STAFF_ACCOUNT_ROLES,
+} from "@/src/features/auth/utils/webRoles";
 
 export type NavItem = {
   label: string;
@@ -26,24 +35,32 @@ export type NavGroup = {
   items: NavItem[];
 };
 
+// Grouped by how often a manager reaches for them: what's happening today, what
+// the stores sell (changed now and then), and who may do what (rarely).
 export const NAV_GROUPS: NavGroup[] = [
-  { items: [{ label: "Workspace", href: "/dashboard", icon: House }] },
   {
-    label: "Operations",
+    label: "Today",
     items: [
-      { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag },
-      { label: "Menu & Availability", href: "/dashboard/menu", icon: Soup },
-      { label: "Kitchen Overview", href: "/dashboard/kitchen-overview", icon: Clock },
+      { label: "Workspace", href: "/dashboard", icon: House },
+      { label: "Orders", href: "/dashboard/orders", icon: ShoppingBag, roles: ORDER_ROLES },
+      { label: "Payments", href: "/dashboard/payments", icon: ReceiptText, roles: PAYMENT_ROLES },
+      { label: "Kitchen overview", href: "/dashboard/kitchen-overview", icon: Clock, roles: KITCHEN_ROLES },
     ],
   },
   {
-    label: "Administration",
+    label: "Catalogue",
     items: [
+      { label: "Menu & availability", href: "/dashboard/menu", icon: Soup },
       { label: "Recipes", href: "/dashboard/recipes", icon: BookOpen },
       { label: "Modifiers", href: "/dashboard/modifiers", icon: SlidersHorizontal, roles: MODIFIER_ROLES },
-      { label: "Audit History", href: "/dashboard/audit-history", icon: ShieldCheck },
       { label: "Brands", href: "/dashboard/brands", icon: Store, roles: BRAND_ROLES },
-      { label: "Staff Accounts", href: "/dashboard/staff", icon: Users, roles: STAFF_ACCOUNT_ROLES },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      { label: "Staff accounts", href: "/dashboard/staff", icon: Users, roles: STAFF_ACCOUNT_ROLES },
+      { label: "Audit history", href: "/dashboard/audit-history", icon: ShieldCheck, roles: AUDIT_ROLES },
     ],
   },
 ];

@@ -6,10 +6,13 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import {
   CHANNEL_LABEL,
+  DISCOUNT_TYPE_LABEL,
+  formatPeso,
   formatPlacedAt,
   PAYMENT_METHOD_LABEL,
   type KitchenTicket,
   type OrderDetail,
+  type OrderPayment,
   type OrderSummary,
 } from "../../utils/orders";
 import OrderStatusBadge from "../atoms/order-status-badge";
@@ -25,8 +28,15 @@ type OrderDetailModalProps = {
   detail: OrderDetail | null;
   /** Why the lines couldn't load, if they couldn't. */
   error?: string | null;
+  /** How the order was paid, once loaded; null while unpaid or hidden from this role. */
+  payment?: OrderPayment | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked order is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked order could not be loaded. */
+  loadError?: string | null;
   onOpenTicket?: (ticket: KitchenTicket, order: OrderDetail) => void;
 };
 
@@ -43,6 +53,7 @@ function Code({ children }: { children: string }) {
 // No kitchen ticket exists until an order is confirmed, so say why the button is missing.
 function noTicketReason(order: OrderDetail) {
   if (order.status === "CANCELLED") return "Cancelled before it reached the kitchen.";
+  if (order.status === "VOIDED") return "Voided before it reached the kitchen.";
   return "The kitchen gets a ticket once the order is confirmed.";
 }
 
@@ -50,8 +61,12 @@ export default function OrderDetailModal({
   order,
   detail,
   error = null,
+  payment = null,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError = null,
   onOpenTicket,
 }: OrderDetailModalProps) {
   // The detail response is the fresher copy of the same order.
@@ -59,7 +74,7 @@ export default function OrderDetailModal({
   const placed = shown ? formatPlacedAt(shown.placedAt) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-xl ${SURFACE}`}
@@ -67,8 +82,16 @@ export default function OrderDetailModal({
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-hairline py-3 pr-3 pl-6">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <DialogTitle className="text-lg font-semibold text-ink tabular-nums">
-              <span className="sr-only">Order </span>
-              {shown?.code}
+              {shown ? (
+                <>
+                  <span className="sr-only">Order </span>
+                  {shown.code}
+                </>
+              ) : loading ? (
+                "Loading order…"
+              ) : (
+                "Order"
+              )}
             </DialogTitle>
             {shown ? <OrderStatusBadge status={shown.status} /> : null}
           </div>
@@ -84,7 +107,6 @@ export default function OrderDetailModal({
           <div className="overflow-y-auto px-6 pt-2 pb-6" aria-busy={!detail && !error}>
             {/* The header already draws a rule above the first row. */}
             <dl className="[&>div:first-child]:border-t-0">
-              <DetailRow label="Brand">{shown.brand}</DetailRow>
               <DetailRow label="Channel">
                 <span className="flex flex-col gap-0.5">
                   <span>
@@ -103,13 +125,25 @@ export default function OrderDetailModal({
                 <span className="flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-baseline gap-x-1.5">
                     <PaymentStatus payment={shown.payment} />
-                    {shown.paymentMethod ? (
-                      <span className="text-ink-muted">· {PAYMENT_METHOD_LABEL[shown.paymentMethod]}</span>
-                    ) : null}
+                    {payment ? <span className="text-ink-muted">· {PAYMENT_METHOD_LABEL[payment.method]}</span> : null}
                   </span>
-                  {shown.paymentReference ? <Code>{shown.paymentReference}</Code> : null}
+                  {payment?.reference ? <Code>{payment.reference}</Code> : null}
                 </span>
               </DetailRow>
+              {payment?.discount ? (
+                <DetailRow label="Discount">
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      {DISCOUNT_TYPE_LABEL[payment.discount.type]}
+                      <span className="text-ink-muted"> · {payment.discount.holderName}</span>
+                    </span>
+                    <span className="text-ink-muted tabular-nums">
+                      VAT exempt {formatPeso(payment.discount.vatExempt)} · 20% off {formatPeso(payment.discount.amount)} ·
+                      Paid {formatPeso(payment.amount)}
+                    </span>
+                  </span>
+                </DetailRow>
+              ) : null}
               {shown.notes ? <DetailRow label="Order note">{shown.notes}</DetailRow> : null}
             </dl>
 
@@ -135,7 +169,19 @@ export default function OrderDetailModal({
               </>
             )}
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading order…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Order not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {detail ? (
           <DialogFooter className="mx-0 mb-0 flex-row items-center justify-between gap-4 border-hairline bg-transparent px-6 py-4 sm:justify-between">

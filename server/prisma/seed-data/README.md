@@ -2,7 +2,7 @@
 
 **Synthetic test data, not the client's real menu, prices or recipes.** Codes, names and prices are placeholders until the client confirms (D-02).
 
-3 brands · 25 menu items · 14 modifiers · 22 recipes (6 production) · 51 inventory items
+3 brands · 54 menu items · 11 modifiers · 54 recipes
 
 The main seed inserts missing inventory, recipes, menu items, modifiers, menu item modifier assignments, and GrabFood and Foodpanda channel overrides. It resolves references by code and preserves existing records on reruns. Delivery channel fixture prices must exceed the menu item's fixture base price. Dine-in and takeaway channel entries remain fixture-only.
 
@@ -58,21 +58,21 @@ Price rule: Takeaway = Dine-in; GrabFood = foodpanda, a little higher than dine-
 
 | Case                                         | Data                                                                                                                                                                                                                                                                                                           |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-22 channel price                          | `{"menu_item_code":"GC-KOREAN-FRIED-CHICKEN-6-PC","DINE_IN":220,"GRABFOOD":250,"note":"Then change GRABFOOD to 260 and check old order lines still show 250"}`                                                                                                                                                 |
-| Unavailable on a channel (#20, #48)          | `{"menu_item_code":"AI-BATCHOY-SPECIAL","unavailable_on":"GRABFOOD"}`                                                                                                                                                                                                                                          |
-| Inactive item, not orderable (#19)           | `{"menu_item_code":"GC-MANGO-BINGSU"}`                                                                                                                                                                                                                                                                         |
-| Item with no modifiers (#19)                 | `{"menu_item_codes":["AI-HALO-HALO","KK-UBE-CHEESE-PANDESAL-3-PC"]}`                                                                                                                                                                                                                                           |
+| Channel price check                          | `{"menu_item_code":"GC-BEEF-BULGOGI-DOSH","DINE_IN":298,"GRABFOOD":335,"note":"Then change GRABFOOD to 345 and check old order lines still show 335"}` |
+| Unavailable on a channel                     | `{"menu_item_code":"AI-FAMILY-SET-A","unavailable_on":"GRABFOOD"}` |
+| Inactive item, not orderable                 | `{"menu_item_code":"GC-HOMEMADE-KIMCHI"}` |
+| Item with no modifiers                       | `{"menu_item_codes":["AI-FAMILY-SET-B","GC-BONELESS-WHITE-2PC"]}` |
 | Removal modifiers shown as NO in the kitchen | `{"modifier_codes":["MOD-NO-ONIONS","MOD-NO-MAYO"]}`                                                                                                                                                                                                                                                           |
-| Demo step 1 and 2 (#GF-1001, duplicate)      | `{"brand_code":"GC","order_channel":"GRABFOOD","merchant_store_reference":"GC-GRAB-JARO","external_order_reference":"GF-1001","lines":[{"menu_item_code":"GC-KOREAN-FRIED-CHICKEN-6-PC","quantity":1,"modifier_codes":["MOD-EXTRA-SIDE-SAUCE"]}],"payment_method":"PLATFORM_SETTLED","payment_status":"PAID"}` |
-| Demo step 3 QC fail                          | `{"reason":"Missing side sauce","menu_item_code":"GC-KOREAN-FRIED-CHICKEN-6-PC","note":"The recipe includes yangnyeom side sauce"}`                                                                                                                                                                            |
-| Demo step 4 recipe access                    | `{"recipe_code":"RCP-AI-PAA-INASAL","note":"No recipe viewing endpoint is implemented; order responses omit recipe snapshots"}`                                                                                                                                                                                |
+| Demo order (GrabFood #GF-1001)               | `{"brand_code":"GC","order_channel":"GRABFOOD","external_order_reference":"GF-1001","lines":[{"menu_item_code":"GC-BEEF-BULGOGI-DOSH","quantity":1,"modifier_codes":["MOD-EXTRA-SIDE-SAUCE"]}],"payment_method":"PLATFORM_SETTLED","payment_status":"PAID"}` |
+| Demo QC fail                                 | `{"reason":"Missing side sauce","menu_item_code":"GC-BEEF-BULGOGI-DOSH"}` |
+| Recipe access                                | `{"recipe_code":"RCP-AI-PAA-INASAL-RICE"}` |
 
 ## For the seed script (#31)
 
 - Rows refer to each other by `code`; the seed creates UUIDs and resolves codes.
 - Each recipe has a `brand_code`, resolved into its required `brand_id`. There are 8 GC, 9 AI and 5 KK recipes. Cooked rice and yangnyeom production recipes belong to GC; the other production recipes belong to AI. Inventory items remain shared across brands.
 - `brands.code` needs #84.
-- Menu item `img_url` uses `images.example.invalid` on purpose: it never loads, so the app shows its missing-photo fallback.
+- Menu item `img_url` uses the imglink.cc photos from `KitchenFlow_Verified_Image_Map.csv`.
 - `quantity_on_hand` stays 0 (no stock movements in Sprint 1).
 - Packaging items are listed for Sprint 2 receiving; recipes don't consume them yet.
 - Recipe ingredients and steps are seeded only when a recipe has none, so reruns never re-add rows that were deliberately edited or removed. Ingredient `unit` values refer to `units.code`.
@@ -82,7 +82,7 @@ Price rule: Takeaway = Dine-in; GrabFood = foodpanda, a little higher than dine-
 
 Apply the pending migrations to the intended database, then run `npm run prisma:generate`. The role migration preserves users by mapping OWNER to SUPERADMIN, KITCHEN_PREPARER to KITCHEN_STAFF and ORDER_STAFF to CASHIER_STAFF. The manager-role migration maps MANAGER to SUPERVISOR. The recipe migration backfills brands from menu items only when ownership is unambiguous; existing recipes without an unambiguous menu brand need explicit backfill mappings in that migration before it can succeed.
 
-- `npm run db:seed` inserts missing fixtures for 3 brands, 17 users covering all 7 roles, 7 units, 16 recipes with 60 ingredients and 34 steps, 25 menu items, 50 delivery channel overrides, 14 modifiers, and 34 menu item modifier assignments in one transaction. Existing rows are never overwritten, including passwords, stock balances, recipe formulation notes, ingredients and steps, prices, and inactive records. Codes (and recipe versions) keep IDs stable; modifier assignments have their own UUID and remain unique by menu item and modifier. New seed users use `Password123!`. Use this seed only in development or test databases.
+- `npm run db:seed` inserts missing fixtures for 3 brands, 14 users covering 6 roles, 7 units, 54 recipes with 285 ingredients and 162 steps, 54 menu items, 108 delivery channel overrides, 11 modifiers, and 203 menu item modifier assignments in one transaction. Existing rows are never overwritten, including passwords, stock balances, recipe formulation notes, ingredients and steps, prices, and inactive records. Codes (and recipe versions) keep IDs stable; modifier assignments have their own UUID and remain unique by menu item and modifier. New seed users use `Password123!`. Use this seed only in development or test databases.
 - `npm run db:seed:test` inserts missing brands and users for all 7 roles, including a supervisor, inventory staff, kitchen staff, and cashier staff for each brand, plus an unassigned supervisor. Existing users are preserved. New test users use `Password123!`. Use it only in a development or test database.
 
 Both seed commands create missing PIN credentials for seeded users whose stored
@@ -101,13 +101,10 @@ credential. Apply the `user_pin_credentials` migration before running either see
 | RECIPE_MANAGER       | `test_recipe_mgr`  |
 | SUPERVISOR           | `test_supervisor`  |
 | KITCHEN_HEAD         | `test_chef`        |
-| INVENTORY_STAFF (GC) | `test_inventory`   |
 | KITCHEN_STAFF (GC)   | `test_kitchen`     |
 | CASHIER_STAFF (GC)   | `test_order_staff` |
-| INVENTORY_STAFF (AI) | `test_ai_stock`    |
 | KITCHEN_STAFF (AI)   | `test_ai_kitchen`  |
 | CASHIER_STAFF (AI)   | `test_ai_cashier`  |
-| INVENTORY_STAFF (KK) | `test_kk_stock`    |
 | KITCHEN_STAFF (KK)   | `test_kk_kitchen`  |
 | CASHIER_STAFF (KK)   | `test_kk_cashier`  |
 

@@ -1,24 +1,18 @@
 import { describe, expect, test } from "vitest";
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import {
   kitchenTicketListSchema,
   qcHistorySchema,
   type KitchenTicketRecord,
   type QcAttemptRecord,
 } from "../schemas/kitchenTicketSchema";
-import { toKitchenTickets, toQcAttempts } from "./ticket-records";
-
-const BRAND: MenuBrand = { id: "brand-1", code: "GC", name: "Gamcheon", accent: "#3D5A80" };
-const brandFor = (id: string): MenuBrand =>
-  id === BRAND.id ? BRAND : { id, code: "", name: "Unknown brand", accent: "#8A94A6" };
+import { toKitchenTicket, toKitchenTickets, toQcAttempts } from "./ticket-records";
 
 function record(extra: Partial<KitchenTicketRecord> = {}): KitchenTicketRecord {
   return {
     kitchen_ticket_id: "ticket-1",
-    order_code: "GC-0001",
+    order_code: "ORD-00001",
     ticket_number: "T-001",
     status: "PREPARING",
-    brand_id: BRAND.id,
     order_channel: "GRABFOOD",
     order_confirmed_at: "2026-11-23T09:00:00.000Z",
     qc_failure_count: 1,
@@ -42,12 +36,11 @@ function record(extra: Partial<KitchenTicketRecord> = {}): KitchenTicketRecord {
 
 describe("toKitchenTickets", () => {
   test("maps a ticket record onto the board's model", () => {
-    const [ticket] = toKitchenTickets([record()], brandFor);
+    const [ticket] = toKitchenTickets([record()]);
     expect(ticket).toEqual({
       id: "ticket-1",
       number: "T-001",
-      orderCode: "GC-0001",
-      brand: BRAND,
+      orderCode: "ORD-00001",
       channel: "GRABFOOD",
       stage: "PREPARING",
       orderSentAt: "2026-11-23T09:00:00.000Z",
@@ -61,19 +54,24 @@ describe("toKitchenTickets", () => {
     });
   });
 
-  test("drops cancelled tickets, which never reach the line", () => {
-    const tickets = toKitchenTickets([record(), record({ kitchen_ticket_id: "gone", status: "CANCELLED" })], brandFor);
+  test("drops cancelled and voided tickets, which never reach the line", () => {
+    const tickets = toKitchenTickets([
+      record(),
+      record({ kitchen_ticket_id: "gone", status: "CANCELLED" }),
+      record({ kitchen_ticket_id: "voided", status: "VOIDED" }),
+    ]);
     expect(tickets.map((t) => t.id)).toEqual(["ticket-1"]);
   });
 
   test("times an order with no confirmation from its ticket's creation", () => {
-    const [ticket] = toKitchenTickets([record({ order_confirmed_at: null })], brandFor);
+    const [ticket] = toKitchenTickets([record({ order_confirmed_at: null })]);
     expect(ticket.orderSentAt).toBe("2026-11-23T09:00:00.500Z");
   });
 
-  test("names a brand it can't find instead of failing", () => {
-    const [ticket] = toKitchenTickets([record({ brand_id: "brand-x" })], brandFor);
-    expect(ticket.brand.name).toBe("Unknown brand");
+  test("maps a single handed-over ticket and returns null for cancelled or voided", () => {
+    expect(toKitchenTicket(record({ status: "HANDED_OVER" }))?.stage).toBe("HANDED_OVER");
+    expect(toKitchenTicket(record({ status: "CANCELLED" }))).toBeNull();
+    expect(toKitchenTicket(record({ status: "VOIDED" }))).toBeNull();
   });
 });
 
@@ -128,6 +126,7 @@ describe("toQcAttempts", () => {
 test("the schemas accept the API's payloads and ignore fields the board doesn't use", () => {
   const extra = { preparer_id: null, order_id: "o-1", modified_at: "2026-11-23T09:00:00.000Z" };
   expect(kitchenTicketListSchema.safeParse([{ ...record(), ...extra }]).success).toBe(true);
+  expect(kitchenTicketListSchema.safeParse([{ ...record(), status: "VOIDED" }]).success).toBe(true);
   expect(kitchenTicketListSchema.safeParse([{ ...record(), status: "LOST" }]).success).toBe(false);
   expect(
     qcHistorySchema.safeParse([

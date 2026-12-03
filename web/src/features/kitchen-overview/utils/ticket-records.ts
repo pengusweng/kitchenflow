@@ -1,40 +1,45 @@
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import type { KitchenTicketRecord, QcAttemptRecord } from "../schemas/kitchenTicketSchema";
 import type { KitchenTicket, QcAttempt } from "./tickets";
 
 /**
- * Today's tickets as the board shows them. Cancelled tickets never reach the
- * line, so they're dropped here.
+ * One kitchen ticket as the board shows it. Cancelled and voided tickets never
+ * reach the line, so they map to null.
  */
-export function toKitchenTickets(records: KitchenTicketRecord[], brandFor: (id: string) => MenuBrand): KitchenTicket[] {
+export function toKitchenTicket(record: KitchenTicketRecord): KitchenTicket | null {
+  const { status } = record;
+  if (status === "CANCELLED" || status === "VOIDED") return null;
+  return {
+    id: record.kitchen_ticket_id,
+    number: record.ticket_number,
+    orderCode: record.order_code,
+    channel: record.order_channel,
+    stage: status,
+    // Confirming the order creates its ticket, so the two match; created_at covers any order without one.
+    orderSentAt: record.order_confirmed_at ?? record.created_at,
+    createdAt: record.created_at,
+    acknowledgedAt: record.acknowledged_at,
+    preparationStartedAt: record.preparation_started_at,
+    readyAt: record.ready_at,
+    handedOverAt: record.handed_over_at,
+    qcFailureCount: record.qc_failure_count,
+    items: record.order_items.map((item) => ({
+      id: item.order_item_id,
+      name: item.item_name,
+      quantity: item.quantity,
+      notes: item.notes,
+      modifiers: item.modifiers.map((modifier) => modifier.modifier_name),
+    })),
+  };
+}
+
+/**
+ * Today's tickets as the board shows them. Cancelled and voided tickets never
+ * reach the line, so they're dropped here.
+ */
+export function toKitchenTickets(records: KitchenTicketRecord[]): KitchenTicket[] {
   return records.flatMap((record) => {
-    const { status } = record;
-    if (status === "CANCELLED") return [];
-    return [
-      {
-        id: record.kitchen_ticket_id,
-        number: record.ticket_number,
-        orderCode: record.order_code,
-        brand: brandFor(record.brand_id),
-        channel: record.order_channel,
-        stage: status,
-        // Confirming the order creates its ticket, so the two match; created_at covers any order without one.
-        orderSentAt: record.order_confirmed_at ?? record.created_at,
-        createdAt: record.created_at,
-        acknowledgedAt: record.acknowledged_at,
-        preparationStartedAt: record.preparation_started_at,
-        readyAt: record.ready_at,
-        handedOverAt: record.handed_over_at,
-        qcFailureCount: record.qc_failure_count,
-        items: record.order_items.map((item) => ({
-          id: item.order_item_id,
-          name: item.item_name,
-          quantity: item.quantity,
-          notes: item.notes,
-          modifiers: item.modifiers.map((modifier) => modifier.modifier_name),
-        })),
-      },
-    ];
+    const ticket = toKitchenTicket(record);
+    return ticket ? [ticket] : [];
   });
 }
 

@@ -177,11 +177,11 @@ confirms it and displays the API-issued ticket number.
 The suite covers:
 
 - Login, provider selection, cart, Order details, review, and repeated-send
-  suppression in the UI. A separate API verification check exercises `/verify`.
-- Real API create retries, conflicting UUID payloads, brand-prefixed daily order
-  codes, platform duplicate prevention, and idempotent confirmation/ticket creation.
-- Availability changes through an isolated fixture manager: the API rejects a
-  stale draft at verification/confirmation, and the UI preserves a rejected cart.
+  suppression in the UI.
+- Real API coverage for new drafts on create retries, daily order codes,
+  duplicate platform orders, and conflict responses on repeated confirmation.
+- An isolated fixture manager changes availability. The API rejects draft
+  creation for unavailable items, and the UI preserves the cart.
   Stock quantity reservation/posting is outside the backend's current scope.
 - One persisted Takeaway order continues from the cashier UI into a kitchen-head
   login, acknowledgement, preparation, QC rejection/rework, approval, and handover.
@@ -209,7 +209,7 @@ The gitignored `.fixtures/order-flow.json` contains the dedicated brand, cashier
 supervisor, and kitchen-head accounts and menu IDs. Rerun `prepare --orders` to
 add the kitchen account to older fixtures or regenerate a stale manifest. The
 suite creates real test orders and
-tickets. References/UUIDs are unique per run and tests restore changed availability.
+tickets. Platform references are unique per run and tests restore changed availability.
 Run cleanup from `server/` with the same `TEST_DATABASE_URL` when finished:
 
 ```powershell

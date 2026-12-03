@@ -7,90 +7,74 @@ import { getDatabaseUrl } from '../src/database/database.config';
 config({ path: ['.env', '../.env'], quiet: true });
 
 export const TEST_PIN = '1234';
+// Only superadmins have a PIN.
 export const TEST_PIN_ROLES: ReadonlySet<UserRole> = new Set([
   UserRole.SUPERADMIN,
-  UserRole.RECIPE_MANAGER,
-  UserRole.SUPERVISOR,
-  UserRole.KITCHEN_HEAD,
 ]);
 
 export const TEST_USERS = [
   {
     username: 'test_superadmin',
-    first_name: 'Super',
-    last_name: 'Admin',
+    first_name: 'Gabriel',
+    last_name: 'Mendoza',
     password: 'Password123!',
     role: UserRole.SUPERADMIN,
   },
   {
     username: 'test_recipe_mgr',
-    first_name: 'Recipe',
-    last_name: 'Manager',
+    first_name: 'Isabella',
+    last_name: 'Ramos',
     password: 'Password123!',
     role: UserRole.RECIPE_MANAGER,
   },
   {
     username: 'test_supervisor',
-    first_name: 'Test',
-    last_name: 'Supervisor',
+    first_name: 'Carlo',
+    last_name: 'Villanueva',
     password: 'Password123!',
     role: UserRole.SUPERVISOR,
   },
   {
     username: 'test_owner',
-    first_name: 'Test',
-    last_name: 'Owner',
+    first_name: 'Teresita',
+    last_name: 'Dizon',
     password: 'Password123!',
     role: UserRole.SUPERVISOR,
   },
   {
     username: 'test_sup_ai',
     first_name: 'Aurelia',
-    last_name: 'Supervisor',
+    last_name: 'Navarro',
     password: 'Password123!',
     role: UserRole.SUPERVISOR,
   },
   {
     username: 'test_sup_kk',
-    first_name: 'King Kungs',
-    last_name: 'Supervisor',
+    first_name: 'Kenneth',
+    last_name: 'Ong',
     password: 'Password123!',
     role: UserRole.SUPERVISOR,
   },
   {
     username: 'test_chef',
-    first_name: 'Chef',
-    last_name: 'Head',
+    first_name: 'Min-jun',
+    last_name: 'Park',
     password: 'Password123!',
     role: UserRole.KITCHEN_HEAD,
   },
   {
     username: 'test_kitchen',
-    first_name: 'Line',
-    last_name: 'Cook',
+    first_name: 'Rafael',
+    last_name: 'Bautista',
     password: 'Password123!',
     role: UserRole.KITCHEN_STAFF,
   },
   {
     username: 'test_order_staff',
-    first_name: 'Cashier',
-    last_name: 'Staff',
+    first_name: 'Camille',
+    last_name: 'Torres',
     password: 'Password123!',
     role: UserRole.CASHIER_STAFF,
-  },
-  {
-    username: 'test_inventory',
-    first_name: 'Stock',
-    last_name: 'Keeper',
-    password: 'Password123!',
-    role: UserRole.INVENTORY_STAFF,
-  },
-  {
-    username: 'test_ai_stock',
-    first_name: 'Mara',
-    last_name: 'Reyes',
-    password: 'Password123!',
-    role: UserRole.INVENTORY_STAFF,
   },
   {
     username: 'test_ai_kitchen',
@@ -105,13 +89,6 @@ export const TEST_USERS = [
     last_name: 'Santos',
     password: 'Password123!',
     role: UserRole.CASHIER_STAFF,
-  },
-  {
-    username: 'test_kk_stock',
-    first_name: 'Luis',
-    last_name: 'Garcia',
-    password: 'Password123!',
-    role: UserRole.INVENTORY_STAFF,
   },
   {
     username: 'test_kk_kitchen',
@@ -132,8 +109,8 @@ export const TEST_USERS = [
 // Keep the legacy fixture account for existing consumers.
 export const TEST_UNASSIGNED_OWNER = {
   username: 'test_unassigned',
-  first_name: 'Unassigned',
-  last_name: 'Owner',
+  first_name: 'Andrea',
+  last_name: 'Flores',
   password: 'Password123!',
   role: UserRole.SUPERVISOR,
 };
@@ -195,7 +172,7 @@ export async function seedUsers(prisma: Prisma.TransactionClient) {
     }
   }
   console.log(
-    `Seeded ${TEST_USERS.length + 1} users covering all 8 roles, with shared access to all brands.`,
+    `Seeded ${TEST_USERS.length + 1} users covering ${new Set(TEST_USERS.map((user) => user.role)).size} roles, with shared access to all brands.`,
   );
 }
 

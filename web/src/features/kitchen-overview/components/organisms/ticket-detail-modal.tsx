@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import BrandLabel from "@/src/components/ui/atoms/brand-label";
 import ViewButton from "@/src/components/ui/atoms/view-button";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import { CHANNEL_LABEL } from "@/src/features/orders/utils/orders";
@@ -35,6 +34,10 @@ type TicketDetailModalProps = {
   now: number | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** True while a deep-linked ticket is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked ticket could not be loaded. */
+  error?: string | null;
   /** The open ticket's QC checks, first one first. */
   qc: Loadable<QcAttempt[]>;
   /** Signed URLs of its handoff photos. */
@@ -69,7 +72,16 @@ function flagMessage(reason: FlagReason, ticket: KitchenTicket, now: number) {
   }
 }
 
-export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc, photos }: TicketDetailModalProps) {
+export default function TicketDetailModal({
+  ticket,
+  now,
+  open,
+  onOpenChange,
+  loading = false,
+  error = null,
+  qc,
+  photos,
+}: TicketDetailModalProps) {
   const reason = ticket && now !== undefined ? flagReason(ticket, now) : null;
   const flag = reason && ticket && now !== undefined ? flagMessage(reason, ticket, now) : null;
   // Which handoff photo is open full size, tied to the ticket so another ticket starts with it closed.
@@ -116,16 +128,14 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
                 {/* Each dot travels with what follows it, so a wrap never strands one at a line's end. */}
                 <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true">·</span>
-                  <BrandLabel brand={ticket.brand} />
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <span aria-hidden="true">·</span>
                   {CHANNEL_LABEL[ticket.channel]}
                 </span>
               </p>
             </div>
           ) : (
-            <DialogTitle className="sr-only">Ticket</DialogTitle>
+            <DialogTitle className="text-lg leading-snug font-semibold text-ink">
+              {loading ? "Loading ticket…" : "Kitchen ticket"}
+            </DialogTitle>
           )}
           <DialogClose
             render={
@@ -143,7 +153,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               ref={backRef}
               type="button"
               onClick={closeQc}
-              className="-ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-ink-muted transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="-ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-ink-muted transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary"
             >
               <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={2.25} />
               Ticket details
@@ -152,7 +162,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               <h3 id="qc-history-heading" className="text-base font-semibold text-ink">
                 QC history
               </h3>
-              {qc.data ? <p className="mt-0.5 text-sm text-ink-muted">{qcSummary(qc.data)}</p> : null}
+              {qc.data ? <p className="mt-0.5 text-sm text-ink-muted">{qcSummary(qc.data, ticket?.qcFailureCount)}</p> : null}
               <div className="mt-3 border-t border-hairline pt-3">
                 {qc.data ? (
                   <QcHistory ticket={ticket} attempts={qc.data} now={now} />
@@ -188,7 +198,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
                   <span ref={qcRowRef} className="flex items-center justify-between gap-3">
                     {qc.data ? (
                       <span className={ticket.qcFailureCount > 0 ? "text-danger-ink" : undefined}>
-                        {qcSummary(qc.data)}
+                        {qcSummary(qc.data, ticket?.qcFailureCount)}
                       </span>
                     ) : (
                       <span className={qc.error ? "text-danger-ink" : "text-ink-muted"}>{qc.error ?? "Loading…"}</span>
@@ -236,7 +246,19 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               </ul>
             </section>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading || (ticket !== null && now === undefined) ? (
+              <p className="text-ink-muted" role="status">
+                Loading kitchen ticket…
+              </p>
+            ) : (
+              <p className={error ? "text-danger-ink" : "text-ink-muted"} role={error ? "alert" : undefined}>
+                {error ?? "Kitchen ticket not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {ticket ? (
           <PhotoViewer

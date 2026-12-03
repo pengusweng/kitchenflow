@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { CircleAlert, LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -86,6 +86,9 @@ function PinForm({ request, onFinish, inputRef }: PinFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const focusRafRef = useRef(0);
+
+  useEffect(() => () => cancelAnimationFrame(focusRafRef.current), []);
 
   async function submit(value: string) {
     if (busy || blocked || value.length !== PIN_LENGTH) return;
@@ -106,7 +109,10 @@ function PinForm({ request, onFinish, inputRef }: PinFormProps) {
       setPin("");
       const code = err instanceof ApiError ? err.code : undefined;
       if (code === "PIN_LOCKED" || code === "PIN_NOT_CONFIGURED") setBlocked(true);
-      else requestAnimationFrame(() => inputRef.current?.focus());
+      else {
+        cancelAnimationFrame(focusRafRef.current);
+        focusRafRef.current = requestAnimationFrame(() => inputRef.current?.focus());
+      }
     } finally {
       setBusy(false);
     }

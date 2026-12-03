@@ -1,13 +1,21 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import OrderDetailModal from "../components/organisms/order-detail-modal";
+import { useUrlSearch } from "@/src/hooks/useUrlSearch";
+import { replaceSearchParams } from "@/src/lib/search-params";
 import OrdersFilterBar from "../components/organisms/orders-filter-bar";
 import OrdersTable from "../components/organisms/orders-table";
-import { useBrandOptions, useOrder, useOrders } from "../hooks/useOrders";
+
+const OrderDetailModal = dynamic(() => import("../components/organisms/order-detail-modal"), { ssr: false });
+import { todayInManila } from "@/src/features/audit-history/utils/audit";
+import { kitchenHref } from "@/src/features/dashboard/utils/workspace";
+import { useOrder, useOrderPayment, useOrders } from "../hooks/useOrders";
 import { useTodayInManila } from "../hooks/useTodayInManila";
 import {
   ORDERS_PAGE_SIZE,
@@ -17,55 +25,149 @@ import {
   type OrderSummary,
   type PaymentStatus,
 } from "../utils/orders";
+import LoadError from "@/src/components/ui/molecules/load-error";
 
-const NO_COUNTS: Record<OrderStatusFilter, number> = {
-  all: 0,
-  DRAFT: 0,
-  CONFIRMED: 0,
-  PREPARING: 0,
-  COMPLETED: 0,
-  CANCELLED: 0,
-};
+const VALID_STATUS = new Set<OrderStatusFilter>([
+  "all",
+  "DRAFT",
+  "CONFIRMED",
+  "PREPARING",
+  "COMPLETED",
+  "CANCELLED",
+  "VOIDED",
+]);
+const VALID_PAYMENT = new Set<PaymentStatus>(["PAID", "UNPAID", "REFUNDED"]);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function OrdersPage() {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<OrderStatusFilter>("all");
-  const [brand, setBrand] = useState<string | undefined>();
-  const [payment, setPayment] = useState<PaymentStatus | undefined>();
-  const [dates, setDates] = useState<{ from?: string; to?: string }>({});
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useUrlSearch();
   const search = useDebouncedValue(query.trim());
   const today = useTodayInManila();
 
+  const rawStatus = searchParams.get("status")?.toUpperCase();
+  const status: OrderStatusFilter = rawStatus && VALID_STATUS.has(rawStatus as OrderStatusFilter) ? (rawStatus as OrderStatusFilter) : "all";
+  const rawPayment = searchParams.get("payment")?.toUpperCase();
+  const payment: PaymentStatus | undefined = rawPayment && VALID_PAYMENT.has(rawPayment as PaymentStatus) ? (rawPayment as PaymentStatus) : undefined;
+  // Like Payments: no dates in the URL means today; ?dates=all is the explicit "every day".
+  const allDates = searchParams.get("dates") === "all";
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  const explicit = {
+    ...(fromParam && DATE_RE.test(fromParam) ? { from: fromParam } : {}),
+    ...(toParam && DATE_RE.test(toParam) ? { to: toParam } : {}),
+  };
+  const hasExplicit = Boolean(explicit.from || explicit.to);
+  const dates: { from?: string; to?: string } =
+    hasExplicit || allDates ? explicit : today ? { from: today, to: today } : {};
+  const datesReady = hasExplicit || allDates || today !== undefined;
+
+  function setStatus(next: OrderStatusFilter) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next === "all") params.delete("status");
+      else params.set("status", next);
+    });
+  }
+
+  function setPayment(next: PaymentStatus | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("payment", next);
+      else params.delete("payment");
+    });
+  }
+
+  function setDates(next: { from?: string; to?: string }) {
+    replaceSearchParams(searchParams, (params) => {
+      params.delete("from");
+      params.delete("to");
+      params.delete("dates");
+      if (next.from) params.set("from", next.from);
+      if (next.to) params.set("to", next.to);
+      if (!next.from && !next.to) params.set("dates", "all");
+    });
+  }
+
+  const orderParam = searchParams.get("order");
+  const validOrderParam = orderParam && UUID_RE.test(orderParam) ? orderParam : null;
+
   // Kept after closing so the dialog's content doesn't blank out mid-exit.
   const [viewing, setViewing] = useState<OrderSummary | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   // Any filter change returns to page 1.
-  const filterKey = `${status}|${brand ?? ""}|${payment ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
+  const filterKey = `${status}|${payment ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const { data, error, isPending, isPlaceholderData } = useOrders({
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useOrders({
     page,
     status: status === "all" ? undefined : status,
     search,
-    brandId: brand,
     payment,
     from: dates.from,
     to: dates.to,
+    enabled: datesReady,
   });
-  const brands = useBrandOptions();
-  const detail = useOrder(viewing, modalOpen);
 
   const orders = data?.data.map(toOrderSummary) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const filtered = Boolean(query.trim() || brand || payment || dates.from || dates.to || status !== "all");
 
-  let emptyMessage = "No orders match these filters.";
-  if (error) emptyMessage = error.message;
-  else if (!filtered) emptyMessage = "No orders yet.";
+  const detailModalOpen = Boolean(orderParam) || manualOpen;
+  const targetOrderId = validOrderParam ?? viewing?.id ?? null;
+  const detail = useOrder(targetOrderId ? { id: targetOrderId } : null, detailModalOpen);
+  const linkedRow = orderParam ? (orders.find((order) => order.id === orderParam) ?? null) : null;
+  const shownSummary =
+    viewing && (!validOrderParam || viewing.id === validOrderParam)
+      ? viewing
+      : linkedRow ?? (detail.data && detail.data.order_id === validOrderParam ? toOrderSummary(detail.data) : null);
+  const shownDetail =
+    shownSummary && detail.data && detail.data.order_id === shownSummary.id
+      ? toOrderDetail(shownSummary, detail.data)
+      : null;
+  const viewingPayment = useOrderPayment(shownSummary, detailModalOpen);
+  const detailLoading = Boolean(validOrderParam) && !shownSummary && detail.isLoading;
+  const detailError =
+    orderParam && !shownSummary && !detailLoading
+      ? validOrderParam
+        ? (detail.error?.message ?? "Order not found.")
+        : "Order not found."
+      : null;
+
+  function view(order: OrderSummary) {
+    setViewing(order);
+    setManualOpen(true);
+    replaceSearchParams(searchParams, (params) => {
+      params.set("order", order.id);
+    });
+  }
+
+  function handleDetailOpenChange(open: boolean) {
+    if (!open && shownSummary) setViewing(shownSummary);
+    setManualOpen(open);
+    if (!open) {
+      const inUrl =
+        Boolean(orderParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("order"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("order");
+        });
+      }
+    }
+  }
+  const filtered = Boolean(query.trim() || payment || status !== "all");
+  const changed = filtered || hasExplicit || allDates;
+
+  let emptyMessage: React.ReactNode = filtered
+    ? "No orders match these filters."
+    : !hasExplicit && !allDates
+      ? "No orders yet today."
+      : "No orders in this period.";
+  if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
 
   return (
     <section className="motion-safe:animate-page-in">
@@ -74,9 +176,6 @@ export default function OrdersPage() {
       <OrdersFilterBar
         query={query}
         onQueryChange={setQuery}
-        brandOptions={brands.data ?? []}
-        brand={brand}
-        onBrandChange={setBrand}
         payment={payment}
         onPaymentChange={setPayment}
         dates={dates}
@@ -84,16 +183,15 @@ export default function OrdersPage() {
         maxDate={today}
         status={status}
         onStatusChange={setStatus}
-        counts={meta?.counts ?? NO_COUNTS}
-        resultCount={total}
+        counts={error ? undefined : meta?.counts}
+        resultCount={error ? undefined : total}
         onClear={
-          filtered
+          changed
             ? () => {
                 setQuery("");
-                setBrand(undefined);
-                setPayment(undefined);
-                setDates({});
-                setStatus("all");
+                replaceSearchParams(searchParams, (params) => {
+                  for (const key of ["q", "payment", "from", "to", "dates", "status"]) params.delete(key);
+                });
               }
             : undefined
         }
@@ -101,11 +199,8 @@ export default function OrdersPage() {
 
       <OrdersTable
         orders={orders}
-        onView={(order) => {
-          setViewing(order);
-          setModalOpen(true);
-        }}
-        loading={isPending}
+        onView={view}
+        loading={isPending && !error}
         refreshing={isPlaceholderData}
         skeletonRows={orders.length || ORDERS_PAGE_SIZE}
         emptyMessage={emptyMessage}
@@ -122,13 +217,31 @@ export default function OrdersPage() {
         }
       />
 
-      <OrderDetailModal
-        order={viewing}
-        detail={viewing && detail.data ? toOrderDetail(viewing, detail.data) : null}
-        error={detail.error?.message ?? null}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-      />
+      {shownSummary || detailModalOpen ? (
+        <OrderDetailModal
+          order={shownSummary}
+          detail={shownDetail}
+          error={detail.error?.message ?? null}
+          loading={detailLoading}
+          loadError={detailError}
+          payment={viewingPayment.data ?? null}
+          open={detailModalOpen}
+          onOpenChange={handleDetailOpenChange}
+          onOpenChangeComplete={(open) => {
+            if (!open) setViewing(null);
+          }}
+          onOpenTicket={(ticket, orderDetail) => {
+            flushSync(() => {
+              setViewing(null);
+              setManualOpen(false);
+            });
+            const sentAt = new Date(orderDetail.confirmedAt ?? orderDetail.placedAt);
+            const ticketDay = Number.isNaN(sentAt.getTime()) ? undefined : todayInManila(sentAt);
+            const day = ticketDay && today && ticketDay < today ? ticketDay : undefined;
+            router.push(kitchenHref({ day, ticketId: ticket.id }));
+          }}
+        />
+      ) : null}
     </section>
   );
 }

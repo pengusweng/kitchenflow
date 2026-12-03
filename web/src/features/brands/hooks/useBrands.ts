@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getBrands } from "../services/brands.service";
+import { getBrand, getBrands } from "../services/brands.service";
 import type { BrandStatusFilter } from "../utils/brands";
 
 export const BRANDS_PAGE_SIZE = 15;
@@ -13,6 +13,16 @@ export function useBrands({ status, search, page }: UseBrandsParams) {
     queryKey: ["brands", { status, search, page, limit: BRANDS_PAGE_SIZE }],
     queryFn: () => getBrands({ page, limit: BRANDS_PAGE_SIZE, status, search }),
     placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** One brand by ID (active or inactive), for deep-linking ?brand=<uuid>. */
+export function useBrand(brandId: string | null) {
+  return useQuery({
+    queryKey: ["brand", brandId],
+    queryFn: () => getBrand(brandId!, false),
+    enabled: brandId !== null,
     retry: false,
   });
 }

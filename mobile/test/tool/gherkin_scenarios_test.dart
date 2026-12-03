@@ -24,8 +24,9 @@ void main() {
         (scenario) => scenario['id'] == 'IT-MOB-ORD-001',
       )['gherkin'],
       allOf(
-        contains('test calls the real verification endpoint'),
+        contains('the API draft has an order code, the saved line price'),
         contains('taps Confirm and send through the UI'),
+        contains('a second confirmation returns 409'),
       ),
     );
     expect(scenarios.first['gherkin'], contains('production repository'));

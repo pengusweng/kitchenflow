@@ -6,7 +6,7 @@ import {
 import { Test } from '@nestjs/testing';
 import { UserRole } from '@prisma/client';
 import { AuthService } from '../../../auth/auth.service';
-import { OrdersRepository } from '../../../orders/orders/orders.repository';
+import { OrdersService } from '../../../orders/orders/orders.service';
 import { KitchenTicketController } from '../kitchen-ticket.controller';
 import { KitchenTicketRepository } from '../kitchen-ticket.repository';
 import { KitchenTicketChanges } from '../kitchen-ticket-changes.service';
@@ -123,7 +123,7 @@ describe('Kitchen ticket HTTP endpoints', () => {
         KitchenTicketService,
         KitchenTicketChanges,
         { provide: KitchenTicketRepository, useValue: repository },
-        { provide: OrdersRepository, useValue: {} },
+        { provide: OrdersService, useValue: {} },
         { provide: AuthService, useValue: auth },
       ],
     }).compile();

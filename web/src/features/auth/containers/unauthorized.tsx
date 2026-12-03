@@ -43,7 +43,7 @@ export default function UnauthorizedPage() {
 
           <div className="mt-8 flex items-start justify-between gap-6 border-t border-hairline pt-6 text-sm leading-6 text-ink-muted">
             <p className="max-w-64">
-              Need web access? Contact your company administrator.
+              Need web access? Ask a superadmin.
             </p>
             <span aria-label="Error 403: Forbidden" className="shrink-0 font-medium tabular-nums">
               403

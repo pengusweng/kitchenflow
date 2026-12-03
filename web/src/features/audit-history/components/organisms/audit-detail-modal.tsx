@@ -13,6 +13,11 @@ type AuditDetailModalProps = {
   entry: AuditEntry | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked audit entry is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked audit entry could not be loaded. */
+  loadError?: string;
 };
 
 // DESIGN.md › Elevation: dialogs get Shadow 3. Shadows vanish on the dark
@@ -35,15 +40,24 @@ function Labelled({ label, code }: { label: string; code: string }) {
   );
 }
 
-export default function AuditDetailModal({ entry, open, onOpenChange }: AuditDetailModalProps) {
+export default function AuditDetailModal({
+  entry,
+  open,
+  onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
+}: AuditDetailModalProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-lg ${SURFACE}`}
       >
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-hairline py-3 pr-3 pl-6">
-          <DialogTitle className="text-base font-semibold text-ink">Audit Log</DialogTitle>
+          <DialogTitle className="text-base font-semibold text-ink">
+            {!entry && loading ? "Loading audit log…" : "Audit Log"}
+          </DialogTitle>
           <DialogClose
             render={<Button variant="ghost" size="icon-lg" className="size-10 text-ink-muted hover:text-ink" />}
           >
@@ -72,8 +86,13 @@ export default function AuditDetailModal({ entry, open, onOpenChange }: AuditDet
               </DetailRow>
               <DetailRow label="Record">
                 <span className="flex flex-col gap-0.5">
-                  <span>{entry.entity}</span>
-                  {entry.entityId ? <Code>{entry.entityId}</Code> : <span className="text-ink-muted">No specific record</span>}
+                  <span>
+                    {entry.target ?? entry.entity}
+                    {entry.target ? <span className="text-ink-muted"> · {entry.entity}</span> : null}
+                  </span>
+                  {entry.entityId ? <Code>{entry.entityId}</Code> : entry.target ? null : (
+                    <span className="text-ink-muted">No specific record</span>
+                  )}
                 </span>
               </DetailRow>
             </dl>
@@ -89,7 +108,19 @@ export default function AuditDetailModal({ entry, open, onOpenChange }: AuditDet
               </DetailRow>
             </dl>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading audit log…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Audit entry not found."}
+              </p>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

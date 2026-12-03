@@ -1,186 +1,262 @@
 @backend @unit @orders
-Feature: Order catalog and payment rules
+Feature: Order drafts, state changes and line pricing
+
+  # Jest: server/src/modules/orders/orders/tests/orders.service.spec.ts
 
   @UT-ORD-001
-  Scenario Outline: Fall back to the base price without an override
-    Given an active menu item priced at 10 pesos without a channel override
-    When the draft is <operation>
-    Then the resulting line price is 10 pesos
-    Examples:
-      | operation |
-      | verified  |
-      | confirmed |
+  Scenario: Save a draft with the next daily order code
+    Given a valid dine-in order request and order number 12 for today
+    When the draft is created
+    Then it is saved with code ORD-00012, the Manila order date, the acting user and the request fields
 
   @UT-ORD-002
-  Scenario Outline: Reject an unavailable override
-    Given a draft whose menu channel override is unavailable
-    When the draft is <operation>
-    Then the service rejects the request before snapshot or ticket writes
+  Scenario Outline: Format the order code without truncating
+    Given order number <number> for today
+    When the draft is created
+    Then its code is <code>
     Examples:
-      | operation |
-      | verified  |
-      | confirmed |
+      | number | code       |
+      | 1      | ORD-00001  |
+      | 12     | ORD-00012  |
+      | 99999  | ORD-99999  |
+      | 123456 | ORD-123456 |
 
   @UT-ORD-003
-  Scenario Outline: Reject an unusable recipe
-    Given a menu item with a recipe that is <condition>
-    When its draft is confirmed
-    Then the service returns a bad request before snapshot or ticket writes
-    Examples:
-      | condition                    |
-      | missing                      |
-      | inactive                     |
-      | a production recipe          |
-      | using zero component quantity |
-      | using negative component quantity |
-      | using NaN component quantity |
-      | using infinite component quantity |
+  Scenario: Require both platform references for platform orders
+    Given a GrabFood or Foodpanda order request missing its store or order reference
+    When the draft is created
+    Then the service returns EMPTY_DELIVERY_REFERENCES without taking an order number or saving
 
   @UT-ORD-004
-  Scenario Outline: Accept each supported internal payment combination
-    Given a <channel> draft
-    When it is verified with <method> and <status>
-    Then verification preserves that payment without updating the order
-    Examples:
-      | channel  | method   | status |
-      | DINE_IN  | CASH     | UNPAID |
-      | DINE_IN  | CASH     | PAID   |
-      | DINE_IN  | E_WALLET | UNPAID |
-      | DINE_IN  | E_WALLET | PAID   |
-      | DINE_IN  | CARD     | UNPAID |
-      | DINE_IN  | CARD     | PAID   |
-      | TAKEAWAY | CASH     | UNPAID |
-      | TAKEAWAY | CASH     | PAID   |
-      | TAKEAWAY | E_WALLET | UNPAID |
-      | TAKEAWAY | E_WALLET | PAID   |
-      | TAKEAWAY | CARD     | UNPAID |
-      | TAKEAWAY | CARD     | PAID   |
+  Scenario: Require a table reference for dine-in orders
+    Given a dine-in order request without a table reference
+    When the draft is created
+    Then the service returns DINE_IN_NO_TABLE_REFERENCE without taking an order number or saving
 
   @UT-ORD-005
-  Scenario Outline: Reject incompatible payment
-    Given a <channel> draft
-    When confirmation requests <method> and <status>
-    Then the service returns a bad request without snapshot or ticket writes
-    Examples:
-      | channel   | method           | status   |
-      | TAKEAWAY  | PLATFORM_SETTLED | PAID     |
-      | DINE_IN   | CASH             | REFUNDED |
-      | GRABFOOD  | CASH             | PAID     |
-      | FOODPANDA | PLATFORM_SETTLED | UNPAID   |
+  Scenario: Accept orders that need no table reference
+    Given a takeaway request, or a GrabFood request with both platform references
+    When the draft is created
+    Then it is saved
 
   @UT-ORD-006
-  Scenario Outline: Reject missing operational references
-    Given a create request with <references>
-    When the order is created
-    Then the service returns a bad request without inserting an order
-    Examples:
-      | references                         |
-      | a whitespace-only dine-in table    |
-      | a GrabFood store without an order  |
-      | a Foodpanda order without a store  |
-      | a whitespace-only GrabFood store   |
+  Scenario: Read an order with its details
+    Given a saved order
+    When it is read
+    Then the service returns it with its lines, kitchen ticket and discount
 
-  @UT-ORD-044
-  Scenario: Advance an order using the default client or caller transaction
-    Given a confirmed order for preparation or a preparing order for completion
-    When the lifecycle transition runs with or without a caller transaction
-    Then only the expected source status is updated and private fields are redacted
-    And completing the order records its completion time
+  @UT-ORD-007
+  Scenario: Report a missing order
+    Given no order has the requested ID
+    When it is read
+    Then the service returns ORDER_NOT_FOUND
 
-  @UT-ORD-045
-  Scenario: Reject a lifecycle transition for a missing order
-    Given an order that does not exist
-    When preparation or completion is requested
-    Then ORDER_NOT_FOUND is returned before writing
+  @UT-ORD-008
+  Scenario: Confirm a draft
+    Given a draft without a kitchen ticket
+    When it is confirmed inside a transaction
+    Then only a DRAFT order is moved to CONFIRMED with its confirmation time
 
-  @UT-ORD-046
-  Scenario: Reject an invalid source status for an order transition
-    Given an order outside the permitted source status including terminal states
-    When preparation or completion is requested
-    Then ORDER_INVALID_STATUS is returned before writing
+  @UT-ORD-009
+  Scenario: Reject confirming an order that is no longer a draft
+    Given a confirmed, preparing, completed or cancelled order
+    When it is confirmed
+    Then the service returns ORDER_NOT_CONFIRMABLE without writing
 
-  @UT-ORD-047
-  Scenario: Propagate a failed conditional order update
-    Given the order status changes before the conditional update can succeed
-    When preparation or completion is requested
-    Then the update failure propagates without retrying
+  @UT-ORD-010
+  Scenario: Reject confirming a draft that already has a ticket
+    Given a draft that already has a kitchen ticket
+    When it is confirmed
+    Then the service returns DRAFT_ORDER_HAS_TICKET without writing
 
-  @UT-ORD-048
-  Scenario: Cancel a draft or retry its cancellation through the draft service
-    Given a draft order without a kitchen ticket or its saved cancellation
-    When draft cancellation is requested
-    Then the cancelled order is returned without any ticket writes
+  @UT-ORD-011
+  Scenario: Reject confirming a missing order
+    Given no order has the requested ID
+    When it is confirmed
+    Then the service returns ORDER_NOT_FOUND without writing
 
-  @UT-ORD-049
-  Scenario: Reject orders outside the draft cancellation route
-    Given an order with a kitchen ticket or a non-draft lifecycle
-    When draft cancellation is requested
-    Then ORDER_NOT_DRAFT is returned before writing
+  @UT-ORD-012
+  Scenario: Move an order through the kitchen
+    Given a confirmed order, or a preparing order
+    When the kitchen starts it, or finishes it
+    Then it becomes PREPARING, or COMPLETED with its completion time
 
-  @UT-ORD-050
-  Scenario: Participate in the caller transaction when cancelling only the order
-    Given an order and an existing transaction
-    When the order cancellation service receives that transaction
-    Then its queries use that transaction without opening another or writing a ticket
+  @UT-ORD-013
+  Scenario: Reject kitchen progress from the wrong status
+    Given an order that is not CONFIRMED when started, or not PREPARING when finished
+    When the kitchen moves it
+    Then the service returns ORDER_INVALID_STATUS without writing
 
-  @UT-ORD-051
-  Scenario: List brand orders with filters and pagination
-    Given saved orders in the requested brand
-    When orders are listed with status, channel, Manila date, page and limit
-    Then the brand-scoped filters, offset, limit and stable ordering are applied
-    And the total uses the same filters and private fields are redacted
+  @UT-ORD-014
+  Scenario: Cancel a confirmed or preparing order
+    Given a confirmed or preparing order
+    When it is cancelled with a reason that has surrounding spaces
+    Then only a CONFIRMED or PREPARING order is cancelled with the actor, the trimmed reason and the time
 
-  @UT-ORD-052
-  Scenario: List only by brand when no filters are supplied
-    Given no optional list filters
+  @UT-ORD-015
+  Scenario: Reject cancelling an order that cannot be cancelled with a reason
+    Given a cancelled, completed or draft order
+    When it is cancelled with a reason
+    Then the service returns ORDER_ALREADY_CANCELLED, ORDER_ALREADY_COMPLETED or ORDER_IS_DRAFT without writing
+
+  @UT-ORD-016
+  Scenario: Cancel a draft
+    Given a draft and an open transaction
+    When the draft is cancelled
+    Then it is cancelled in that transaction
+
+  @UT-ORD-017
+  Scenario: Reject cancelling a non-draft as a draft
+    Given an order that is not a draft
+    When it is cancelled as a draft
+    Then the service returns ORDER_ALREADY_CANCELLED or ORDER_ALREADY_COMPLETED for a finished order, otherwise ORDER_NOT_DRAFT, without writing
+
+  @UT-ORD-018
+  Scenario: Mark an order paid
+    Given an order and an open transaction
+    When it is marked paid
+    Then the order becomes PAID in that transaction
+
+  @UT-ORD-019
+  Scenario: Save the order totals
+    Given an order and an open transaction
+    When its subtotal and total are set
+    Then both are saved in that transaction
+
+  @UT-ORD-020
+  Scenario: List orders with every filter
+    Given a search, status, payment status and date range
+    When orders are listed on page 2 with a limit of 5
+    Then the filters are combined with AND, rows come newest first, and each status is counted without the status filter
+
+  @UT-ORD-021
+  Scenario: List orders without filters
+    Given no filters
     When orders are listed
-    Then only the brand restriction is applied
+    Then every order matches and the total covers every status
 
-  @UT-ORD-053
-  Scenario: Reject an unsupported order page range
-    Given a page whose offset exceeds a signed 32-bit integer
-    When orders are listed
-    Then PAGINATION_UNSUPPORTED_RANGE is returned before querying
-
-  @UT-ORD-054
-  Scenario: Get one brand-scoped order
-    Given an order in the requested brand
-    When the order is requested by UUID
-    Then the lookup is scoped to the brand and private fields are redacted
-
-  @UT-ORD-055
-  Scenario: Reject a missing or other-brand order lookup
-    Given no order with that UUID exists in the requested brand
-    When the order is requested by UUID
-    Then 404 is returned
-
-  @UT-ORD-056
-  Scenario: List orders across every brand with every filter
-    Given saved orders in several brands
-    When every brand's orders are listed with search, status, brand, payment status, a from/to date range, page and limit
-    Then the filters are combined with AND, the page is newest first with each order's brand and without private fields
-    And each status is counted under every filter except status, and the total is the selected status's count
-
-  @UT-ORD-057
-  Scenario: List every brand's orders when no filters are supplied
-    Given no optional list filters
-    When every brand's orders are listed
-    Then no restriction is applied and the total is the sum of every status count
-
-  @UT-ORD-058
-  Scenario: Bound the order date on one side only
+  @UT-ORD-022
+  Scenario: Bound the order date on one side
     Given only a to date
-    When every brand's orders are listed
-    Then order_date is bounded above by that date and not below
+    When orders are listed
+    Then order_date is bounded on that side only
 
-  @UT-ORD-059
-  Scenario: Reject a from date after the to date
-    Given a from date later than the to date
-    When every brand's orders are listed
-    Then 400 is returned before querying
+  @UT-ORD-023
+  Scenario: Reject a date range that ends before it starts
+    Given a from date after the to date
+    When orders are listed
+    Then the service rejects the query before reading anything
 
-  @UT-ORD-060
-  Scenario: Reject an unsupported cross-brand page range
+  @UT-ORD-024
+  Scenario: Reject a page beyond the supported offset
     Given a page whose offset exceeds a signed 32-bit integer
-    When every brand's orders are listed
-    Then PAGINATION_UNSUPPORTED_RANGE is returned before querying
+    When orders are listed
+    Then the service rejects the query before reading anything
+
+  @UT-ORD-025
+  Scenario: List today's unpaid orders
+    Given it is already December 1 in Manila while UTC is still November 30
+    When today's unpaid orders are listed
+    Then only confirmed, unpaid orders dated December 1 are returned, oldest first
+
+  @UT-ORD-035
+  Scenario: Mark an order refunded in the given transaction
+    Given a paid order and an open transaction
+    When the service marks the order refunded
+    Then the repository updates the order to REFUNDED in that same transaction
+
+  @UT-ORD-036
+  Scenario Outline: Void an unpaid non-platform order
+    Given an unpaid dine-in order in <status> status
+    When it is voided
+    Then the order is updated to VOIDED with the actor and timestamp
+    Examples:
+      | status    |
+      | DRAFT     |
+      | CONFIRMED |
+
+  @UT-ORD-037
+  Scenario Outline: Prevent platform orders from being voided
+    Given a <channel> order
+    When it is voided
+    Then the service returns VOID_NOT_ALLOWED_FOR_PLATFORM without writing
+    Examples:
+      | channel   |
+      | GRABFOOD  |
+      | FOODPANDA |
+
+  @UT-ORD-038
+  Scenario Outline: Reject voiding orders in non-voidable or settled states
+    Given an order in <state>
+    When it is voided
+    Then the service returns <code> without writing
+    Examples:
+      | state     | code                   |
+      | PREPARING | ORDER_INVALID_STATUS   |
+      | COMPLETED | ORDER_INVALID_STATUS   |
+      | CANCELLED | ORDER_INVALID_STATUS   |
+      | VOIDED    | ORDER_ALREADY_VOIDED   |
+      | PAID      | ORDER_ALREADY_PAID     |
+      | REFUNDED  | ORDER_ALREADY_REFUNDED |
+
+  # Jest: server/src/modules/orders/order-items/tests/order-items.service.spec.ts
+
+  @UT-ORD-026
+  Scenario: Price a line from the menu and save it
+    Given an available menu item at 189 pesos with an active recipe and a 15 peso cheese modifier
+    When a dine-in line of 2 with cheese and a note is created
+    Then the line is saved under the order with the item name, base price, recipe, note and modifier price
+
+  @UT-ORD-027
+  Scenario: Use the channel price when the menu item has one
+    Given a menu item at 189 pesos with a 229 peso price for the order's channel
+    When a line is created on that channel
+    Then the line is priced at 229 pesos
+
+  @UT-ORD-028
+  Scenario: Reject an unavailable menu item
+    Given an inactive or unavailable menu item
+    When a line is created for it
+    Then the service returns UNAVAILABLE_MENU_ITEM without saving any line
+
+  @UT-ORD-029
+  Scenario: Reject a menu item without an active recipe
+    Given a menu item with no recipe or an inactive recipe
+    When a line is created for it
+    Then the service returns MENU_ITEM_NO_ACTIVE_RECIPE without saving any line
+
+  @UT-ORD-030
+  Scenario: Require a platform price on platform orders
+    Given a menu item without a GrabFood or Foodpanda price
+    When a line is created on that platform
+    Then the service returns MENU_ITEM_NOT_ON_CHANNEL without saving any line
+
+  @UT-ORD-031
+  Scenario: Reject a menu item turned off for the channel
+    Given a menu item whose GrabFood price is unavailable
+    When a GrabFood line is created for it
+    Then the service returns MENU_ITEM_UNAVAILABLE_ON_CHANNEL without saving any line
+
+  @UT-ORD-032
+  Scenario: Reject an unusable modifier
+    Given a line with an inactive modifier, or a modifier the menu item does not offer
+    When the line is created
+    Then the service returns MODIFIER_NOT_ACTIVE or MODIFIER_NOT_ON_MENU_ITEM without saving any line
+
+  @UT-ORD-033
+  Scenario: Save no lines when a later line is invalid
+    Given a valid first line and an unavailable second line
+    When the lines are created
+    Then the service returns UNAVAILABLE_MENU_ITEM without saving the first line
+
+  @UT-ORD-034
+  Scenario Outline: Compute the subtotal from the lines
+    Given <lines>
+    When the subtotal is computed
+    Then it is <subtotal> pesos
+    Examples:
+      | lines                                                        | subtotal |
+      | 2 items at 189 with a 15 modifier and 1 item at 25 with none | 433.00   |
+      | 3 items at 50 with modifiers of 10 and 5                     | 195.00   |
+      | 1 item at 0.10 and 1 item at 0.20                            | 0.30     |
+      | no lines                                                     | 0.00     |

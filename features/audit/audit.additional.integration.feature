@@ -33,9 +33,9 @@ Feature: Additional audit integration coverage
   @IT-AUDIT-002
   Scenario: Apply the same audit filters to records and per-outcome counts
     Test Case ID: IT-AUDIT-002
-    Given an authorized session and valid audit filters
+    Given an authorized session and valid audit filters, including several comma-separated actions
     When filtered audit history is requested
-    Then records use every filter, each outcome is counted under every filter except outcome, and all queries share a consistent transaction
+    Then records use every filter (any of the listed actions), each outcome is counted under every filter except outcome, and all queries share a consistent transaction
 
   # Jest: server/src/modules/audit/tests/audit.http.spec.ts
   # Context: Audit list HTTP API
@@ -108,3 +108,12 @@ Feature: Additional audit integration coverage
     Given an authenticated client attempts to modify audit history
     When a POST, PATCH, PUT, or DELETE endpoint is requested
     Then the route returns 404 because audit history is read-only
+
+  # Jest: server/src/modules/audit/tests/audit.http.spec.ts
+  # Context: Audit list HTTP API
+  @IT-AUDIT-022
+  Scenario: Read one audit entry by UUID and reject missing or malformed IDs
+    Test Case ID: IT-AUDIT-022
+    Given an authorized session and an existing, missing, or malformed audit log ID
+    When GET /audit-logs/:id is requested
+    Then an existing entry returns 200, a missing entry returns 404, and a malformed ID returns 400

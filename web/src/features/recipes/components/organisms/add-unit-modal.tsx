@@ -173,7 +173,7 @@ function AddUnitForm({
               <label
                 key={dimension}
                 className={cn(
-                  "flex h-9 cursor-pointer items-center justify-center rounded-md text-sm font-semibold text-ink-muted transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/40 hover:text-ink",
+                  "flex h-9 cursor-pointer items-center justify-center rounded-md text-sm font-semibold text-ink-muted transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary hover:text-ink",
                   values.dimension === dimension &&
                     "bg-card text-ink shadow-[0_1px_2px_rgba(25,41,62,0.12)] dark:shadow-none dark:ring-1 dark:ring-hairline",
                 )}

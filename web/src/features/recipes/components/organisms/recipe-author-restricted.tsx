@@ -28,7 +28,7 @@ export default function RecipeAuthorRestricted({ action = "add" }: { action?: ke
           <p className="text-sm leading-relaxed text-ink-muted">{copy.body}</p>
           <Link
             href="/dashboard/recipes"
-            className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-semibold text-primary-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-semibold text-primary-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
           >
             <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={2.25} />
             Back to recipes

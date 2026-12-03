@@ -44,6 +44,13 @@ function manilaMidnight(date: string): Date {
 export class AuditRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findOne(auditLogId: string) {
+    return this.prisma.auditLog.findUnique({
+      where: { audit_log_id: auditLogId },
+      select: AUDIT_LOG_SELECT,
+    });
+  }
+
   async findAll(
     filters: AuditLogFilters,
     outcome: AuditOutcome | undefined,
@@ -90,8 +97,11 @@ export class AuditRepository {
     to,
   }: AuditLogFilters): Prisma.AuditLogWhereInput {
     const terms = search?.split(/\s+/).filter(Boolean) ?? [];
+    // "A,B" matches either action; a single action stays an exact match.
+    const actions = action === undefined ? [] : [...new Set(action.split(','))];
     return {
-      ...(action !== undefined ? { action } : {}),
+      ...(actions.length === 1 ? { action: actions[0] } : {}),
+      ...(actions.length > 1 ? { action: { in: actions } } : {}),
       ...(from !== undefined || to !== undefined
         ? {
             created_at: {
