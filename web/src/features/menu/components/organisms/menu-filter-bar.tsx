@@ -17,6 +17,7 @@ type MenuFilterBarProps = {
   active: ActiveFilter | undefined;
   onActiveChange: (active: ActiveFilter | undefined) => void;
   brands: MenuBrand[];
+  brandsLoading?: boolean;
   brand: string | undefined;
   onBrandChange: (brand: string | undefined) => void;
   availability: Availability;
@@ -37,6 +38,7 @@ export default function MenuFilterBar({
   active,
   onActiveChange,
   brands,
+  brandsLoading = false,
   brand,
   onBrandChange,
   availability,
@@ -59,7 +61,13 @@ export default function MenuFilterBar({
         />
       </div>
       <div className="border-t border-hairline pt-3">
-        <BrandFilter brands={brands} value={brand} onChange={onBrandChange} counts={counts?.brands} />
+        <BrandFilter
+          brands={brands}
+          value={brand}
+          onChange={onBrandChange}
+          counts={counts?.brands}
+          loading={brandsLoading}
+        />
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
         <AvailabilityFilter value={availability} onChange={onAvailabilityChange} counts={counts?.availability} />

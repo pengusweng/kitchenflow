@@ -82,14 +82,19 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
 
-  const menu = useMenu({
-    page,
-    limit: MENU_PAGE_SIZE,
-    status: active,
-    availability,
-    brandId: brandRecord?.id,
-    search: search || undefined,
-  });
+  // A ?brand= link waits for the brands, so the table shows skeletons instead of flashing every brand first.
+  const waitingForBrand = Boolean(brandParam) && brandsPending;
+  const menu = useMenu(
+    {
+      page,
+      limit: MENU_PAGE_SIZE,
+      status: active,
+      availability,
+      brandId: brandRecord?.id,
+      search: search || undefined,
+    },
+    !waitingForBrand,
+  );
   const rows = (menu.data?.data ?? []).map((record) => toMenuItem(record, brandFor));
   const counts = toCounts(menu.data?.meta, allBrands);
   const total = menu.data?.meta.total ?? 0;
@@ -114,6 +119,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const itemParam = searchParams.get("item");
   const linkedItem = useMenuItemByCode(itemParam);
   const [openedLink, setOpenedLink] = useState<string | null>(null);
+  const linkedItemLoading = Boolean(itemParam) && openedLink !== itemParam && (brandsPending || linkedItem.isPending);
   if (itemParam && openedLink !== itemParam && !brandsPending && linkedItem.isFetched) {
     setOpenedLink(itemParam);
     if (linkedItem.data) {
@@ -123,6 +129,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
       setRowNotice(linkedItem.error ? linkedItem.error.message : `No menu item has the code ${itemParam}.`);
     }
   }
+  const detailModalOpen = modalOpen || linkedItemLoading;
   const setDetailOpen = (open: boolean) => {
     setModalOpen(open);
     if (!open) {
@@ -236,6 +243,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         active={active}
         onActiveChange={setActive}
         brands={chipBrands}
+        brandsLoading={brandsPending}
         brand={brand}
         onBrandChange={setBrand}
         availability={availability}
@@ -291,7 +299,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
           setRowNotice(null);
           setDeactivating(item);
         } : undefined}
-        loading={menu.isPending}
+        loading={menu.isPending || brandsPending}
         refreshing={menu.isPlaceholderData}
         emptyMessage={emptyMessage}
         footer={
@@ -327,11 +335,15 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         />
       ) : null}
 
-      {viewing || modalOpen ? (
+      {viewing || detailModalOpen ? (
         <MenuItemDetailModal
           item={viewing}
-          open={modalOpen}
+          open={detailModalOpen}
           onOpenChange={setDetailOpen}
+          onOpenChangeComplete={(open) => {
+            if (!open && !editOpen) setViewing(null);
+          }}
+          loading={linkedItemLoading && !viewing}
           onAvailabilityChange={setItemAvailability}
           canManage={canManage}
           busy={setItemActive.isPending}
