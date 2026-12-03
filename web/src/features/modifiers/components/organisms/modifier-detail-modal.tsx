@@ -31,7 +31,7 @@ type ModifierDetailModalProps = {
 const SURFACE =
   "shadow-[0_8px_24px_rgba(25,41,62,0.14),0_2px_8px_rgba(25,41,62,0.08)] dark:shadow-none dark:ring-1 dark:ring-hairline";
 
-const ACTION = "h-10 cursor-pointer px-4 font-semibold";
+const ACTION = "h-10 cursor-pointer px-4 font-semibold motion-safe:active:scale-[0.97]";
 
 // What deactivating takes away, said in terms of the counter.
 function deactivateConsequence(modifier: Modifier) {
@@ -75,7 +75,9 @@ export default function ModifierDetailModal({
               <DialogTitle className="text-lg leading-snug font-semibold text-balance text-ink">
                 {modifier.name}
               </DialogTitle>
-              <p className="font-mono text-xs break-words text-ink-muted select-all">{modifier.code}</p>
+              <p className="font-mono text-xs break-words text-ink-muted tabular-nums slashed-zero select-all">
+                {modifier.code}
+              </p>
             </div>
           ) : (
             <DialogTitle className="sr-only">Modifier</DialogTitle>
