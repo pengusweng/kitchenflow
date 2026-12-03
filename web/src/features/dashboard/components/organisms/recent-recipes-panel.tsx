@@ -35,7 +35,7 @@ export default function RecentRecipesPanel({
         columnCount={6}
         skeletonRows={4}
         skeletonRow={(index) => (
-          <TableRow key={index} className="border-hairline">
+          <TableRow key={index} aria-hidden="true" className="border-hairline hover:bg-transparent motion-safe:animate-pulse">
             <TableCell className={`px-3 py-3 md:px-4 ${COL.recipe}`}>
               <SkeletonBar className="h-4 w-44" />
             </TableCell>
@@ -63,7 +63,7 @@ export default function RecentRecipesPanel({
               <button
                 type="button"
                 onClick={onRetry}
-                className="min-h-11 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+                className="min-h-11 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-[color,background-color,transform] duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted motion-safe:active:scale-[0.97]"
               >
                 Try again
               </button>
@@ -85,7 +85,7 @@ export default function RecentRecipesPanel({
           </>
         }
         rows={recipes.map((recipe) => (
-          <TableRow key={recipe.id} className="border-hairline hover:bg-surface-hover/50">
+          <TableRow key={recipe.id} className="border-hairline transition-colors duration-150 ease-out hover:bg-surface-hover/50">
             <TableCell className="px-3 py-3 whitespace-normal md:px-4">
               <span className="font-medium text-ink">{recipe.name}</span>
               <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted md:hidden">

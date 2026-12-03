@@ -1,15 +1,21 @@
 import type { OrderChannel, PaymentMethod } from "@/src/features/orders/schemas/orderSchema";
 import { toOrderDetail, toOrderSummary, type OrderDetail } from "@/src/features/orders/utils/orders";
 import type { DiscountType, PaidOrderRecord, PaymentRecord, PaymentsPage } from "../schemas/paymentSchema";
-import type { PaymentKind, PaymentSortField } from "../services/payments.service";
+import type { PaymentFilterStatus, PaymentKind, PaymentSortField } from "../services/payments.service";
 
-export type { PaymentKind, PaymentMethod, PaymentSortField };
+export type { PaymentFilterStatus, PaymentKind, PaymentMethod, PaymentSortField };
 
 export const PAYMENTS_PAGE_SIZE = 15;
 
 export type PaymentSort = { by: PaymentSortField; order: "asc" | "desc" } | null;
 
 export const PAYMENT_KINDS: PaymentKind[] = ["CASH", "CARD", "E_WALLET", "GRABFOOD", "FOODPANDA"];
+export const PAYMENT_FILTER_STATUSES: PaymentFilterStatus[] = ["PAID", "REFUNDED"];
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentFilterStatus, string> = {
+  PAID: "Paid",
+  REFUNDED: "Refunded",
+};
 
 /** One word per kind, used in the filter, the table and the summary alike. */
 export const KIND_LABEL: Record<PaymentKind, string> = {
@@ -42,12 +48,17 @@ export type Payment = {
   /** Cash handed back: tendered minus amount, never below zero. */
   change: number;
   receivedBy: string;
+  status: PaymentFilterStatus;
+  refundedAt: string | null;
+  refundReason: string | null;
+  refundedBy: string | null;
   /** ISO timestamps. */
   paidAt: string;
   recordedAt: string;
 };
 
 export function toPayment(row: PaymentRecord): Payment {
+  const refundedAt = row.refunded_at ?? null;
   return {
     id: row.payment_id,
     orderId: row.order_id,
@@ -59,6 +70,10 @@ export function toPayment(row: PaymentRecord): Payment {
     // Rounded to centavos so 300 - 249.9 reads 50.10, not 50.099999.
     change: Math.max(0, Math.round((row.amount_tendered - row.amount) * 100) / 100),
     receivedBy: row.received_by_name,
+    status: refundedAt ? "REFUNDED" : "PAID",
+    refundedAt,
+    refundReason: row.refund_reason ?? null,
+    refundedBy: row.refunded_by_name ?? null,
     paidAt: row.paid_at,
     recordedAt: row.created_at,
   };
@@ -68,24 +83,31 @@ const METHOD_ORDER: Record<PaymentMethod, number> = { CASH: 0, CARD: 1, E_WALLET
 
 export type PaymentsSummary = {
   amount: number;
+  /** Number of non-refunded payments included in the total. */
+  paidCount: number;
   parts: { key: string; label: string; amount: number; count: number }[];
 };
 
 /**
- * The money behind the current filter. Platform payouts are one method on the
- * server, so they are labelled by the platform filter when one is chosen.
+ * The money behind the current filter (excluding refunded payments). Platform
+ * payouts are one method on the server, so they are labelled by the platform
+ * filter when one is chosen.
  */
 export function toSummary(summary: PaymentsPage["meta"]["summary"], kind: PaymentKind | undefined): PaymentsSummary {
   const platformLabel = kind === "GRABFOOD" || kind === "FOODPANDA" ? KIND_LABEL[kind] : "GrabFood & foodpanda";
-  return {
-    amount: summary.amount,
-    // Counter money first, the way a drawer is counted.
-    parts: [...summary.by_method].sort((a, b) => METHOD_ORDER[a.payment_method] - METHOD_ORDER[b.payment_method]).map((group) => ({
+  const parts = [...summary.by_method]
+    .sort((a, b) => METHOD_ORDER[a.payment_method] - METHOD_ORDER[b.payment_method])
+    .map((group) => ({
       key: group.payment_method,
       label: group.payment_method === "PLATFORM_SETTLED" ? platformLabel : KIND_LABEL[group.payment_method],
       amount: group.amount,
       count: group.count,
-    })),
+    }));
+  return {
+    amount: summary.amount,
+    paidCount: parts.reduce((sum, part) => sum + part.count, 0),
+    // Counter money first, the way a drawer is counted.
+    parts,
   };
 }
 

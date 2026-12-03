@@ -15,21 +15,25 @@ import PaymentsFilterBar from "../components/organisms/payments-filter-bar";
 import PaymentsTable from "../components/organisms/payments-table";
 
 const PaymentDetailModal = dynamic(() => import("../components/organisms/payment-detail-modal"), { ssr: false });
-import { usePaidOrder, usePayments } from "../hooks/usePayments";
+import { usePaidOrder, usePayment, usePayments } from "../hooks/usePayments";
 import {
+  PAYMENT_FILTER_STATUSES,
   PAYMENT_KINDS,
   PAYMENTS_PAGE_SIZE,
   toPayment,
   toSummary,
   type Payment,
+  type PaymentFilterStatus,
   type PaymentKind,
   type PaymentSort,
   type PaymentSortField,
 } from "../utils/payments";
 
 const VALID_KIND = new Set<string>(PAYMENT_KINDS);
+const VALID_STATUS = new Set<string>(PAYMENT_FILTER_STATUSES);
 const VALID_SORT = new Set<string>(["paid_at", "amount", "payment_method"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const DAY = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
 function dayLabel(iso: string) {
@@ -61,6 +65,8 @@ export default function PaymentsPage() {
 
   const rawKind = searchParams.get("method")?.toUpperCase();
   const kind = rawKind && VALID_KIND.has(rawKind) ? (rawKind as PaymentKind) : undefined;
+  const rawStatus = searchParams.get("status")?.toUpperCase();
+  const status = rawStatus && VALID_STATUS.has(rawStatus) ? (rawStatus as PaymentFilterStatus) : undefined;
   const sort = parseSort(searchParams.get("sort"));
 
   // Reconciling is a today job, so no dates in the URL means today;
@@ -86,6 +92,13 @@ export default function PaymentsPage() {
     });
   }
 
+  function setStatus(next: PaymentFilterStatus | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("status", next.toLowerCase());
+      else params.delete("status");
+    });
+  }
+
   function setSort(next: PaymentSort) {
     replaceSearchParams(searchParams, (params) => {
       if (next) params.set("sort", `${next.by}:${next.order}`);
@@ -104,12 +117,15 @@ export default function PaymentsPage() {
     });
   }
 
+  const paymentParam = searchParams.get("payment");
+  const validPaymentParam = paymentParam && UUID_RE.test(paymentParam) ? paymentParam : null;
+
   // Kept after closing so the dialog's content doesn't blank out mid-exit.
   const [viewing, setViewing] = useState<Payment | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   // Any filter or sort change returns to page 1.
-  const filterKey = `${kind ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}|${sort ? `${sort.by}:${sort.order}` : ""}`;
+  const filterKey = `${kind ?? ""}|${status ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}|${sort ? `${sort.by}:${sort.order}` : ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -118,18 +134,58 @@ export default function PaymentsPage() {
     page,
     search,
     kind,
+    status,
     from: dates.from,
     to: dates.to,
     sort,
     enabled: datesReady,
   });
-  const order = usePaidOrder(viewing?.orderId ?? null, modalOpen);
 
   const payments = data?.data.map(toPayment) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const changed = Boolean(query.trim() || kind || sort || !datesAreDefault);
-  const filtered = Boolean(query.trim() || kind);
+
+  const detailModalOpen = Boolean(paymentParam) || manualOpen;
+  const linkedRow = paymentParam ? (payments.find((payment) => payment.id === paymentParam) ?? null) : null;
+  const fallbackPaymentId = validPaymentParam && !linkedRow && viewing?.id !== validPaymentParam ? validPaymentParam : null;
+  const detail = usePayment(fallbackPaymentId);
+  const shown =
+    viewing && (!validPaymentParam || viewing.id === validPaymentParam)
+      ? viewing
+      : linkedRow ?? (detail.data && detail.data.payment_id === validPaymentParam ? toPayment(detail.data) : null);
+  const order = usePaidOrder(shown?.orderId ?? null, detailModalOpen);
+  const detailLoading = Boolean(validPaymentParam) && !shown && detail.isLoading;
+  const detailError =
+    paymentParam && !shown && !detailLoading
+      ? validPaymentParam
+        ? (detail.error?.message ?? "Payment not found.")
+        : "Payment not found."
+      : undefined;
+
+  function view(payment: Payment) {
+    setViewing(payment);
+    setManualOpen(true);
+    replaceSearchParams(searchParams, (params) => {
+      params.set("payment", payment.id);
+    });
+  }
+
+  function handleDetailOpenChange(open: boolean) {
+    if (!open && shown) setViewing(shown);
+    setManualOpen(open);
+    if (!open) {
+      const inUrl =
+        Boolean(paymentParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("payment"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("payment");
+        });
+      }
+    }
+  }
+  const changed = Boolean(query.trim() || kind || status || sort || !datesAreDefault);
+  const filtered = Boolean(query.trim() || kind || status);
 
   let emptyMessage: React.ReactNode = filtered
     ? "No payments match these filters."
@@ -165,6 +221,8 @@ export default function PaymentsPage() {
         onQueryChange={setQuery}
         kind={kind}
         onKindChange={setKind}
+        status={status}
+        onStatusChange={setStatus}
         dates={dates}
         onDatesChange={setDates}
         maxDate={today}
@@ -176,7 +234,7 @@ export default function PaymentsPage() {
             ? () => {
                 setQuery("");
                 replaceSearchParams(searchParams, (params) => {
-                  for (const key of ["q", "method", "sort", "from", "to", "dates"]) params.delete(key);
+                  for (const key of ["q", "method", "status", "sort", "from", "to", "dates"]) params.delete(key);
                 });
               }
             : undefined
@@ -189,10 +247,7 @@ export default function PaymentsPage() {
         today={today}
         sort={sort}
         onSort={(by) => setSort(nextSort(sort, by))}
-        onView={(payment) => {
-          setViewing(payment);
-          setModalOpen(true);
-        }}
+        onView={view}
         loading={isPending && !error}
         refreshing={isPlaceholderData}
         skeletonRows={payments.length || PAYMENTS_PAGE_SIZE}
@@ -210,14 +265,19 @@ export default function PaymentsPage() {
         }
       />
 
-      {viewing || modalOpen ? (
+      {shown || detailModalOpen ? (
         <PaymentDetailModal
-          payment={viewing}
+          payment={shown}
           order={order.data ?? null}
           error={order.error?.message ?? null}
+          loading={detailLoading}
+          loadError={detailError}
           onRetry={() => order.refetch()}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
+          open={detailModalOpen}
+          onOpenChange={handleDetailOpenChange}
+          onOpenChangeComplete={(open) => {
+            if (!open) setViewing(null);
+          }}
         />
       ) : null}
     </section>

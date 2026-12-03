@@ -899,6 +899,16 @@ const server = createServer(async (request, response) => {
     return json(200, day === todayManilaDate() ? makeTickets() : []);
   }
 
+  if (request.method === "GET" && /^\/api\/kitchen-ticket\/[0-9a-f-]{36}$/i.test(pathname)) {
+    if (!["SUPERADMIN", "SUPERVISOR", "KITCHEN_HEAD", "KITCHEN_STAFF"].includes(user.role)) {
+      return json(403, { message: "Forbidden" });
+    }
+    const id = pathname.split("/").at(-1);
+    const ticket = makeTickets().find((item) => item.kitchen_ticket_id === id);
+    if (!ticket) return json(404, { code: "KITCHEN_TICKET_NOT_FOUND", message: "Kitchen ticket not found." });
+    return json(200, ticket);
+  }
+
   if (request.method === "GET" && pathname.startsWith("/api/kitchen-qc/ticket/")) {
     return json(200, []);
   }

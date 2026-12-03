@@ -25,6 +25,9 @@ export const paymentSchema = z.object({
   amount_tendered: money,
   paid_at: timestamp,
   created_at: timestamp,
+  refunded_at: timestamp.nullable().optional(),
+  refund_reason: z.string().nullable().optional(),
+  refunded_by_name: z.string().nullable().optional(),
 });
 
 export const paymentsPageSchema = z.object({

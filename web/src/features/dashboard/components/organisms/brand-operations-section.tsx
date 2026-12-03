@@ -25,19 +25,19 @@ function MetricLink({ label, brandName, value, href, isLoading, isError, highlig
     <Link
       href={href}
       aria-label={`${label} for ${brandName}, ${reading}`}
-      className="group -mx-2 flex min-w-0 min-h-12 flex-col justify-between gap-0.5 rounded-md px-2 py-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+      className="group -mx-2 flex min-w-0 min-h-12 flex-col justify-between gap-0.5 rounded-md px-2 py-1 transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
     >
-      <span className="flex items-start justify-between gap-1 text-xs font-medium text-ink-muted group-hover:text-ink">
+      <span className="flex items-start justify-between gap-1 text-xs font-medium text-ink-muted transition-colors duration-150 ease-out group-hover:text-ink">
         <span>{label}</span>
         <ChevronRight
-          className="mt-px size-3.5 shrink-0"
+          className="mt-px size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-out motion-safe:group-hover:translate-x-0.5"
           aria-hidden="true"
         />
       </span>
 
       <span className="block">
         {isLoading ? (
-          <SkeletonBar className="h-6 w-10" />
+          <SkeletonBar className="h-6 w-10 motion-safe:animate-pulse" />
         ) : isError || value === null ? (
           <span className="text-lg font-semibold tabular-nums text-ink-muted" aria-label="Unavailable">
             —
@@ -102,10 +102,10 @@ function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]
                 <Link
                   href={menuHref({ brandCode: brand.code, availability: "available" })}
                   aria-label={`Available items for ${brand.name}, ${menuLoading ? "Loading" : menuError || availableItems === null ? "Unavailable" : availableItems.toLocaleString()}`}
-                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
                 >
                   {menuLoading ? (
-                    <SkeletonBar className="h-4 w-12" />
+                    <SkeletonBar className="h-4 w-12 motion-safe:animate-pulse" />
                   ) : menuError || availableItems === null ? (
                     <span>—</span>
                   ) : (
@@ -116,10 +116,10 @@ function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]
                 <Link
                   href={menuHref({ brandCode: brand.code, availability: "unavailable" })}
                   aria-label={`Unavailable items for ${brand.name}, ${reading}`}
-                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+                  className="group flex items-center gap-1 rounded-md px-1.5 py-1 transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
                 >
                   {menuLoading ? (
-                    <SkeletonBar className="h-4 w-12" />
+                    <SkeletonBar className="h-4 w-12 motion-safe:animate-pulse" />
                   ) : menuError || unavailableItems === null ? (
                     <span>—</span>
                   ) : (
@@ -127,7 +127,10 @@ function BrandRows({ rows, menuLoading, menuError }: { rows: BrandOperationRow[]
                       {unavailableItems.toLocaleString()} off
                     </span>
                   )}
-                  <ChevronRight className="size-3.5 group-hover:text-ink" aria-hidden="true" />
+                  <ChevronRight
+                    className="size-3.5 transition-colors duration-150 ease-out group-hover:text-ink motion-safe:transition-[color,transform] motion-safe:group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
                 </Link>
               </span>
             </div>
@@ -169,13 +172,13 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
       </h2>
 
       {brandsLoading && asRows ? (
-        <div className="space-y-2 rounded-xl border border-hairline bg-card p-3">
+        <div className="space-y-2 rounded-xl border border-hairline bg-card p-3 motion-safe:animate-pulse">
           {Array.from({ length: 3 }, (_, i) => (
             <SkeletonBar key={i} className="h-9 w-full" />
           ))}
         </div>
       ) : brandsLoading ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3 motion-safe:animate-pulse">
           {Array.from({ length: 3 }, (_, i) => (
             <div key={i} className="space-y-2.5 rounded-xl border border-hairline bg-card px-4 py-3">
               <div className="flex h-20 items-center justify-center">
@@ -194,7 +197,7 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
           <button
             type="button"
             onClick={onRetry}
-            className="min-h-11 rounded-lg border border-hairline px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+            className="min-h-11 rounded-lg border border-hairline px-3 text-sm font-medium text-ink transition-[color,background-color,transform] duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted motion-safe:active:scale-[0.97]"
           >
             Try again
           </button>

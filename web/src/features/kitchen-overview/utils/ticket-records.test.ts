@@ -5,7 +5,7 @@ import {
   type KitchenTicketRecord,
   type QcAttemptRecord,
 } from "../schemas/kitchenTicketSchema";
-import { toKitchenTickets, toQcAttempts } from "./ticket-records";
+import { toKitchenTicket, toKitchenTickets, toQcAttempts } from "./ticket-records";
 
 function record(extra: Partial<KitchenTicketRecord> = {}): KitchenTicketRecord {
   return {
@@ -66,6 +66,12 @@ describe("toKitchenTickets", () => {
   test("times an order with no confirmation from its ticket's creation", () => {
     const [ticket] = toKitchenTickets([record({ order_confirmed_at: null })]);
     expect(ticket.orderSentAt).toBe("2026-11-23T09:00:00.500Z");
+  });
+
+  test("maps a single handed-over ticket and returns null for cancelled or voided", () => {
+    expect(toKitchenTicket(record({ status: "HANDED_OVER" }))?.stage).toBe("HANDED_OVER");
+    expect(toKitchenTicket(record({ status: "CANCELLED" }))).toBeNull();
+    expect(toKitchenTicket(record({ status: "VOIDED" }))).toBeNull();
   });
 });
 

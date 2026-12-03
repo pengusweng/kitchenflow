@@ -4,15 +4,29 @@ import DateRangeField from "@/src/components/ui/molecules/date-range-field";
 import SearchField from "@/src/components/ui/molecules/search-field";
 import FilterSelect from "@/src/features/orders/components/molecules/filter-select";
 import { formatPeso } from "@/src/features/orders/utils/orders";
-import { KIND_LABEL, PAYMENT_KINDS, type PaymentKind, type PaymentsSummary } from "../../utils/payments";
+import {
+  KIND_LABEL,
+  PAYMENT_FILTER_STATUSES,
+  PAYMENT_KINDS,
+  PAYMENT_STATUS_LABEL,
+  type PaymentFilterStatus,
+  type PaymentKind,
+  type PaymentsSummary,
+} from "../../utils/payments";
 
 const KIND_OPTIONS = PAYMENT_KINDS.map((kind) => ({ value: kind, label: KIND_LABEL[kind] }));
+const STATUS_OPTIONS = PAYMENT_FILTER_STATUSES.map((status) => ({
+  value: status,
+  label: PAYMENT_STATUS_LABEL[status],
+}));
 
 type PaymentsFilterBarProps = {
   query: string;
   onQueryChange: (query: string) => void;
   kind: PaymentKind | undefined;
   onKindChange: (kind: PaymentKind | undefined) => void;
+  status: PaymentFilterStatus | undefined;
+  onStatusChange: (status: PaymentFilterStatus | undefined) => void;
   dates: { from?: string; to?: string };
   onDatesChange: (dates: { from?: string; to?: string }) => void;
   maxDate: string | undefined;
@@ -32,6 +46,8 @@ export default function PaymentsFilterBar({
   onQueryChange,
   kind,
   onKindChange,
+  status,
+  onStatusChange,
   dates,
   onDatesChange,
   maxDate,
@@ -42,6 +58,8 @@ export default function PaymentsFilterBar({
 }: PaymentsFilterBarProps) {
   // A breakdown of one method would only repeat the total.
   const parts = summary && summary.parts.length > 1 ? summary.parts : [];
+  const paidCount = summary?.paidCount ?? 0;
+  const refundedCount = summary ? Math.max(0, count - paidCount) : 0;
 
   return (
     <div className="mt-6 flex flex-col gap-3 rounded-xl border border-hairline bg-card p-3 md:px-4">
@@ -56,6 +74,14 @@ export default function PaymentsFilterBar({
             onChange={onKindChange}
             className="sm:w-40"
           />
+          <FilterSelect
+            label="Filter by status"
+            allLabel="All statuses"
+            options={STATUS_OPTIONS}
+            value={status}
+            onChange={onStatusChange}
+            className="sm:w-36"
+          />
         </div>
         <DateRangeField value={dates} onChange={onDatesChange} max={maxDate} />
       </div>
@@ -67,11 +93,22 @@ export default function PaymentsFilterBar({
             {!summary ? (
               "…"
             ) : count === 0 ? (
-              "no payments"
+              status === "REFUNDED" ? "no refunded payments" : "no payments"
+            ) : paidCount === 0 && refundedCount > 0 ? (
+              <>
+                <span className="text-base font-semibold text-ink">{formatPeso(0)}</span> · {refundedCount}{" "}
+                {refundedCount === 1 ? "refunded payment" : "refunded payments"} (excluded from totals)
+              </>
+            ) : refundedCount > 0 ? (
+              <>
+                <span className="text-base font-semibold text-ink">{formatPeso(summary.amount)}</span> from {paidCount}{" "}
+                paid {paidCount === 1 ? "payment" : "payments"} · {refundedCount} refunded (excluded)
+              </>
             ) : (
               <>
-                <span className="text-base font-semibold text-ink">{formatPeso(summary.amount)}</span> from {count}{" "}
-                {count === 1 ? "payment" : "payments"}
+                <span className="text-base font-semibold text-ink">{formatPeso(summary.amount)}</span> from {paidCount}{" "}
+                {status === "PAID" ? "paid " : ""}
+                {paidCount === 1 ? "payment" : "payments"}
               </>
             )}
           </p>

@@ -141,7 +141,7 @@ export default function NeedsAttentionPanel({
         </div>
 
         {isLoading ? (
-          <div aria-busy="true" aria-label="Loading flagged tickets" className="space-y-2">
+          <div aria-busy="true" aria-label="Loading flagged tickets" className="space-y-2 motion-safe:animate-pulse">
             {Array.from({ length: 5 }, (_, index) => (
               <SkeletonBar key={index} className="h-14 w-full" />
             ))}
@@ -160,7 +160,7 @@ export default function NeedsAttentionPanel({
         ) : hasData ? (
           <>
             {stale ? <p className="text-xs text-ink-muted">Showing the last kitchen update.</p> : null}
-            <ul className="divide-y divide-hairline">
+            <ul className="rows-in divide-y divide-hairline">
               {shown.map(({ ticket, reason, reasonLabel, elapsedMs: ms }) => {
                 const { icon: Icon, tone } = CONDITIONS[reason];
                 return (
@@ -196,7 +196,7 @@ export default function NeedsAttentionPanel({
           <h3 id="workspace-longest-heading" className="py-1 text-sm font-semibold text-ink-muted">
             Longest on the line
           </h3>
-          <ul className="divide-y divide-hairline">
+          <ul className="rows-in divide-y divide-hairline">
             {longest.map(({ ticket, elapsedMs: ms }) => (
               <TicketRow
                 key={ticket.id}

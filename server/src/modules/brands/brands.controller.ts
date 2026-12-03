@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -85,8 +86,19 @@ export class BrandsController {
 
   @Get(':brandId')
   @FindOneBrandDocs()
-  async findOne(@Param('brandId', ParseUUIDPipe) brandId: string) {
-    return this.brandsService.findOne(brandId);
+  async findOne(
+    @Param('brandId', ParseUUIDPipe) brandId: string,
+    @Query('activeOnly') activeOnly?: string,
+  ) {
+    if (activeOnly === undefined) {
+      return this.brandsService.findOne(brandId);
+    }
+    if (activeOnly !== 'true' && activeOnly !== 'false') {
+      throw new BadRequestException(
+        'Validation failed (boolean string is expected)',
+      );
+    }
+    return this.brandsService.findOne(brandId, activeOnly === 'true');
   }
 
   @Get()

@@ -1,4 +1,11 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -41,5 +48,19 @@ export class AuditController {
   @ApiResponse({ status: 403, description: 'Owner access required.' })
   findAll(@Query() query: FindAuditLogsDTO) {
     return this.service.findAll(query);
+  }
+
+  @Get(':id')
+  @NoAudit(
+    'viewing an audit record would flood the trail with its own view rows',
+  )
+  @ApiOperation({ summary: 'Get one audit log entry (owner).' })
+  @ApiResponse({ status: 200, description: 'The audit record.' })
+  @ApiResponse({ status: 400, description: 'Invalid audit log ID.' })
+  @ApiResponse({ status: 401, description: 'Missing or expired session.' })
+  @ApiResponse({ status: 403, description: 'Owner access required.' })
+  @ApiResponse({ status: 404, description: 'Audit log not found.' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.findOne(id);
   }
 }

@@ -46,6 +46,12 @@ const ORDER_DISCOUNT = {
 
 const PAYMENT_DETAILS = {
   ...PAYMENT_CONTEXT,
+  refunded_by: {
+    select: {
+      first_name: true,
+      last_name: true,
+    },
+  },
   order: {
     select: {
       ...PAYMENT_CONTEXT.order.select,
@@ -119,10 +125,18 @@ export class PaymentsRepository {
     const skip = (dto.page - 1) * dto.limit;
     const take = dto.limit;
 
+    const statusWhere: Prisma.PaymentWhereInput =
+      dto.status === 'PAID'
+        ? { refunded_at: null }
+        : dto.status === 'REFUNDED'
+          ? { refunded_at: { not: null } }
+          : {};
+
     const where: Prisma.PaymentWhereInput = {
       payment_method: dto.payment_method,
       received_by_id: dto.received_by_id,
       paid_at: this.paidAtRange(dto.from, dto.to),
+      ...statusWhere,
       ...(dto.order_channel
         ? { order: { order_channel: dto.order_channel } }
         : {}),
@@ -137,11 +151,11 @@ export class PaymentsRepository {
       include: PAYMENT_DETAILS,
     });
     const totalQuery = tx.payment.count({ where });
-    // Every matching payment, not just this page, so the totals answer
-    // "how much was taken" for the whole filter.
+    // Every matching non-refunded payment, not just this page, so the totals
+    // answer "how much was actually taken" for the whole filter (refunds excluded).
     const byMethodQuery = tx.payment.groupBy({
       by: ['payment_method'],
-      where,
+      where: { AND: [where, { refunded_at: null }] },
       orderBy: { payment_method: 'asc' },
       _count: { _all: true },
       _sum: { amount: true },
@@ -259,10 +273,13 @@ export class PaymentsRepository {
     };
   }
 
-  /** Adds the receiver's name and the order's discount, or null without one. */
-  private withDetails({ order, ...rest }: PaymentWithDetails) {
+  /** Adds the receiver's name, optional refunder's name, and the order's discount, or null without one. */
+  private withDetails({ order, refunded_by, ...rest }: PaymentWithDetails) {
     return {
       ...this.withReceiverName({ ...rest, order }),
+      refunded_by_name: refunded_by
+        ? `${refunded_by.first_name} ${refunded_by.last_name}`
+        : null,
       discount: order.discount_order,
     };
   }

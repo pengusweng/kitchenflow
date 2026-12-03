@@ -45,3 +45,12 @@ Feature: Additional audit unit coverage
     Given the audit repository fails
     When audit history is requested
     Then the repository error is propagated instead of returning an empty successful history
+
+  # Jest: server/src/modules/audit/tests/audit.service.spec.ts
+  # Context: AuditService defensive boundaries
+  @UT-AUDIT-025
+  Scenario: Returns a matching audit entry or throws NotFoundException when absent
+    Test Case ID: UT-AUDIT-025
+    Given an audit log ID that exists and one that does not
+    When a single audit entry is requested
+    Then the matching audit entry is returned and a missing entry raises NotFoundException

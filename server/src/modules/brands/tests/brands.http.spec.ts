@@ -281,6 +281,19 @@ describe('Brands HTTP endpoints', () => {
     },
   );
 
+  it('IT-BRND-036: Given activeOnly=false, When a brand is fetched by ID, Then forward activeOnly to the service and reject invalid booleans', async () => {
+    expect((await fetch(`${url}/${brandId}?activeOnly=false`)).status).toBe(
+      200,
+    );
+    expect(service.findOne).toHaveBeenCalledWith(brandId, false);
+
+    service.findOne.mockClear();
+    expect((await fetch(`${url}/${brandId}?activeOnly=maybe`)).status).toBe(
+      400,
+    );
+    expect(service.findOne).not.toHaveBeenCalled();
+  });
+
   it('IT-BRND-013: Given a valid JSON update, When a superadmin updates a brand, Then forward all supplied fields without an upload', async () => {
     const dto = { name: 'Updated', code: 'EDIT', logo_url: null };
     const response = await fetch(url + '/' + brandId, {

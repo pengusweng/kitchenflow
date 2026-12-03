@@ -1,4 +1,10 @@
-import { auditLogsPageSchema, type AuditLogsPage, type AuditOutcomeFilter } from "../schemas/auditLogSchema";
+import {
+  auditLogSchema,
+  auditLogsPageSchema,
+  type AuditLog,
+  type AuditLogsPage,
+  type AuditOutcomeFilter,
+} from "../schemas/auditLogSchema";
 
 export type AuditLogFilters = {
   outcome: AuditOutcomeFilter;
@@ -47,6 +53,31 @@ export async function getAuditLogs({
   const body: unknown = await response.json().catch(() => null);
   const result = auditLogsPageSchema.safeParse(body);
   if (!result.success) throw new Error("The server returned an invalid audit history.");
+
+  return result.data;
+}
+
+/** One audit log entry by ID, for deep-linking ?entry=<uuid>. */
+export async function getAuditLog(id: string): Promise<AuditLog> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/audit-logs/${encodeURIComponent(id)}`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new Error("Unable to reach the server. Please try again.");
+  }
+
+  if (response.status === 401) throw new Error("Your session has expired. Please sign in again.");
+  if (response.status === 403) throw new Error("You don't have permission to view this audit entry.");
+  if (response.status === 404) throw new Error("Audit entry not found.");
+  if (!response.ok) throw new Error("Unable to load this audit entry. Please try again.");
+
+  const body: unknown = await response.json().catch(() => null);
+  const result = auditLogSchema.safeParse(body);
+  if (!result.success) throw new Error("The server returned an invalid audit entry.");
 
   return result.data;
 }

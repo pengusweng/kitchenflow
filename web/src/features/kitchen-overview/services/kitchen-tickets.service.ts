@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ApiError } from "@/src/lib/api-error";
-import { handoffSchema, kitchenTicketListSchema, qcHistorySchema } from "../schemas/kitchenTicketSchema";
+import { handoffSchema, kitchenTicketListSchema, kitchenTicketRecordSchema, qcHistorySchema } from "../schemas/kitchenTicketSchema";
 
 /** Server-sent events: the full list of today's tickets on connect and after every change. */
 export const TODAY_STREAM_URL = "/api/kitchen-ticket/today/stream";
@@ -43,6 +43,16 @@ export function getTicketsForDay(day: string, signal?: AbortSignal) {
     `/kitchen-ticket/date/${encodeURIComponent(day)}`,
     kitchenTicketListSchema,
     "Unable to load that day's kitchen tickets.",
+    signal,
+  );
+}
+
+/** One kitchen ticket by ID, from any day or status. */
+export function getTicket(ticketId: string, signal?: AbortSignal) {
+  return request(
+    `/kitchen-ticket/${encodeURIComponent(ticketId)}`,
+    kitchenTicketRecordSchema,
+    "Unable to load that kitchen ticket.",
     signal,
   );
 }

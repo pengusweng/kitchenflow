@@ -222,7 +222,7 @@ function AuthorizedWorkspace({ firstName, role }: { firstName: string; role: Web
   );
 
   return (
-    <div className="w-full space-y-5">
+    <div className="w-full space-y-5 motion-safe:animate-page-in">
       <WorkspaceHeader
         greeting={greeting}
         roleLabel={roleLabel}

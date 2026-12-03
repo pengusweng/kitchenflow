@@ -217,10 +217,10 @@ Feature: Payment creation rules
       | no discount | a null discount    |
 
   @UT-PAY-026
-  Scenario: List payments with their orders' discounts
-    Given one listed payment whose order has a discount and one whose order has none
+  Scenario: List payments with their orders' discounts and refund actor names
+    Given one listed payment whose order has a discount and one refunded payment whose order has none
     When payments are listed
-    Then each payment carries its discount or null, without the raw order or receiver
+    Then each payment carries its discount or null and refunded_by_name without the raw order, receiver, or refunder, and summary totals exclude refunded payments
 
   @UT-PAY-027
   Scenario: Guard payment refund writes against already refunded rows
@@ -245,3 +245,13 @@ Feature: Payment creation rules
     Given an order whose payment already has a refunded_at timestamp
     When a refund is requested
     Then the service returns ORDER_ALREADY_REFUNDED without writing a refund or updating the order
+
+  @UT-PAY-031
+  Scenario Outline: Filter listed payments by payment status while excluding refunds from totals
+    Given a payment status filter of <status>
+    When payments are listed
+    Then the list query filters by <status> and the summary aggregation excludes refunded payments
+    Examples:
+      | status   |
+      | PAID     |
+      | REFUNDED |

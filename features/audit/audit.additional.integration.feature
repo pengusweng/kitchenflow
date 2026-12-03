@@ -108,3 +108,12 @@ Feature: Additional audit integration coverage
     Given an authenticated client attempts to modify audit history
     When a POST, PATCH, PUT, or DELETE endpoint is requested
     Then the route returns 404 because audit history is read-only
+
+  # Jest: server/src/modules/audit/tests/audit.http.spec.ts
+  # Context: Audit list HTTP API
+  @IT-AUDIT-022
+  Scenario: Read one audit entry by UUID and reject missing or malformed IDs
+    Test Case ID: IT-AUDIT-022
+    Given an authorized session and an existing, missing, or malformed audit log ID
+    When GET /audit-logs/:id is requested
+    Then an existing entry returns 200, a missing entry returns 404, and a malformed ID returns 400

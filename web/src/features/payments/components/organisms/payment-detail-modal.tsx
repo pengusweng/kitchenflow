@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import OrderStatusBadge from "@/src/features/orders/components/atoms/order-status-badge";
+import PaymentStatus from "@/src/features/orders/components/atoms/payment-status";
 import OrderItems from "@/src/features/orders/components/molecules/order-items";
 import { CHANNEL_LABEL, formatPeso } from "@/src/features/orders/utils/orders";
 import {
@@ -28,6 +29,11 @@ type PaymentDetailModalProps = {
   onRetry?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked payment is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked payment could not be loaded. */
+  loadError?: string;
 };
 
 // DESIGN.md › Elevation: dialogs get Shadow 3. Shadows vanish on the dark
@@ -120,13 +126,17 @@ export default function PaymentDetailModal({
   onRetry,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
 }: PaymentDetailModalProps) {
   const paid = payment ? formatMoment(payment.paidAt) : null;
+  const refunded = payment?.refundedAt ? formatMoment(payment.refundedAt) : null;
   const delay = payment ? recordedDelay(payment.paidAt, payment.recordedAt) : null;
   const placed = order ? formatMoment(order.placedAt) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-xl ${SURFACE}`}
@@ -142,6 +152,8 @@ export default function PaymentDetailModal({
                     <span className="sr-only"> for</span> · {payment.orderCode}
                   </span>
                 </>
+              ) : loading ? (
+                "Loading payment…"
               ) : (
                 "Payment"
               )}
@@ -160,6 +172,9 @@ export default function PaymentDetailModal({
           <div className="overflow-y-auto px-6 pt-2 pb-5" aria-busy={!order && !error}>
             {/* The header already draws a rule above the first row. */}
             <dl className="[&>div:first-child]:border-t-0">
+              <DetailRow label="Status">
+                <PaymentStatus payment={payment.status} />
+              </DetailRow>
               <DetailRow label="Method">
                 <span className="flex flex-col gap-0.5">
                   {KIND_LABEL[payment.kind]}
@@ -182,6 +197,19 @@ export default function PaymentDetailModal({
                   {delay ? <span className="text-ink-muted">Entered {delay} later</span> : null}
                 </span>
               </DetailRow>
+              {payment.refundedAt && refunded ? (
+                <DetailRow label="Refunded">
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      <time dateTime={payment.refundedAt}>
+                        {refunded.date}, <span className="whitespace-nowrap">{refunded.time}</span>
+                      </time>
+                      {payment.refundedBy ? <span className="text-ink-muted"> · by {payment.refundedBy}</span> : null}
+                    </span>
+                    {payment.refundReason ? <span className="text-ink-muted">{payment.refundReason}</span> : null}
+                  </span>
+                </DetailRow>
+              ) : null}
             </dl>
 
             {order ? (
@@ -247,7 +275,19 @@ export default function PaymentDetailModal({
               Payment ID <Code>{payment.id}</Code>
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading payment…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Payment not found."}
+              </p>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
