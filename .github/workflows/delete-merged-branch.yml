@@ -1,0 +1,40 @@
+name: Delete merged feature branch
+
+# Replaces GitHub's repo-wide "Automatically delete head branches" setting so
+# only topic branches merged into development are deleted, and promoting
+# development -> staging (or staging -> main) never deletes long-lived branches.
+#
+# Disable Settings -> General -> Pull Requests -> "Automatically delete head branches"
+# so GitHub itself does not delete development when merging into staging.
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - development
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  delete-branch:
+    name: Delete merged head branch
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.base.ref == 'development' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout cleanup script
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Delete merged branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const deleteMergedBranch = require('./.github/scripts/delete-merged-branch.cjs');
+            await deleteMergedBranch({ github, context, core });

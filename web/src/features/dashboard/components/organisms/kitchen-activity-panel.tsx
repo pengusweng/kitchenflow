@@ -124,15 +124,22 @@ export default function KitchenActivityPanel({
       </div>
 
       {isLoading ? (
-        <div aria-busy="true" aria-label="Loading kitchen activity" className="space-y-2 motion-safe:animate-pulse">
-          <SkeletonBar className="h-2.5 w-full rounded-full" />
-          <div className="divide-y divide-hairline">
-            {Array.from({ length: 7 }, (_, index) => (
-              <div key={index} className="flex min-h-11 items-center px-2 lg:pointer-fine:min-h-9">
-                <SkeletonBar className="h-4 w-full" />
-              </div>
+        <div aria-busy="true" aria-label="Loading kitchen activity" className="space-y-2">
+          <span aria-hidden="true" className="block h-2.5 w-full rounded-full skeleton-shimmer" />
+          <ul aria-hidden="true" className="divide-y divide-hairline">
+            {["w-20", "w-24", "w-28", "w-24", "w-20", "w-28", "w-24"].map((width, index) => (
+              <li
+                key={index}
+                className="flex min-h-11 items-center justify-between gap-3 px-2 lg:pointer-fine:min-h-9"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className="size-2 shrink-0 rounded-full skeleton-shimmer" />
+                  <SkeletonBar className={`my-0 ${width}`} />
+                </span>
+                <SkeletonBar className="my-0 w-7" />
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       ) : summary && summary.totalOpen === 0 ? (
         // Nothing on the line: one sentence, not seven rows of zero.

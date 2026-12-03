@@ -1,5 +1,6 @@
 import { formatQuantity, type RecipeIngredient } from "../../utils/recipes";
 import RecipePanel, { PanelEmpty, PanelMessage, type PanelNotice } from "../atoms/recipe-panel";
+import { IngredientListSkeleton } from "../organisms/recipe-skeletons";
 
 // Amount first, right-aligned on one edge, so a cook scanning down the list
 // reads "250 g, 80 g, 1 tbsp" without hunting for each number.
@@ -18,7 +19,9 @@ export default function IngredientList({ ingredients, notice, variant }: Ingredi
       variant={variant}
       aside={!notice && ingredients.length > 0 ? `${ingredients.length} ${ingredients.length === 1 ? "item" : "items"}` : null}
     >
-      {notice ? (
+      {notice?.kind === "loading" ? (
+        <IngredientListSkeleton label={notice.text} />
+      ) : notice ? (
         <PanelMessage notice={notice} />
       ) : ingredients.length === 0 ? (
         <PanelEmpty>No ingredients yet.</PanelEmpty>

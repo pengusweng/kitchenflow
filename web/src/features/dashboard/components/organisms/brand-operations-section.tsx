@@ -37,7 +37,7 @@ function MetricLink({ label, brandName, value, href, isLoading, isError, highlig
 
       <span className="block">
         {isLoading ? (
-          <SkeletonBar className="h-6 w-10 motion-safe:animate-pulse" />
+          <SkeletonBar className="my-0.5 h-6 w-10 rounded-md" />
         ) : isError || value === null ? (
           <span className="text-lg font-semibold tabular-nums text-ink-muted" aria-label="Unavailable">
             —
@@ -172,21 +172,37 @@ export default function BrandOperationsSection(props: BrandOperationsSectionProp
       </h2>
 
       {brandsLoading && asRows ? (
-        <div className="space-y-2 rounded-xl border border-hairline bg-card p-3 motion-safe:animate-pulse">
-          {Array.from({ length: 3 }, (_, i) => (
-            <SkeletonBar key={i} className="h-9 w-full" />
+        <div aria-busy="true" aria-label="Loading brands" className="divide-y divide-hairline rounded-xl border border-hairline bg-card px-3">
+          {["w-28", "w-32", "w-24"].map((width, i) => (
+            <div key={i} aria-hidden="true" className="flex min-h-12 items-center justify-between gap-4 py-2.5">
+              <SkeletonBar className={`my-0 h-5 rounded-md ${width}`} />
+              <div className="flex items-center gap-4">
+                <SkeletonBar className="my-0 w-16" />
+                <SkeletonBar className="my-0 w-16 opacity-75" />
+              </div>
+            </div>
           ))}
         </div>
       ) : brandsLoading ? (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3 motion-safe:animate-pulse">
+        <div
+          aria-busy="true"
+          aria-label="Loading brands"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3"
+        >
           {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="space-y-2.5 rounded-xl border border-hairline bg-card px-4 py-3">
+            <div key={i} aria-hidden="true" className="space-y-2.5 rounded-xl border border-hairline bg-card px-4 py-3">
               <div className="flex h-20 items-center justify-center">
-                <SkeletonBar className="h-12 w-36 rounded-lg" />
+                <span className="block h-11 w-32 rounded-lg skeleton-shimmer" />
               </div>
-              <div className="grid grid-cols-2 gap-4 border-t border-hairline pt-2">
-                <SkeletonBar className="h-10 w-full" />
-                <SkeletonBar className="h-10 w-full" />
+              <div className="grid grid-cols-2 gap-4 border-t border-hairline pt-2.5">
+                <div className="space-y-1.5">
+                  <SkeletonBar className="my-0 h-3 w-20 opacity-75" />
+                  <SkeletonBar className="my-0 h-6 w-10 rounded-md" />
+                </div>
+                <div className="space-y-1.5">
+                  <SkeletonBar className="my-0 h-3 w-20 opacity-75" />
+                  <SkeletonBar className="my-0 h-6 w-10 rounded-md" />
+                </div>
               </div>
             </div>
           ))}

@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { RecipeUse } from "../../utils/recipes";
 import RecipePanel, { PanelEmpty, PanelMessage, type PanelNotice } from "../atoms/recipe-panel";
+import { UsedByListSkeleton } from "../organisms/recipe-skeletons";
 
 type UsedByListProps = {
   items: RecipeUse[];
@@ -30,7 +31,9 @@ export default function UsedByList({ items, menuHref, total = items.length, noti
         ) : null
       }
     >
-      {notice ? (
+      {notice?.kind === "loading" ? (
+        <UsedByListSkeleton label={notice.text} />
+      ) : notice ? (
         <PanelMessage notice={notice} />
       ) : items.length === 0 ? (
         <PanelEmpty>No menu items use this recipe.</PanelEmpty>

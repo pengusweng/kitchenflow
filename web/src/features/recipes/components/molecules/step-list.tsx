@@ -1,5 +1,6 @@
 import type { RecipeStep } from "../../utils/recipes";
 import RecipePanel, { PanelEmpty, PanelMessage, type PanelNotice } from "../atoms/recipe-panel";
+import { StepListSkeleton } from "../organisms/recipe-skeletons";
 
 // Numbered in a gutter so the instructions line up and a cook can find
 // "step 3" again after looking away at the pan.
@@ -19,7 +20,9 @@ export default function StepList({
       variant={variant}
       aside={!notice && steps.length > 0 ? `${steps.length} ${steps.length === 1 ? "step" : "steps"}` : null}
     >
-      {notice ? (
+      {notice?.kind === "loading" ? (
+        <StepListSkeleton label={notice.text} />
+      ) : notice ? (
         <PanelMessage notice={notice} />
       ) : steps.length === 0 ? (
         <PanelEmpty>No steps yet.</PanelEmpty>

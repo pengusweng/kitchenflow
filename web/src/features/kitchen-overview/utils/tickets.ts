@@ -80,9 +80,11 @@ export type KitchenTicket = {
   /** Where the order came from; delivery handoffs are photographed for the rider. */
   channel: OrderChannel;
   stage: TicketStage;
-  /** When the cashier sent the order to the kitchen; the clock every ticket is judged by. */
+  /** When the cashier sent the order to the kitchen. */
   orderSentAt: string;
   createdAt: string;
+  /** Last status transition timestamp from the server; tracks entry into stages without a dedicated column. */
+  modifiedAt?: string | null;
   /** Null until that step happens. */
   acknowledgedAt: string | null;
   preparationStartedAt: string | null;
@@ -116,10 +118,36 @@ export const TICKETS_PAGE_SIZE = 15;
 
 const MINUTE = 60_000;
 
-/** Time since the order was sent, stopped at the handover once there is one. */
-export function elapsedMs(ticket: KitchenTicket, now: number) {
+/** When the ticket entered its current stage; open timers and the 10/15-minute marks reset from here. */
+export function stageStartedAt(ticket: KitchenTicket): string {
+  switch (ticket.stage) {
+    case "QUEUED":
+      return ticket.orderSentAt;
+    case "ACKNOWLEDGED":
+      return ticket.acknowledgedAt ?? ticket.modifiedAt ?? ticket.orderSentAt;
+    case "PREPARING":
+      return ticket.preparationStartedAt ?? ticket.modifiedAt ?? ticket.orderSentAt;
+    case "READY":
+      return ticket.readyAt ?? ticket.modifiedAt ?? ticket.orderSentAt;
+    case "HANDED_OVER":
+      return ticket.handedOverAt ?? ticket.modifiedAt ?? ticket.orderSentAt;
+    case "REWORKING":
+    case "FOR_CHECKING":
+    case "CHECKING":
+      return ticket.modifiedAt ?? ticket.preparationStartedAt ?? ticket.acknowledgedAt ?? ticket.orderSentAt;
+  }
+}
+
+/** Total time since the order was sent, stopped at the handover once there is one. */
+export function totalElapsedMs(ticket: KitchenTicket, now: number) {
   const end = ticket.handedOverAt ? Date.parse(ticket.handedOverAt) : now;
   return Math.max(0, end - Date.parse(ticket.orderSentAt));
+}
+
+/** Time spent in the current stage for open tickets, or total order-to-handover time once handed over. */
+export function elapsedMs(ticket: KitchenTicket, now: number) {
+  if (ticket.handedOverAt) return totalElapsedMs(ticket, now);
+  return Math.max(0, now - Date.parse(stageStartedAt(ticket)));
 }
 
 export type AgeTone = "normal" | "caution" | "late";
@@ -181,7 +209,7 @@ export function formatDuration(ms: number) {
 }
 
 export const FLAG_LABEL: Record<FlagReason, string> = {
-  late: `Open ${LATE_MIN} minutes or more`,
+  late: `In stage ${LATE_MIN} minutes or more`,
   rework: "In rework",
   recheck: "Waiting for a QC recheck",
 };
@@ -205,7 +233,7 @@ export type TicketFilters = {
 
 /**
  * The tickets that match: open ones flagged first, then whoever has waited
- * longest; then handed-over ones, most recently handed over first.
+ * longest in their current stage; then handed-over ones, most recently handed over first.
  */
 export function filterTickets(tickets: KitchenTicket[], filters: TicketFilters, now: number) {
   const terms = filters.search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -222,7 +250,7 @@ export function filterTickets(tickets: KitchenTicket[], filters: TicketFilters, 
       if (closed) return closed;
       if (a.handedOverAt && b.handedOverAt) return Date.parse(b.handedOverAt) - Date.parse(a.handedOverAt);
       const flagged = Number(flagReason(b, now) !== null) - Number(flagReason(a, now) !== null);
-      return flagged || Date.parse(a.orderSentAt) - Date.parse(b.orderSentAt);
+      return flagged || elapsedMs(b, now) - elapsedMs(a, now) || Date.parse(a.orderSentAt) - Date.parse(b.orderSentAt);
     });
 }
 

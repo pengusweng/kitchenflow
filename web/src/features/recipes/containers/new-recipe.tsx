@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import BackLink from "../components/atoms/back-link";
 import RecipeForm from "../components/organisms/recipe-form";
+import { RecipeFormSkeleton } from "../components/organisms/recipe-skeletons";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
 import { useCreateRecipe } from "../hooks/useRecipeMutations";
 import { recipeSaveError } from "../utils/recipe-errors";
@@ -30,13 +31,21 @@ export default function NewRecipe() {
   );
 
   // The form starts on the ?brand= brand, so it waits for the brand list.
-  if (brands.isPending || brands.error) {
+  if (brands.error) {
     return (
       <section className="motion-safe:animate-page-in">
         {header}
-        <p role={brands.error ? "alert" : "status"} className="mt-6 text-sm text-ink-muted">
-          {brands.error ? `Unable to load brands. ${brands.error.message}` : "Loading brands…"}
+        <p role="alert" className="mt-6 text-sm text-danger-ink dark:text-destructive">
+          Unable to load brands. {brands.error.message}
         </p>
+      </section>
+    );
+  }
+  if (brands.isPending) {
+    return (
+      <section className="motion-safe:animate-page-in">
+        {header}
+        <RecipeFormSkeleton bare label="Loading brands…" />
       </section>
     );
   }

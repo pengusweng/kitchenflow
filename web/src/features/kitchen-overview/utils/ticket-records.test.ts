@@ -45,6 +45,7 @@ describe("toKitchenTickets", () => {
       stage: "PREPARING",
       orderSentAt: "2026-11-23T09:00:00.000Z",
       createdAt: "2026-11-23T09:00:00.500Z",
+      modifiedAt: null,
       acknowledgedAt: "2026-11-23T09:01:00.000Z",
       preparationStartedAt: "2026-11-23T09:02:00.000Z",
       readyAt: null,
@@ -66,6 +67,11 @@ describe("toKitchenTickets", () => {
   test("times an order with no confirmation from its ticket's creation", () => {
     const [ticket] = toKitchenTickets([record({ order_confirmed_at: null })]);
     expect(ticket.orderSentAt).toBe("2026-11-23T09:00:00.500Z");
+  });
+
+  test("maps modified_at onto modifiedAt for per-stage timing", () => {
+    const [ticket] = toKitchenTickets([record({ modified_at: "2026-11-23T09:05:00.000Z" })]);
+    expect(ticket.modifiedAt).toBe("2026-11-23T09:05:00.000Z");
   });
 
   test("maps a single handed-over ticket and returns null for cancelled or voided", () => {

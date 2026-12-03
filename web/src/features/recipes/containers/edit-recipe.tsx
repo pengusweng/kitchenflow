@@ -9,6 +9,7 @@ import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import BackLink from "../components/atoms/back-link";
 import RecipeForm from "../components/organisms/recipe-form";
 import RecipeNotFound from "../components/organisms/recipe-not-found";
+import { RecipeFormSkeleton } from "../components/organisms/recipe-skeletons";
 import { useRecipe } from "../hooks/useRecipe";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
 import { useUpdateRecipe } from "../hooks/useRecipeMutations";
@@ -85,11 +86,7 @@ export default function EditRecipe({ id }: { id: string }) {
     );
   }
   if (!record || !ingredients.data || !steps.data || brands.isPending) {
-    return shell(
-      <p role="status" className="mt-6 text-sm text-ink-muted">
-        Loading recipe…
-      </p>,
-    );
+    return shell(<RecipeFormSkeleton bare label="Loading recipe…" />);
   }
 
   const detail: RecipeDetail = {

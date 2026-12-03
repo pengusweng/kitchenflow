@@ -146,14 +146,14 @@ function UsedOnBody({ modifier, uses, error, brands, count }: UsedOnListProps & 
     // Match the collapsible brand-row rhythm while usage loads.
     const rows = Math.min(Math.max(count > 1 ? 2 : 1, 1), 3);
     return (
-      <div aria-hidden="true" className="divide-y divide-hairline pt-1 motion-safe:animate-pulse">
+      <div aria-hidden="true" className="divide-y divide-hairline pt-1">
         {Array.from({ length: rows }, (_, i) => (
           <div key={i} className="flex min-h-11 items-center justify-between gap-3 py-2.5">
             <span className="flex items-center gap-2.5">
-              <span className="size-2.5 rounded-full bg-ink/12" />
+              <span className="size-2.5 rounded-full skeleton-shimmer" />
               <SkeletonBar className={i % 2 ? "w-28" : "w-36"} />
             </span>
-            <SkeletonBar className="w-16" />
+            <SkeletonBar className="w-16 opacity-75" />
           </div>
         ))}
       </div>

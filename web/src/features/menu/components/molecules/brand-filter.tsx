@@ -9,12 +9,16 @@ type BrandFilterProps = {
   onChange: (brand: string | undefined) => void;
   /** Undefined while loading or after a failed load. */
   counts?: MenuCounts["brands"];
+  /** True while the brand catalog is still loading on initial mount. */
+  loading?: boolean;
 };
+
+const CHIP_SKELETON_WIDTHS = ["w-28", "w-32", "w-36"];
 
 // Brand is the page's main axis, so every brand is one tap away instead of
 // behind a select. Each chip also says how many of its items are off, so a
 // shortage in one brand shows even while looking at another.
-export default function BrandFilter({ brands, value, onChange, counts }: BrandFilterProps) {
+export default function BrandFilter({ brands, value, onChange, counts, loading = false }: BrandFilterProps) {
   const chips = [
     { code: undefined, label: "All brands", key: "all" },
     ...brands.map((brand) => ({ code: brand.code, label: brand.name, key: brand.code })),
@@ -34,6 +38,15 @@ export default function BrandFilter({ brands, value, onChange, counts }: BrandFi
           />
         );
       })}
+      {loading && brands.length === 0
+        ? CHIP_SKELETON_WIDTHS.map((width, index) => (
+            <span
+              key={index}
+              aria-hidden="true"
+              className={`block h-9 shrink-0 rounded-full skeleton-shimmer ${width}`}
+            />
+          ))
+        : null}
     </FilterChipGroup>
   );
 }

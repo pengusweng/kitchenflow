@@ -10,11 +10,15 @@ import { CHANNEL_LABEL, formatPeso, type MenuItem } from "../../utils/menu";
 import AvailabilitySwitch from "../atoms/availability-switch";
 import ItemThumb from "../atoms/item-thumb";
 import OptionList from "../molecules/option-list";
+import { MenuItemDetailBodySkeleton, MenuItemDetailHeaderSkeleton } from "./menu-skeletons";
 
 type MenuItemDetailModalProps = {
   item: MenuItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked ?item=CODE is still loading. */
+  loading?: boolean;
   onAvailabilityChange: (item: MenuItem, available: boolean) => void;
   onEdit?: (item: MenuItem) => void;
   onDeactivate?: (item: MenuItem) => void;
@@ -70,6 +74,8 @@ export default function MenuItemDetailModal({
   item,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
   onAvailabilityChange,
   onEdit,
   onDeactivate,
@@ -89,6 +95,7 @@ export default function MenuItemDetailModal({
         if (!next) setConfirmingId(null);
         onOpenChange(next);
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <DialogContent
         showCloseButton={false}
@@ -113,6 +120,11 @@ export default function MenuItemDetailModal({
                 <p className="font-mono text-xs break-words text-ink-muted select-all">{item.code}</p>
               </div>
             </div>
+          ) : loading ? (
+            <>
+              <DialogTitle className="sr-only">Loading menu item…</DialogTitle>
+              <MenuItemDetailHeaderSkeleton />
+            </>
           ) : (
             <DialogTitle className="sr-only">Menu item</DialogTitle>
           )}
@@ -183,6 +195,8 @@ export default function MenuItemDetailModal({
               }))}
             />
           </div>
+        ) : loading ? (
+          <MenuItemDetailBodySkeleton />
         ) : null}
 
         {item && error ? (
