@@ -32,7 +32,7 @@ Under Settings -> Secrets and variables -> Actions, configure repository variabl
 | --- | --- |
 | `ANDROID_UPDATE_BRANCH` | `staging` (remove or replace an existing `development` override) |
 | `ANDROID_API_URL` | Shared hosted API URL including `/api`; defaults to `https://kkfc-demo-api.onrender.com/api` |
-| `STAGING_API_URL` | Same shared API origin without `/api`; defaults to `https://kkfc-demo-api.onrender.com` |
+| `STAGING_API_URL` | Same shared API origin without `/api`; defaults to `https://kitchenflow-staging.accela.moe` |
 
 All APKs use the same API URL, including builds from `main`. Automatic update
 checking and publishing default to staging only. No branch-specific API variables
