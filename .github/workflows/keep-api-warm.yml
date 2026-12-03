@@ -3,7 +3,8 @@ name: Keep staging API warm
 # The staging API runs on Render's free plan, which sleeps after ~15 minutes
 # idle and then takes 30-60s to wake. The web app's server-side calls time out
 # after 10s, so a sleeping API makes the first sign-in fail. A ping every 10
-# minutes keeps it awake.
+# minutes keeps it awake and reports health to Discord when
+# STAGING_HEALTH_DISCORD_WEBHOOK_URL is configured.
 #
 # GitHub only runs scheduled workflows from the default branch (main), and
 # pauses them after 60 days without repository activity.
@@ -13,7 +14,8 @@ on:
     - cron: "*/10 * * * *"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: keep-api-warm
@@ -23,10 +25,26 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     timeout-minutes: 3
-    env:
-      # Override with a repository variable if the staging API moves.
-      API_URL: ${{ vars.STAGING_API_URL || 'https://kitchenflow-staging.accela.moe' }}
     steps:
+      - name: Checkout ping notification script
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
       # /api/docs needs no auth or database and isn't audited, so pings leave no trace in the audit log.
-      - name: Ping API
-        run: curl -fsS -o /dev/null --max-time 90 --retry 2 --retry-delay 5 -w "HTTP %{http_code} in %{time_total}s\n" "$API_URL/api/docs"
+      - name: Ping staging API and notify Discord
+        uses: actions/github-script@v7
+        env:
+          # Override with a repository variable if the staging API moves.
+          STAGING_API_URL: ${{ vars.STAGING_API_URL || 'https://kitchenflow-staging.accela.moe' }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.STAGING_HEALTH_DISCORD_WEBHOOK_URL }}
+        with:
+          script: |
+            const notify = require('./.github/scripts/notify-staging-health-discord.cjs');
+            await notify({
+              context,
+              core,
+              apiUrl: process.env.STAGING_API_URL,
+              webhookUrl: process.env.DISCORD_WEBHOOK_URL,
+            });
