@@ -74,6 +74,12 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v3
 
+      - name: Configure Gradle Maven Central mirror
+        working-directory: .
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cp .github/gradle/maven-mirror.init.gradle "$HOME/.gradle/init.d/maven-mirror.init.gradle"
+
       - name: Set up Flutter SDK
         uses: subosito/flutter-action@v2
         with:
