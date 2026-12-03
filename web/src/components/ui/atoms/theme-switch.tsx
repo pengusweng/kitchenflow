@@ -7,12 +7,12 @@ const TONES: Record<Tone, { track: string; knob: string }> = {
   // On the cream/ink page: a quiet hairline track by day, terracotta at night.
   page: {
     track:
-      "bg-hairline ring-1 ring-inset ring-control group-hover:bg-[color-mix(in_oklab,var(--hairline),var(--ink)_8%)] dark:bg-primary dark:ring-0 dark:group-hover:bg-[color-mix(in_oklab,var(--primary),white_8%)]",
+      "bg-hairline ring-1 ring-inset ring-ink/10 group-hover:bg-[color-mix(in_oklab,var(--hairline),var(--ink)_8%)] dark:bg-primary dark:ring-0 dark:group-hover:bg-[color-mix(in_oklab,var(--primary),white_8%)]",
     knob: "bg-field text-primary-ink shadow-[0_1px_2px_oklch(0.2_0.03_255/0.22),0_2px_6px_-1px_oklch(0.2_0.03_255/0.18)] dark:bg-rail-pill dark:text-rail-pill-ink",
   },
   // On the navy rail: a translucent white track by day, terracotta at night.
   rail: {
-    track: "bg-white/15 ring-1 ring-inset ring-white/50 group-hover:bg-white/22 dark:bg-primary dark:ring-white/40 dark:group-hover:bg-[color-mix(in_oklab,var(--primary),white_8%)]",
+    track: "bg-white/15 group-hover:bg-white/22 dark:bg-primary dark:group-hover:bg-[color-mix(in_oklab,var(--primary),white_8%)]",
     knob: "bg-white text-primary shadow-[0_1px_2px_rgb(0_0_0/0.3)] dark:bg-rail-pill dark:text-rail-pill-ink",
   },
 };

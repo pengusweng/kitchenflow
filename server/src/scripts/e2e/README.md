@@ -23,7 +23,7 @@ Optional environment variables:
 - `REJECTIONS_PER_ROUND`: rejected portions in each attempt, default `2`.
 - `AWS_REGION`: test bucket region, default `ap-southeast-1`.
 - `E2E_PASSWORD`: seeded account password, default from the test seed.
-- `E2E_MENU_ITEM_CODE`: seeded menu item code, default `GC-BEEF-BULGOGI-DOSH`.
+- `E2E_MENU_ITEM_CODE`: seeded menu item code, default `GC-KIMCHI-FRIED-RICE`.
 
 The script logs out its sessions, but the uniquely identified test orders and
 uploaded delivery image remain in the connected environment. It never deletes

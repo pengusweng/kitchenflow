@@ -1,6 +1,6 @@
 import type { StaffStatusFilter } from "../../utils/staff";
+import { useId } from "react";
 import FilterChip from "@/src/components/ui/atoms/filter-chip";
-import FilterChipGroup from "@/src/components/ui/molecules/filter-chip-group";
 
 const FILTERS: { value: StaffStatusFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -11,22 +11,24 @@ const FILTERS: { value: StaffStatusFilter; label: string }[] = [
 type StatusFilterProps = {
   value: StaffStatusFilter;
   onChange: (status: StaffStatusFilter) => void;
-  /** Undefined while loading or after a failed load. */
-  counts?: Record<StaffStatusFilter, number>;
+  counts: Record<StaffStatusFilter, number>;
 };
 
 export default function StatusFilter({ value, onChange, counts }: StatusFilterProps) {
+  const pillId = useId();
+
   return (
-    <FilterChipGroup label="Filter by status">
+    <div role="group" aria-label="Filter by status" className="isolate flex flex-wrap gap-2">
       {FILTERS.map((filter) => (
         <FilterChip
           key={filter.value}
           label={filter.label}
-          count={counts?.[filter.value]}
+          count={counts[filter.value]}
           selected={value === filter.value}
           onClick={() => onChange(filter.value)}
+          pillId={pillId}
         />
       ))}
-    </FilterChipGroup>
+    </div>
   );
 }

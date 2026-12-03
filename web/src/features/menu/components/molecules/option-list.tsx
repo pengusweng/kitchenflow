@@ -28,7 +28,7 @@ export default function OptionList({ id, title, options, empty, paused = false }
 
   return (
     <section aria-labelledby={id} className="mt-7">
-      <h3 id={id} className="mb-1 flex items-baseline justify-between gap-4 text-sm font-semibold text-ink">
+      <h4 id={id} className="mb-1 flex items-baseline justify-between gap-4 text-sm font-semibold text-ink">
         {title}
         {options.length > 0 ? (
           <span className="text-[0.8125rem] font-normal text-ink-muted tabular-nums">
@@ -39,22 +39,19 @@ export default function OptionList({ id, title, options, empty, paused = false }
                 : `${on} of ${options.length} on`}
           </span>
         ) : null}
-      </h3>
+      </h4>
 
       {options.length === 0 ? (
         <p className="border-t border-hairline py-3 text-sm text-ink-muted">{empty}</p>
       ) : (
         <ul>
-          {options.map((option) => {
-            // A paused item sells nothing, so its "on" rows read as paused, not on.
-            const live = option.available && !paused;
-            return (
+          {options.map((option) => (
             <li
               key={option.key}
               className="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-baseline gap-x-4 border-t border-hairline py-3 text-sm"
             >
               <div className="min-w-0">
-                <p className={live ? "text-ink" : "text-ink-muted"}>{option.label}</p>
+                <p className={option.available ? "text-ink" : "text-ink-muted"}>{option.label}</p>
                 {option.hint ? (
                   <p className="mt-0.5 text-[0.8125rem] leading-5 text-pretty text-ink-muted">{option.hint}</p>
                 ) : null}
@@ -62,13 +59,13 @@ export default function OptionList({ id, title, options, empty, paused = false }
               <span
                 className={cn(
                   "text-right whitespace-nowrap tabular-nums slashed-zero",
-                  live ? "text-ink" : "text-ink-muted",
+                  option.available ? "text-ink" : "text-ink-muted",
                 )}
               >
                 {option.price}
               </span>
               {option.available ? (
-                <span className="text-right text-ink-muted">{paused ? "Paused" : "On"}</span>
+                <span className="text-right text-ink-muted">On</span>
               ) : (
                 <span className="text-right font-semibold whitespace-nowrap text-danger-ink">
                   <Ban aria-hidden="true" className="mr-1 inline size-3.5 align-[-0.125rem]" strokeWidth={2.5} />
@@ -76,8 +73,7 @@ export default function OptionList({ id, title, options, empty, paused = false }
                 </span>
               )}
             </li>
-            );
-          })}
+          ))}
         </ul>
       )}
     </section>

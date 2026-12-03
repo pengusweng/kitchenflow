@@ -47,7 +47,7 @@ export default function HandoffPhotos({ ticket, photos: { data, loading, error }
                   type="button"
                   onClick={() => onOpen(index)}
                   aria-label={`Open handoff photo ${index + 1} of ${photos.length}`}
-                  className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-lg border border-hairline bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+                  className="group relative block aspect-[4/3] w-full cursor-zoom-in overflow-hidden rounded-lg border border-hairline bg-surface-hover outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
                 >
                   <HandoffImage
                     key={src}

@@ -28,7 +28,7 @@ export default function FilterSelect<T extends string>({
         value={value ?? ""}
         onChange={(e) => onChange((e.target.value || undefined) as T | undefined)}
         aria-label={label}
-        className="h-10 w-full cursor-pointer appearance-none truncate rounded-lg border border-control bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 md:text-sm"
+        className="h-10 w-full cursor-pointer appearance-none truncate rounded-lg border border-hairline bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 md:text-sm"
       >
         <option value="">{allLabel}</option>
         {options.map((option) => (

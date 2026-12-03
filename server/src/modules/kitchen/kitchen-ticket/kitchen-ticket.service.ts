@@ -5,10 +5,10 @@ import {
   Logger,
   MessageEvent,
 } from '@nestjs/common';
-import { KitchenTicketStatus, Order, Prisma } from '@prisma/client';
+import { KitchenTicketStatus, Prisma } from '@prisma/client';
 import { assertExists } from '../../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../../shared/assertions/assert-valid-pagination';
-import { OrdersService } from '../../orders/orders/orders.service';
+import { OrdersRepository } from '../../orders/orders/orders.repository';
 import { CreateKitchenTicketDTO } from './dto/create-kitchen-ticket.dto';
 import { KitchenTicketChanges } from './kitchen-ticket-changes.service';
 import { KitchenTicketRepository } from './kitchen-ticket.repository';
@@ -33,45 +33,19 @@ export class KitchenTicketService {
 
   constructor(
     private readonly kitchenTicketRepository: KitchenTicketRepository,
-    private readonly ordersService: OrdersService,
+    private readonly ordersRepository: OrdersRepository,
     private readonly changes: KitchenTicketChanges,
   ) {}
 
   async create(dto: CreateKitchenTicketDTO) {
     this.logger.debug(`Creating kitchen ticket for order ${dto.order_id}`);
-    await this.ordersService.findOne(dto.order_id);
+    const order = await this.ordersRepository.findById(dto.order_id);
+    assertExists(order, 'Order', dto.order_id, this.logger);
 
     const ticket = await this.kitchenTicketRepository.create(dto);
 
     this.logger.log(`Created kitchen ticket ${ticket.kitchen_ticket_id}`);
     this.notifyChange();
-    return ticket;
-  }
-
-  /** The ticket for an order being confirmed. The caller notifies after commit. */
-  async createForOrder(
-    order: Order,
-    actorId: string,
-    tx: Prisma.TransactionClient,
-  ) {
-    this.logger.debug(`Creating kitchen ticket for order ${order.order_id}`);
-
-    const number = await this.kitchenTicketRepository.nextTicketNumber(tx);
-
-    const ticket = await this.kitchenTicketRepository.create(
-      {
-        order_id: order.order_id,
-        order_code: order.order_code,
-        ticket_number: `T-${number.toString().padStart(3, '0')}`,
-        created_by_id: actorId,
-      },
-      tx,
-    );
-
-    this.logger.log(
-      `Created kitchen ticket ${ticket.ticket_number} for order ${order.order_id}.`,
-    );
-
     return ticket;
   }
 
@@ -496,64 +470,25 @@ export class KitchenTicketService {
     return updated;
   }
 
-  async void(kitchenTicketId: string, tx?: Prisma.TransactionClient) {
-    this.logger.debug(`Voiding kitchen ticket ${kitchenTicketId}`);
-    const kitchenTicket = await this.findOne(kitchenTicketId, tx);
-
-    if (
-      kitchenTicket.status !== KitchenTicketStatus.QUEUED &&
-      kitchenTicket.status !== KitchenTicketStatus.ACKNOWLEDGED
-    ) {
-      this.logger.warn(
-        `Cannot void ticket ${kitchenTicketId}, status=${kitchenTicket.status}`,
-      );
-
-      throw new ConflictException({
-        code: 'KITCHEN_TICKET_INVALID_STATUS',
-        message: `Kitchen ticket cannot be voided since it is already ${kitchenTicket.status}.`,
-      });
-    }
-
-    const updated = await this.kitchenTicketRepository.updateStatus(
-      kitchenTicketId,
-      KitchenTicketStatus.VOIDED,
-      kitchenTicket.status,
-      { voided_at: new Date() },
-      tx,
-    );
-
-    this.logger.log(
-      `Voided ticket ${updated.kitchen_ticket_id}, time=${updated.voided_at?.toISOString() ?? ''}`,
-    );
-
-    return updated;
-  }
-
   async cancel(kitchenTicketId: string, tx?: Prisma.TransactionClient) {
     this.logger.debug(`Cancelling kitchen ticket ${kitchenTicketId}`);
     const kitchenTicket = await this.findOne(kitchenTicketId, tx);
 
     if (kitchenTicket.status === KitchenTicketStatus.CANCELLED) {
-      this.logger.warn(
+      this.logger.debug(
         `Kitchen ticket ${kitchenTicketId} is already cancelled`,
       );
       return kitchenTicket;
     }
 
-    if (
-      kitchenTicket.status === KitchenTicketStatus.HANDED_OVER ||
-      kitchenTicket.status === KitchenTicketStatus.VOIDED
-    ) {
+    if (kitchenTicket.status === KitchenTicketStatus.HANDED_OVER) {
       this.logger.warn(
         `Cannot cancel ticket ${kitchenTicket.kitchen_ticket_id}, status=${kitchenTicket.status}`,
       );
 
       throw new ConflictException({
         code: 'KITCHEN_TICKET_INVALID_STATUS',
-        message:
-          kitchenTicket.status === KitchenTicketStatus.VOIDED
-            ? 'Cannot cancel ticket. Ticket has already been voided.'
-            : 'Cannot cancel ticket. Ticket has already been handed over.',
+        message: 'Cannot cancel ticket. Ticket has already been handed over.',
       });
     }
 

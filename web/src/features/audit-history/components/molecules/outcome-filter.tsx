@@ -1,5 +1,5 @@
+import { useId } from "react";
 import FilterChip from "@/src/components/ui/atoms/filter-chip";
-import FilterChipGroup from "@/src/components/ui/molecules/filter-chip-group";
 import type { AuditOutcomeCounts, AuditOutcomeFilter } from "../../schemas/auditLogSchema";
 
 const FILTERS: { value: AuditOutcomeFilter; label: string }[] = [
@@ -12,22 +12,24 @@ const FILTERS: { value: AuditOutcomeFilter; label: string }[] = [
 type OutcomeFilterProps = {
   value: AuditOutcomeFilter;
   onChange: (outcome: AuditOutcomeFilter) => void;
-  /** Undefined while loading or after a failed load. */
-  counts?: AuditOutcomeCounts;
+  counts: AuditOutcomeCounts;
 };
 
 export default function OutcomeFilter({ value, onChange, counts }: OutcomeFilterProps) {
+  const pillId = useId();
+
   return (
-    <FilterChipGroup label="Filter by outcome">
+    <div role="group" aria-label="Filter by outcome" className="isolate flex flex-wrap gap-2">
       {FILTERS.map((filter) => (
         <FilterChip
           key={filter.value}
           label={filter.label}
-          count={counts?.[filter.value]}
+          count={counts[filter.value]}
           selected={value === filter.value}
           onClick={() => onChange(filter.value)}
+          pillId={pillId}
         />
       ))}
-    </FilterChipGroup>
+    </div>
   );
 }

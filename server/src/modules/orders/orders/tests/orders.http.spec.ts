@@ -1,3 +1,5 @@
+import { OrderItemsService } from '../../order-items/order-items.service';
+import { OrderItemsRepository } from '../../order-items/order-items.repository';
 import {
   INestApplication,
   ConflictException,
@@ -15,21 +17,13 @@ import {
   createCatalogFixture,
   requireTestDatabase,
 } from '../../../../shared/testing/catalog.fixture';
+import { OrdersRepository } from '../orders.repository';
+import { OrdersService } from '../orders.service';
 import { AuthService } from '../../../auth/auth.service';
-import { PaymentsService } from '../../../billing/payments/payments.service';
-import { KitchenTicketService } from '../../../kitchen/kitchen-ticket/kitchen-ticket.service';
-import { OrderFlowController } from '../../order-flow/order-flow.controller';
-import { OrderFlowService } from '../../order-flow/order-flow.service';
 import { AllOrdersController } from '../all-orders.controller';
 import { OrdersController } from '../orders.controller';
-import { OrdersService } from '../orders.service';
-
-type CreatedOrder = {
-  order_id: string;
-  order_code: string;
-  order_number: number;
-  external_order_reference: string | null;
-};
+import { KitchenTicketChanges } from '../../../kitchen/kitchen-ticket/kitchen-ticket-changes.service';
+import { KitchenTicketService } from '../../../kitchen/kitchen-ticket/kitchen-ticket.service';
 
 describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
   let app: INestApplication;
@@ -87,8 +81,6 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     await app?.close();
   });
 
-  // Fixture users: 0 supervisor, 1 cashier, 2 superadmin, 3 supervisor,
-  // 4 kitchen head, 5 kitchen staff. -1 sends no session.
   function request(
     path: string,
     method = 'GET',
@@ -116,121 +108,19 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     });
   }
 
-  async function json(response: Response): Promise<Record<string, unknown>> {
-    return (await response.json()) as Record<string, unknown>;
-  }
-  function channelBody(order_channel: OrderChannel = 'GRABFOOD') {
-    return {
-      menu_item_id: fixture.item.menu_item_id,
-      order_channel,
-      price: 120,
-    };
-  }
-  async function channel(order_channel: OrderChannel = 'GRABFOOD') {
-    return prisma.menuItemChannel.create({ data: channelBody(order_channel) });
-  }
-  function orderBody(order_channel: OrderChannel = 'TAKEAWAY') {
-    return {
-      order_channel,
-      lines: [
-        {
-          menu_item_id: fixture.item.menu_item_id,
-          quantity: 2,
-          modifier_ids: [fixture.modifier.modifier_id],
-        },
-      ],
-      ...(order_channel === 'DINE_IN' ? { table_reference: 'T1' } : {}),
-      ...(['GRABFOOD', 'FOODPANDA'].includes(order_channel)
-        ? {
-            merchant_store_reference: 'test-store',
-            external_order_reference: randomUUID(),
-          }
-        : {}),
-    };
-  }
-  async function draft(order_channel: OrderChannel = 'TAKEAWAY') {
-    const response = await request(
-      '/orders',
-      'POST',
-      orderBody(order_channel),
-      1,
-    );
-    expect(response.status).toBe(201);
-    return (await response.json()) as CreatedOrder;
-  }
-  function confirm(orderId: string, user = 1) {
-    return request(`/orders/${orderId}/confirm`, 'POST', undefined, user);
-  }
-  function cancel(orderId: string, body: unknown = {}, user = 0) {
-    return request(`/orders/${orderId}/cancel`, 'POST', body, user);
-  }
-  // Pays a confirmed order's total in cash through order-flow, as a cashier.
-  async function pay(orderId: string) {
-    const { total } = await savedOrder(orderId);
-    const response = await request(
-      `/orders/${orderId}/payment`,
-      'POST',
-      { payment_method: 'CASH', amount_tendered: total.toNumber() },
-      1,
-    );
-    expect(response.status).toBe(201);
-  }
-  async function savedOrder(orderId: string) {
-    return prisma.order.findUniqueOrThrow({
-      where: { order_id: orderId },
-      include: {
-        order_items_order: {
-          include: { order_item_modifiers_order_item: true },
-        },
-        kitchen_tickets_order: true,
-      },
-    });
-  }
-  async function confirmedOrder() {
-    const order = await draft();
-    expect((await confirm(order.order_id)).status).toBe(200);
-    return savedOrder(order.order_id);
-  }
-  // The day's order counter is shared by every order, so tests compare
-  // against its value before they start.
-  async function lastOrderNumber() {
-    const counter = await prisma.orderDailyCounter.findFirst({
-      orderBy: { order_date: 'desc' },
-    });
-    return counter?.last_number ?? 0;
-  }
-  function orderCode(orderNumber: number) {
-    return `ORD-${String(orderNumber).padStart(5, '0')}`;
-  }
-  async function manilaToday() {
-    const [{ order_date }] = await prisma.$queryRaw<
-      { order_date: Date }[]
-    >`SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
-    return order_date;
-  }
-  async function otherBrandItem() {
-    const recipe = await prisma.recipe.create({
-      data: {
-        brand_id: fixture.otherBrand.brand_id,
-        code: `mixed-recipe-${randomUUID()}`,
-        name: 'Other brand recipe',
-      },
-    });
-    return prisma.menuItem.create({
-      data: {
-        brand_id: fixture.otherBrand.brand_id,
-        recipe_id: recipe.recipe_id,
-        code: `mixed-menu-${randomUUID()}`,
-        name: 'Other brand meal',
-        img_url: 'uploads/fixture.png',
-        base_price: 70,
-      },
-    });
-  }
-
   it('IT-KT-014: Given a confirmed order, When kitchen staff claim its ticket, Then reads and assignee filters return the saved assignment', async () => {
-    const order = await confirmedOrder();
-    const ticketId = order.kitchen_tickets_order!.kitchen_ticket_id;
+    const order = await draft();
+    const confirmed = await request(
+      `/brands/${fixture.brand.brand_id}/orders/${order.order_id}/confirm`,
+      'POST',
+      { payment_method: 'CASH', payment_status: 'UNPAID' },
+      1,
+    );
+    expect(confirmed.status).toBe(200);
+    const body = (await confirmed.json()) as {
+      kitchen_tickets_order: { kitchen_ticket_id: string };
+    };
+    const ticketId = body.kitchen_tickets_order.kitchen_ticket_id;
     const preparerId = fixture.users[5].user_id;
     const checkerId = fixture.users[4].user_id;
     const assignment = await request(
@@ -298,96 +188,135 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
   });
 
   it('IT-KT-015: Given a queued ticket, When two preparers race to claim it, Then exactly one assignment persists', async () => {
-    const order = await confirmedOrder();
-    const ticketId = order.kitchen_tickets_order!.kitchen_ticket_id;
-    const responses = await Promise.all([
-      request(
-        `/kitchen-ticket/${ticketId}/preparer`,
-        'PATCH',
-        { preparer_id: fixture.users[4].user_id },
-        4,
+    const order = await draft();
+    const confirmed = await request(
+      `/brands/${fixture.brand.brand_id}/orders/${order.order_id}/confirm`,
+      'POST',
+      { payment_method: 'CASH', payment_status: 'UNPAID' },
+      1,
+    );
+    expect(confirmed.status).toBe(200);
+    const body = (await confirmed.json()) as {
+      kitchen_tickets_order: { kitchen_ticket_id: string };
+    };
+    const ticket = body.kitchen_tickets_order;
+    const responses = await Promise.all(
+      [4, 5].map((user) =>
+        request(
+          `/kitchen-ticket/${ticket.kitchen_ticket_id}/preparer`,
+          'PATCH',
+          { preparer_id: fixture.users[user].user_id },
+          user,
+        ),
       ),
-      request(
-        `/kitchen-ticket/${ticketId}/preparer`,
-        'PATCH',
-        { preparer_id: fixture.users[5].user_id },
-        5,
-      ),
-    ]);
-    const statuses = [responses[0].status, responses[1].status];
-    expect(statuses).toContain(200);
+    );
+    expect(
+      responses.filter((response) => response.status === 200),
+    ).toHaveLength(1);
     // A loser can fail the service precheck (409) or the guarded Prisma write (404).
-    const loser = statuses[0] === 200 ? statuses[1] : statuses[0];
-    expect([404, 409]).toContain(loser);
-    const winner = (await (
-      statuses[0] === 200 ? responses[0] : responses[1]
-    ).json()) as { preparer_id: string };
+    expect([404, 409]).toContain(
+      responses.find((response) => response.status !== 200)?.status,
+    );
+    const winner = (await responses
+      .find((response) => response.status === 200)!
+      .json()) as { preparer_id: string };
     expect(
       await prisma.kitchenTicket.findUniqueOrThrow({
-        where: { kitchen_ticket_id: ticketId },
+        where: { kitchen_ticket_id: ticket.kitchen_ticket_id },
       }),
     ).toMatchObject({ preparer_id: winner.preparer_id });
   });
+  it.each(['verify', 'confirm', 'cancel'])(
+    'IT-ORD-018: rejects a wrong-brand order URL for %s',
+    async (operation) => {
+      const body = await draft();
+      const response = await request(
+        `/brands/${fixture.otherBrand.brand_id}/orders/${body.order_id}/${operation}`,
+        'POST',
+        operation === 'cancel'
+          ? { cancellation_reason: 'Wrong brand' }
+          : { payment_method: 'CASH', payment_status: 'PAID' },
+        1,
+      );
+      expect(response.status).toBe(404);
+      expect(
+        (
+          await prisma.order.findUniqueOrThrow({
+            where: { order_id: body.order_id },
+          })
+        ).status,
+      ).toBe('DRAFT');
+    },
+  );
 
-  it('IT-ORD-048: creates and confirms one mixed-brand order with one ticket', async () => {
-    const otherItem = await otherBrandItem();
-    const body = orderBody();
-    body.lines.push({
-      menu_item_id: otherItem.menu_item_id,
-      quantity: 1,
-      modifier_ids: [],
-    });
-    const created = await request('/orders', 'POST', body, 1);
-    expect(created.status).toBe(201);
-    const order = await json(created);
-    expect(order.order_items_order).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
+  async function json(response: Response): Promise<Record<string, unknown>> {
+    return (await response.json()) as Record<string, unknown>;
+  }
+  function channelBody(order_channel: OrderChannel = 'GRABFOOD') {
+    return {
+      menu_item_id: fixture.item.menu_item_id,
+      order_channel,
+      price: 120,
+    };
+  }
+  async function channel(order_channel: OrderChannel = 'GRABFOOD') {
+    return prisma.menuItemChannel.create({ data: channelBody(order_channel) });
+  }
+  function orderBody(order_channel: OrderChannel = 'TAKEAWAY') {
+    return {
+      order_id: randomUUID(),
+      order_channel,
+      lines: [
+        {
           menu_item_id: fixture.item.menu_item_id,
-          unit_price: '100',
-          applied_recipe_id: fixture.recipe.recipe_id,
-        }),
-        expect.objectContaining({
-          menu_item_id: otherItem.menu_item_id,
-          unit_price: '70',
-          applied_recipe_id: otherItem.recipe_id,
-        }),
-      ]),
-    );
-    // 2 × (100 + 25 extra rice) + 70
-    expect(order.total).toBe('320');
-    const orderId = order.order_id as string;
+          quantity: 2,
+          modifier_ids: [fixture.modifier.modifier_id],
+        },
+      ],
+      ...(order_channel === 'DINE_IN' ? { table_reference: 'T1' } : {}),
+      ...(['GRABFOOD', 'FOODPANDA'].includes(order_channel)
+        ? {
+            merchant_store_reference: 'test-store',
+            external_order_reference: randomUUID(),
+          }
+        : {}),
+    };
+  }
+  function ordersPath() {
+    return `/brands/${fixture.brand.brand_id}/orders`;
+  }
+  const payment = { payment_method: 'CASH', payment_status: 'UNPAID' };
+  async function draft(order_channel: OrderChannel = 'TAKEAWAY') {
+    const body = orderBody(order_channel);
+    expect((await request(ordersPath(), 'POST', body, 1)).status).toBe(201);
+    return body;
+  }
+  async function savedOrder(orderId: string) {
+    return prisma.order.findUniqueOrThrow({
+      where: { order_id: orderId },
+      include: {
+        order_items_order: {
+          include: { order_item_modifiers_order_item: true },
+        },
+        kitchen_tickets_order: true,
+      },
+    });
+  }
 
-    expect((await confirm(orderId)).status).toBe(200);
-    const again = await confirm(orderId);
-    expect(again.status).toBe(409);
-    expect(await json(again)).toMatchObject({ code: 'ORDER_NOT_CONFIRMABLE' });
+  async function confirmedOrder() {
+    const body = await draft();
     expect(
-      await prisma.kitchenTicket.count({ where: { order_id: orderId } }),
-    ).toBe(1);
-  });
-
-  it('IT-ORD-049: rejects an item from an inactive brand without creating an order', async () => {
-    const otherItem = await otherBrandItem();
-    await prisma.brand.update({
-      where: { brand_id: fixture.otherBrand.brand_id },
-      data: { is_active: false },
-    });
-    const body = orderBody();
-    body.lines.push({
-      menu_item_id: otherItem.menu_item_id,
-      quantity: 1,
-      modifier_ids: [],
-    });
-    const orders = await prisma.order.count();
-
-    const response = await request('/orders', 'POST', body, 1);
-
-    // Items of inactive brands are not looked up at all.
-    expect(response.status).toBe(404);
-    expect(await json(response)).toMatchObject({ code: 'MENU_ITEM_NOT_FOUND' });
-    expect(await prisma.order.count()).toBe(orders);
-  });
+      (
+        await request(
+          `${ordersPath()}/${body.order_id}/confirm`,
+          'POST',
+          payment,
+          1,
+        )
+      ).status,
+    ).toBe(200);
+    return savedOrder(body.order_id);
+  }
 
   it.each(['prepare', 'check', 'pass', 'reject', 'hand-over'] as const)(
     'IT-KFUL-023: rolls back fulfillment writes when %s fails after its first write and permits retry',
@@ -639,7 +568,7 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     ['PREPARING', 'REWORKING'],
     ['PREPARING', 'READY'],
   ] as const)(
-    'IT-KFUL-001: cancels a %s order and its %s ticket together and rejects a second cancellation',
+    'IT-KFUL-001: cancels a %s order and its %s ticket atomically and preserves the original cancellation on retry',
     async (orderStatus, ticketStatus) => {
       const original = await confirmedOrder();
       await prisma.order.update({
@@ -650,61 +579,80 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
         where: { order_id: original.order_id },
         data: { status: ticketStatus },
       });
-
-      const response = await cancel(original.order_id, {
-        cancellation_reason: '  Customer request  ',
-      });
-
+      const path = `/kitchen-fulfillment${ordersPath()}/${original.order_id}/cancel`;
+      const response = await request(
+        path,
+        'POST',
+        { cancellation_reason: '  Customer request  ' },
+        0,
+      );
       expect(response.status).toBe(200);
-      expect(await json(response)).toMatchObject({
-        status: 'CANCELLED',
-        cancelled_by_id: fixture.users[0].user_id,
-        cancellation_reason: 'Customer request',
-        kitchen_tickets_order: { status: 'CANCELLED' },
+      const result = await json(response);
+      expect(result).toMatchObject({
+        order: {
+          status: 'CANCELLED',
+          cancelled_by_id: fixture.users[0].user_id,
+          cancellation_reason: 'Customer request',
+          kitchen_tickets_order: { status: 'CANCELLED' },
+        },
+        ticket: {
+          status: 'CANCELLED',
+          kitchen_ticket_id: original.kitchen_tickets_order!.kitchen_ticket_id,
+        },
       });
       const saved = await savedOrder(original.order_id);
+      expect(saved.status).toBe('CANCELLED');
+      expect(saved.kitchen_tickets_order?.status).toBe('CANCELLED');
       expect(saved.cancelled_at).toBeInstanceOf(Date);
       expect(saved.kitchen_tickets_order?.cancelled_at).toBeInstanceOf(Date);
-
-      const retry = await cancel(original.order_id, {
-        cancellation_reason: 'Different reason',
-      });
-      expect(retry.status).toBe(409);
-      expect(await json(retry)).toMatchObject({
-        code: 'ORDER_ALREADY_CANCELLED',
-      });
+      const retry = await request(
+        path,
+        'POST',
+        { cancellation_reason: 'Different reason' },
+        0,
+      );
+      expect(retry.status).toBe(200);
+      expect(await json(retry)).toEqual(result);
       expect(await savedOrder(original.order_id)).toEqual(saved);
     },
   );
 
   it.each([
     {
-      name: 'a ticketed order without a reason',
+      name: 'orders endpoint with a ticket',
       orderStatus: 'CONFIRMED',
       ticketStatus: 'QUEUED',
-      body: {},
-      status: 400,
-      code: 'CANCELLATION_REASON_REQUIRED',
+      fulfillment: false,
+      wrongBrand: false,
+      status: 409,
     },
     {
-      name: 'a handed-over ticket',
+      name: 'handed-over ticket',
       orderStatus: 'PREPARING',
       ticketStatus: 'HANDED_OVER',
-      body: { cancellation_reason: 'Customer request' },
+      fulfillment: true,
+      wrongBrand: false,
       status: 409,
-      code: 'KITCHEN_TICKET_INVALID_STATUS',
     },
     {
-      name: 'a completed order',
+      name: 'completed order',
       orderStatus: 'COMPLETED',
-      ticketStatus: 'HANDED_OVER',
-      body: { cancellation_reason: 'Customer request' },
+      ticketStatus: 'READY',
+      fulfillment: true,
+      wrongBrand: false,
       status: 409,
-      code: 'ORDER_ALREADY_COMPLETED',
+    },
+    {
+      name: 'wrong-brand fulfillment URL',
+      orderStatus: 'CONFIRMED',
+      ticketStatus: 'QUEUED',
+      fulfillment: true,
+      wrongBrand: true,
+      status: 404,
     },
   ] as const)(
-    'IT-KFUL-002: rejects cancelling $name as $code without changing either record',
-    async ({ orderStatus, ticketStatus, body, status, code }) => {
+    'IT-KFUL-002: rejects cancellation for $name without changing either record',
+    async ({ orderStatus, ticketStatus, fulfillment, wrongBrand, status }) => {
       const original = await confirmedOrder();
       await prisma.order.update({
         where: { order_id: original.order_id },
@@ -715,57 +663,100 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
         data: { status: ticketStatus },
       });
       const before = await savedOrder(original.order_id);
-
-      const response = await cancel(original.order_id, body);
-      expect(response.status).toBe(status);
-      expect(await json(response)).toMatchObject({ code });
+      const brand = wrongBrand
+        ? fixture.otherBrand.brand_id
+        : fixture.brand.brand_id;
+      const path = `${fulfillment ? '/kitchen-fulfillment' : ''}/brands/${brand}/orders/${original.order_id}/cancel`;
+      expect(
+        (
+          await request(
+            path,
+            'POST',
+            { cancellation_reason: 'Customer request' },
+            0,
+          )
+        ).status,
+      ).toBe(status);
       expect(await savedOrder(original.order_id)).toEqual(before);
     },
   );
 
   it('IT-KFUL-003: rolls back ticket cancellation when order cancellation fails and safely retries', async () => {
     const original = await confirmedOrder();
-    const body = { cancellation_reason: 'Customer request' };
-    const failure = jest
+    const path = `/kitchen-fulfillment${ordersPath()}/${original.order_id}/cancel`;
+    const cancel = jest
       .spyOn(app.get(OrdersService), 'cancel')
       .mockRejectedValueOnce(
         new ConflictException('Injected order cancellation failure'),
       );
     try {
-      expect((await cancel(original.order_id, body)).status).toBe(409);
+      expect(
+        (
+          await request(
+            path,
+            'POST',
+            { cancellation_reason: 'Customer request' },
+            0,
+          )
+        ).status,
+      ).toBe(409);
       expect(await savedOrder(original.order_id)).toEqual(original);
     } finally {
-      failure.mockRestore();
+      cancel.mockRestore();
     }
-
-    expect((await cancel(original.order_id, body)).status).toBe(200);
+    expect(
+      (
+        await request(
+          path,
+          'POST',
+          { cancellation_reason: 'Customer request' },
+          0,
+        )
+      ).status,
+    ).toBe(200);
     expect(
       (await savedOrder(original.order_id)).kitchen_tickets_order?.status,
     ).toBe('CANCELLED');
   });
 
-  it('IT-KFUL-004: cancels a draft on its own and rejects a second cancellation', async () => {
-    const order = await draft();
-
-    const cancelled = await cancel(order.order_id);
+  it('IT-KFUL-004: directs drafts to the orders endpoint and preserves draft cancellation retries', async () => {
+    const body = await draft();
+    const path = `${ordersPath()}/${body.order_id}/cancel`;
+    expect(
+      (
+        await request(
+          `/kitchen-fulfillment${path}`,
+          'POST',
+          { cancellation_reason: 'Customer request' },
+          0,
+        )
+      ).status,
+    ).toBe(409);
+    expect((await savedOrder(body.order_id)).status).toBe('DRAFT');
+    const cancelled = await request(
+      path,
+      'POST',
+      { cancellation_reason: 'Customer request' },
+      0,
+    );
     expect(cancelled.status).toBe(200);
-    expect(await json(cancelled)).toMatchObject({
+    const result = await json(cancelled);
+    expect(result).toMatchObject({
       status: 'CANCELLED',
-      cancelled_by_id: fixture.users[0].user_id,
       kitchen_tickets_order: null,
     });
-    const saved = await savedOrder(order.order_id);
-
-    const retry = await cancel(order.order_id);
-    expect(retry.status).toBe(409);
-    expect(await json(retry)).toMatchObject({
-      code: 'ORDER_ALREADY_CANCELLED',
-    });
-    expect(await savedOrder(order.order_id)).toEqual(saved);
+    const retry = await request(
+      path,
+      'POST',
+      { cancellation_reason: 'Another request' },
+      0,
+    );
+    expect(retry.status).toBe(200);
+    expect(await json(retry)).toEqual(result);
   });
 
   it.each([
-    { name: 'a client-supplied order ID', change: { order_id: randomUUID() } },
+    { name: 'invalid order UUID', change: { order_id: 'invalid' } },
     { name: 'empty lines', change: { lines: [] } },
     {
       name: 'too many lines',
@@ -777,7 +768,7 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       },
     },
     { name: 'unknown field', change: { unexpected: true } },
-    { name: 'client-supplied code', change: { order_code: 'ORD-00001' } },
+    { name: 'client-supplied code', change: { order_code: 'GC-00001' } },
     ...[0, -1, 1.5, 10000].map((quantity) => ({
       name: `quantity ${quantity}`,
       change: { lines: [{ menu_item_id: randomUUID(), quantity }] },
@@ -809,15 +800,20 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
   ])(
     'IT-ORD-001 Given $name When posting an order Then reject without persistence',
     async ({ change }) => {
-      const orders = await prisma.order.count();
-      const lastNumber = await lastOrderNumber();
-
       expect(
-        (await request('/orders', 'POST', { ...orderBody(), ...change }, 1))
+        (await request(ordersPath(), 'POST', { ...orderBody(), ...change }, 1))
           .status,
       ).toBe(400);
-      expect(await prisma.order.count()).toBe(orders);
-      expect(await lastOrderNumber()).toBe(lastNumber);
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.orderDailyCounter.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(0);
     },
   );
 
@@ -826,425 +822,85 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     return '00000000-0000-4000-8000-000000000001';
   }
 
-  it.each(['confirm', 'cancel', 'payment', 'discount'])(
-    'IT-ORD-002 Given an invalid order UUID When calling %s Then reject without changing the draft',
+  it.each(['verify', 'confirm'])(
+    'IT-ORD-002 Given invalid UUIDs or payment fields When calling %s Then reject without changing the draft',
     async (operation) => {
       const order = await draft();
       const before = await savedOrder(order.order_id);
       expect(
-        (await request(`/orders/invalid/${operation}`, 'POST', {}, 0)).status,
+        (
+          await request(
+            `${ordersPath()}/invalid/${operation}`,
+            'POST',
+            payment,
+            1,
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await request(
+            `${ordersPath()}/${order.order_id}/${operation}`,
+            'POST',
+            { payment_method: 'INVALID' },
+            1,
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await request(
+            `${ordersPath()}/${order.order_id}/${operation}`,
+            'POST',
+            { ...payment, unexpected: true },
+            1,
+          )
+        ).status,
       ).toBe(400);
       expect(await savedOrder(order.order_id)).toEqual(before);
     },
   );
 
-  it('IT-ORD-055: Given an old client still sending payment_status PAID When confirming a takeaway order Then the order stays UNPAID with no payment', async () => {
-    const order = await draft();
-    const response = await request(
-      `/orders/${order.order_id}/confirm`,
-      'POST',
-      { payment_status: 'PAID' },
-      1,
-    );
-
-    expect(response.status).toBe(200);
-    expect(await json(response)).toMatchObject({
-      status: 'CONFIRMED',
-      payment_status: 'UNPAID',
-    });
-    expect(
-      await prisma.payment.count({ where: { order_id: order.order_id } }),
-    ).toBe(0);
-  });
-
-  it.each(['GRABFOOD', 'FOODPANDA'] as const)(
-    'IT-ORD-056: Given a %s draft When confirming Then save a PLATFORM_SETTLED payment for the total and mark the order PAID',
-    async (order_channel) => {
-      await channel(order_channel);
-      const order = await draft(order_channel);
-      const response = await confirm(order.order_id);
-
-      expect(response.status).toBe(200);
-      // 2 × (120 channel price + 25 extra rice)
-      expect(await json(response)).toMatchObject({
-        payment_status: 'PAID',
-        total: '290',
-      });
-      const payment = await prisma.payment.findUniqueOrThrow({
-        where: { order_id: order.order_id },
-      });
-      expect(payment).toMatchObject({
-        payment_method: 'PLATFORM_SETTLED',
-        payment_reference: order.external_order_reference,
-        received_by_id: fixture.users[1].user_id,
-      });
-      expect(payment.amount.toFixed(2)).toBe('290.00');
-      expect(payment.amount_tendered.toFixed(2)).toBe('290.00');
+  it.each([0, 1, 2, 3, -1])(
+    'IT-ORD-003 Given session %s When creating an order Then allow shared brand access and require authentication',
+    async (user) => {
+      expect(
+        (await request(ordersPath(), 'POST', orderBody(), user)).status,
+      ).toBe(user < 0 ? 401 : 201);
     },
   );
 
-  it('IT-PAY-015: rolls back a cashier payment when marking the order paid fails and accepts a retry', async () => {
-    const order = await confirmedOrder();
-    const paymentPath = `/orders/${order.order_id}/payment`;
-    const body = {
-      payment_method: 'CASH',
-      amount_tendered: order.total.toNumber() + 50,
-    };
-    const orders = app.get(OrdersService);
-    const failure = jest
-      .spyOn(orders, 'markPaid')
-      .mockImplementationOnce(async (orderId, tx) => {
-        await OrdersService.prototype.markPaid.call(orders, orderId, tx);
-        throw new Error('Injected failure after marking the order paid');
-      });
-
-    try {
-      expect((await request(paymentPath, 'POST', body, 1)).status).toBe(500);
-      expect(failure).toHaveBeenCalledTimes(1);
-    } finally {
-      failure.mockRestore();
-    }
-    expect(await savedOrder(order.order_id)).toMatchObject({
-      status: 'CONFIRMED',
-      payment_status: 'UNPAID',
-      kitchen_tickets_order: order.kitchen_tickets_order,
-    });
-    const where = { order_id: order.order_id };
-    expect(await prisma.payment.count({ where })).toBe(0);
-
-    const retry = await request(paymentPath, 'POST', body, 1);
-    expect(retry.status).toBe(201);
-    const payment = await prisma.payment.findUniqueOrThrow({ where });
-    expect(await json(retry)).toMatchObject({ payment_id: payment.payment_id });
-    expect(payment).toMatchObject({
-      payment_method: 'CASH',
-      received_by_id: fixture.users[1].user_id,
-    });
-    expect(payment.amount.equals(order.total)).toBe(true);
-    expect(payment.amount_tendered.minus(payment.amount).toFixed(2)).toBe(
-      '50.00',
-    );
-    expect((await savedOrder(order.order_id)).payment_status).toBe('PAID');
-  });
-
-  it('IT-PAY-016: lets the cashier settle a preparing order while the same kitchen ticket continues through fulfillment', async () => {
-    const order = await confirmedOrder();
-    const ticketId = order.kitchen_tickets_order!.kitchen_ticket_id;
-    const ticketPath = `/kitchen-fulfillment/${ticketId}`;
-    const advance = (action: string) =>
-      request(`${ticketPath}/${action}`, 'POST', undefined, 5);
-    const assigned = await request(
-      `/kitchen-ticket/${ticketId}/preparer`,
-      'PATCH',
-      { preparer_id: fixture.users[5].user_id },
-      5,
-    );
-    expect(assigned.status).toBe(200);
-    expect((await advance('acknowledge')).status).toBe(200);
-    expect((await advance('prepare')).status).toBe(200);
-    const beforePayment = await savedOrder(order.order_id);
-    expect(beforePayment.kitchen_tickets_order?.status).toBe('PREPARING');
-
-    const unpaidPath = `/orders/unpaid/today?search=${encodeURIComponent(order.order_code)}`;
-    const unpaid = await request(unpaidPath, 'GET', undefined, 1);
-    expect(unpaid.status).toBe(200);
-    expect(await json(unpaid)).toMatchObject({
-      data: [
-        {
-          order_id: order.order_id,
-          status: 'PREPARING',
-          payment_status: 'UNPAID',
-        },
-      ],
-    });
-
-    const paymentPath = `/orders/${order.order_id}/payment`;
-    const body = {
-      payment_method: 'CARD',
-      amount_tendered: order.total.toNumber(),
-      payment_reference: 'CARD-AUTH-123',
-    };
-    expect((await request(paymentPath, 'POST', body, 5)).status).toBe(403);
-    const paid = await request(paymentPath, 'POST', body, 1);
-    expect(paid.status).toBe(201);
-    expect(await savedOrder(order.order_id)).toMatchObject({
-      status: 'PREPARING',
-      payment_status: 'PAID',
-      kitchen_tickets_order: beforePayment.kitchen_tickets_order,
-    });
-    const after = await request(unpaidPath, 'GET', undefined, 1);
-    expect(after.status).toBe(200);
-    expect(await json(after)).toMatchObject({ data: [], meta: { total: 0 } });
-
-    const duplicate = await request(paymentPath, 'POST', body, 1);
-    expect(duplicate.status).toBe(409);
-    expect(await json(duplicate)).toMatchObject({ code: 'ORDER_ALREADY_PAID' });
-    const payment = await prisma.payment.findUniqueOrThrow({
-      where: { order_id: order.order_id },
-    });
-    expect(payment).toMatchObject({
-      payment_method: 'CARD',
-      payment_reference: 'CARD-AUTH-123',
-      received_by_id: fixture.users[1].user_id,
-    });
-
-    const forChecking = await advance('for-checking');
-    expect(forChecking.status).toBe(200);
-    expect(await savedOrder(order.order_id)).toMatchObject({
-      status: 'PREPARING',
-      payment_status: 'PAID',
-      kitchen_tickets_order: {
-        kitchen_ticket_id: ticketId,
-        status: 'FOR_CHECKING',
-      },
-    });
-  });
-
-  it('IT-DSC-001: Given a confirmed takeaway order When a cashier applies a senior discount and pays Then the payment is for the discounted total', async () => {
-    const order = await draft();
-    const discountPath = `/orders/${order.order_id}/discount`;
-    expect((await confirm(order.order_id)).status).toBe(200);
-
-    const applied = await request(
-      discountPath,
-      'POST',
-      {
-        discount_type: 'SENIOR_CITIZEN',
-        id_number: '  OSCA-2026-001234 ',
-        holder_name: ' Juan Dela Cruz ',
-      },
-      1,
-    );
-    expect(applied.status).toBe(201);
-    // 2 × (100 + 25) = 250; 250 ÷ 1.12 = 223.21; 20% of that is 44.64.
-    const body = await json(applied);
-    expect(body).toMatchObject({
-      order_id: order.order_id,
-      applied_by_id: fixture.users[1].user_id,
-      discount_type: 'SENIOR_CITIZEN',
-      id_number: 'OSCA-2026-001234',
-      holder_name: 'Juan Dela Cruz',
-    });
-    expect(Number(body.vat_exempt_amount)).toBe(26.79);
-    expect(Number(body.discount_amount)).toBe(44.64);
-    expect(Number(body.total)).toBe(178.57);
-
-    const read = await json(
-      await request(`/orders/${order.order_id}`, 'GET', undefined, 1),
-    );
-    expect(Number(read.subtotal)).toBe(250);
-    expect(Number(read.total)).toBe(178.57);
-    expect(read.discount_order).toMatchObject({
-      order_discount_id: body.order_discount_id,
-    });
-
-    const payWith = (amount_tendered: number) =>
-      request(
-        `/orders/${order.order_id}/payment`,
-        'POST',
-        { payment_method: 'CASH', amount_tendered },
-        1,
-      );
-    const short = await payWith(150);
-    expect(short.status).toBe(400);
-    expect(await json(short)).toMatchObject({
-      code: 'INSUFFICIENT_AMOUNT_TENDERED',
-    });
-    expect((await payWith(200)).status).toBe(201);
-    const payment = await prisma.payment.findUniqueOrThrow({
-      where: { order_id: order.order_id },
-    });
-    expect(payment.amount.toFixed(2)).toBe('178.57');
-    expect(payment.amount_tendered.toFixed(2)).toBe('200.00');
-    expect((await savedOrder(order.order_id)).payment_status).toBe('PAID');
-
-    const late = await request(
-      discountPath,
-      'POST',
-      {
-        discount_type: 'PWD',
-        id_number: 'PWD-1',
-        holder_name: 'Maria Clara',
-      },
-      1,
-    );
-    expect(late.status).toBe(409);
-    expect(await json(late)).toMatchObject({ code: 'ORDER_ALREADY_PAID' });
-    expect(
-      await prisma.orderDiscount.count({ where: { order_id: order.order_id } }),
-    ).toBe(1);
-  });
-
-  it('IT-DSC-002: Given invalid discount requests When applying a discount Then reject each one without saving a discount', async () => {
-    const valid = {
-      discount_type: 'PWD',
-      id_number: 'PWD-2026-000001',
-      holder_name: 'Maria Clara',
-    };
-    const apply = (orderId: string, body: unknown, user = 1) =>
-      request(`/orders/${orderId}/discount`, 'POST', body, user);
-
-    const unconfirmed = await draft();
-    const confirmed = await draft();
-    expect((await confirm(confirmed.order_id)).status).toBe(200);
-    await channel('GRABFOOD');
-    const platform = await draft('GRABFOOD');
-    expect((await confirm(platform.order_id)).status).toBe(200);
-
-    for (const body of [
-      { ...valid, discount_type: 'STUDENT' },
-      { ...valid, id_number: '   ' },
-      { ...valid, holder_name: '' },
-      { ...valid, unexpected: true },
-    ]) {
-      expect((await apply(confirmed.order_id, body)).status).toBe(400);
-    }
-    expect((await apply('not-a-uuid', valid)).status).toBe(400);
-    expect((await apply(confirmed.order_id, valid, 5)).status).toBe(403);
-
-    const draftResponse = await apply(unconfirmed.order_id, valid);
-    expect(draftResponse.status).toBe(409);
-    expect(await json(draftResponse)).toMatchObject({
-      code: 'ORDER_NOT_CONFIRMED',
-    });
-
-    const platformResponse = await apply(platform.order_id, valid);
-    expect(platformResponse.status).toBe(400);
-    expect(await json(platformResponse)).toMatchObject({
-      code: 'DISCOUNT_NOT_ALLOWED_FOR_PLATFORM',
-    });
-
-    expect(
-      await prisma.orderDiscount.count({
-        where: {
-          order_id: {
-            in: [unconfirmed.order_id, confirmed.order_id, platform.order_id],
-          },
-        },
-      }),
-    ).toBe(0);
-    expect((await savedOrder(confirmed.order_id)).total.toFixed(2)).toBe(
-      '250.00',
-    );
-  });
-
-  it('IT-DSC-003: Given a discounted paid order and a plain paid order When a supervisor reads their payments Then each payment carries its discount or null', async () => {
-    const pay = async (orderId: string, amount_tendered: number) => {
-      const response = await request(
-        `/orders/${orderId}/payment`,
-        'POST',
-        { payment_method: 'CASH', amount_tendered },
-        1,
-      );
-      expect(response.status).toBe(201);
-      return json(response);
-    };
-
-    const discounted = await draft();
-    expect((await confirm(discounted.order_id)).status).toBe(200);
-    const applied = await request(
-      `/orders/${discounted.order_id}/discount`,
-      'POST',
-      {
-        discount_type: 'PWD',
-        id_number: 'PWD-2026-000002',
-        holder_name: 'Maria Clara',
-      },
-      1,
-    );
-    expect(applied.status).toBe(201);
-    const discountedPayment = await pay(discounted.order_id, 200);
-
-    const plain = await draft();
-    expect((await confirm(plain.order_id)).status).toBe(200);
-    const plainPayment = await pay(plain.order_id, 250);
-
-    const expectedDiscount = {
-      discount_type: 'PWD',
-      holder_name: 'Maria Clara',
-      vat_exempt_amount: '26.79',
-      discount_amount: '44.64',
-      applied_at: expect.any(String) as unknown,
-    };
-
-    const byOrder = await request(
-      `/payments/order/${discounted.order_id}`,
-      'GET',
-      undefined,
-      0,
-    );
-    expect(byOrder.status).toBe(200);
-    const byOrderBody = await json(byOrder);
-    expect(byOrderBody).toMatchObject({
-      payment_id: discountedPayment.payment_id,
-      amount: '178.57',
-      discount: expectedDiscount,
-    });
-    // the ID number stays on the order detail
-    expect(byOrderBody.discount).not.toHaveProperty('id_number');
-    expect(byOrderBody).not.toHaveProperty('order');
-
-    const byId = await request(
-      `/payments/${plainPayment.payment_id as string}`,
-      'GET',
-      undefined,
-      0,
-    );
-    expect(byId.status).toBe(200);
-    expect(await json(byId)).toMatchObject({ amount: '250', discount: null });
-
-    // newest first, so both new payments are on the first page
-    const list = await json(
-      await request('/payments?limit=100', 'GET', undefined, 0),
-    );
-    const listed = list.data as Record<string, unknown>[];
-    const found = (paymentId: unknown) => {
-      for (const payment of listed) {
-        if (payment.payment_id === paymentId) {
-          return payment;
-        }
-      }
-      return undefined;
-    };
-    expect(found(discountedPayment.payment_id)).toMatchObject({
-      discount: expectedDiscount,
-    });
-    expect(found(plainPayment.payment_id)).toMatchObject({ discount: null });
-  });
-
-  it.each([
-    [0, 201],
-    [1, 201],
-    [2, 201],
-    [3, 201],
-    [4, 403],
-    [5, 403],
-    [-1, 401],
-  ])(
-    'IT-ORD-003 Given session %s When creating an order Then return %s',
-    async (user, status) => {
-      expect((await request('/orders', 'POST', orderBody(), user)).status).toBe(
-        status,
-      );
-    },
-  );
-
-  it('IT-ORD-004 Given a GrabFood draft When confirming Then save a queued ticket and keep restricted recipe notes private', async () => {
+  it('IT-ORD-004 Given a draft When verifying and confirming Then save a queued ticket and private snapshots', async () => {
     await channel();
     const order = await draft('GRABFOOD');
     const before = await savedOrder(order.order_id);
     expect(before.kitchen_tickets_order).toBeNull();
-    expect(before.order_items_order[0].unit_price.toString()).toBe('120');
-    expect(before.order_items_order[0].applied_recipe_id).toBe(
-      fixture.recipe.recipe_id,
+    expect(before.order_items_order[0].recipe_snapshot).toBeNull();
+    const verified = await request(
+      `${ordersPath()}/${order.order_id}/verify`,
+      'POST',
+      {},
+      1,
     );
-
-    const confirmed = await confirm(order.order_id);
-
+    expect(verified.status).toBe(200);
+    expect(await json(verified)).toMatchObject({
+      valid: true,
+      lines: [
+        { unit_price: '120', applied_recipe_id: fixture.recipe.recipe_id },
+      ],
+    });
+    expect(await savedOrder(order.order_id)).toEqual(before);
+    const confirmed = await request(
+      `${ordersPath()}/${order.order_id}/confirm`,
+      'POST',
+      {},
+      1,
+    );
     expect(confirmed.status).toBe(200);
     const response = await json(confirmed);
     expect(response.order_code).toBe(before.order_code);
     expect(JSON.stringify(response)).not.toContain('Restricted fixture notes');
+    expect(JSON.stringify(response)).not.toContain('recipe_snapshot');
     const saved = await savedOrder(order.order_id);
     expect(saved.status).toBe('CONFIRMED');
     expect(saved.kitchen_tickets_order).toMatchObject({
@@ -1253,6 +909,9 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       created_by_id: fixture.users[1].user_id,
     });
     expect(saved.kitchen_tickets_order?.ticket_number).toMatch(/^T-\d{3,}$/);
+    expect(saved.order_items_order[0].recipe_snapshot).toMatchObject({
+      formulation_notes: 'Restricted fixture notes',
+    });
     expect(
       saved.order_items_order[0].order_item_modifiers_order_item[0],
     ).toMatchObject({ modifier_name: 'Extra rice' });
@@ -1261,57 +920,89 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
     ).toBe('25');
   });
 
-  it('IT-ORD-005 Given simultaneous confirmations When both finish Then one succeeds and one ticket is saved', async () => {
+  it('IT-ORD-005 Given simultaneous confirmations When both finish Then return one persisted ticket', async () => {
     const order = await draft();
+    const path = `${ordersPath()}/${order.order_id}/confirm`;
     const responses = await Promise.all([
-      confirm(order.order_id),
-      confirm(order.order_id),
+      request(path, 'POST', payment, 1),
+      request(path, 'POST', payment, 1),
     ]);
-    const statuses = [responses[0].status, responses[1].status];
-    expect(statuses).toContain(200);
-    // The loser fails the draft check (409) or the guarded update (404).
-    const loser = statuses[0] === 200 ? statuses[1] : statuses[0];
-    expect([404, 409]).toContain(loser);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(await json(responses[0])).toEqual(await json(responses[1]));
     expect(
       await prisma.kitchenTicket.count({ where: { order_id: order.order_id } }),
     ).toBe(1);
   });
 
-  it('IT-ORD-006 Given ticket creation fails after the order is confirmed When confirming Then roll back the confirmation and allow a retry', async () => {
+  it('IT-ORD-006 Given ticket insertion failure after snapshot writes When confirming Then roll back the real transaction', async () => {
     const order = await draft();
     const before = await savedOrder(order.order_id);
-    const failure = jest
-      .spyOn(app.get(KitchenTicketService), 'createForOrder')
-      .mockRejectedValueOnce(new Error('Injected ticket failure'));
-    try {
-      expect((await confirm(order.order_id)).status).toBe(500);
-    } finally {
-      failure.mockRestore();
-    }
+    const failingClient = prisma.$extends({
+      query: {
+        kitchenTicket: {
+          create() {
+            throw new Error('Injected ticket failure');
+          },
+        },
+      },
+    });
+    const service = new OrdersService(
+      new OrdersRepository(failingClient as unknown as PrismaService),
+      new OrderItemsService(new OrderItemsRepository()),
+    );
+    await expect(
+      service.confirm(
+        fixture.brand.brand_id,
+        order.order_id,
+        fixture.users[1].user_id,
+        payment as { payment_method: 'CASH'; payment_status: 'UNPAID' },
+      ),
+    ).rejects.toThrow('Injected ticket failure');
     expect(await savedOrder(order.order_id)).toEqual(before);
     expect(
       await prisma.kitchenTicket.count({ where: { order_id: order.order_id } }),
     ).toBe(0);
-
-    expect((await confirm(order.order_id)).status).toBe(200);
-    expect(
-      await prisma.kitchenTicket.count({ where: { order_id: order.order_id } }),
-    ).toBe(1);
   });
 
-  it('IT-ORD-007 Given a price change after the draft is created When confirming Then keep the draft price', async () => {
+  it('IT-ORD-007 Given a price change after verification When confirming and replaying Then snapshot the latest price once', async () => {
     const record = await channel();
     const order = await draft('GRABFOOD');
+    const path = `${ordersPath()}/${order.order_id}`;
+    expect((await request(`${path}/verify`, 'POST', {}, 1)).status).toBe(200);
     await prisma.menuItemChannel.update({
       where: { menu_item_channel_id: record.menu_item_channel_id },
       data: { price: 150 },
     });
-
-    expect((await confirm(order.order_id)).status).toBe(200);
-
+    expect((await request(`${path}/confirm`, 'POST', {}, 1)).status).toBe(200);
     const confirmed = await savedOrder(order.order_id);
-    expect(confirmed.order_items_order[0].unit_price.toString()).toBe('120');
-    expect(confirmed.total.toFixed(2)).toBe('290.00');
+    expect(confirmed.order_items_order[0].unit_price.toString()).toBe('150');
+    await prisma.menuItemChannel.update({
+      where: { menu_item_channel_id: record.menu_item_channel_id },
+      data: { price: 200 },
+    });
+    expect((await request(`${path}/confirm`, 'POST', {}, 1)).status).toBe(200);
+    expect(await savedOrder(order.order_id)).toEqual(confirmed);
+  });
+
+  it('IT-ORD-008 Given a channel disabled after draft creation When confirming Then preserve the draft without a ticket', async () => {
+    const record = await channel();
+    const order = await draft('GRABFOOD');
+    const before = await savedOrder(order.order_id);
+    await prisma.menuItemChannel.update({
+      where: { menu_item_channel_id: record.menu_item_channel_id },
+      data: { is_available: false },
+    });
+    expect(
+      (
+        await request(
+          `${ordersPath()}/${order.order_id}/confirm`,
+          'POST',
+          {},
+          1,
+        )
+      ).status,
+    ).toBe(400);
+    expect(await savedOrder(order.order_id)).toEqual(before);
   });
 
   it.each(
@@ -1329,94 +1020,388 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
   )(
     'IT-ORD-009 rejects $order_channel with $field=$value before persistence',
     async ({ order_channel, field, value }) => {
-      const orders = await prisma.order.count();
-      const lastNumber = await lastOrderNumber();
-
       const response = await request(
-        '/orders',
+        ordersPath(),
         'POST',
         { ...orderBody(order_channel), [field]: value },
         1,
       );
-
       expect(response.status).toBe(400);
-      expect(await prisma.order.count()).toBe(orders);
-      expect(await lastOrderNumber()).toBe(lastNumber);
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.orderDailyCounter.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(0);
     },
   );
 
-  it('IT-ORD-015 concurrent confirmations of different orders get unique ticket numbers', async () => {
+  it.each(
+    (['GRABFOOD', 'FOODPANDA'] as const).flatMap((order_channel) =>
+      [false, true].map((concurrent) => ({ order_channel, concurrent })),
+    ),
+  )(
+    'IT-ORD-010 blocks normalized $order_channel duplicates with concurrent=$concurrent and returns the saved order',
+    async ({ order_channel, concurrent }) => {
+      const body = orderBody(order_channel);
+      const duplicate = {
+        ...body,
+        order_id: randomUUID(),
+        merchant_store_reference: ` ${body.merchant_store_reference} `,
+        external_order_reference: ` ${body.external_order_reference} `,
+        notes: 'Different content must not replace the original order',
+      };
+      const responses = concurrent
+        ? await Promise.all([
+            request(ordersPath(), 'POST', body, 1),
+            request(ordersPath(), 'POST', duplicate, 1),
+          ])
+        : [
+            await request(ordersPath(), 'POST', body, 1),
+            await request(ordersPath(), 'POST', duplicate, 1),
+          ];
+      expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+      const success = await json(responses.find((r) => r.status === 201)!);
+      const conflict = await json(responses.find((r) => r.status === 409)!);
+      expect(conflict).toMatchObject({
+        statusCode: 409,
+        code: 'DUPLICATE_PLATFORM_ORDER',
+        existing_order: success,
+      });
+      expect(JSON.stringify(conflict)).not.toMatch(
+        /create_request_hash|recipe_snapshot|Restricted fixture notes/,
+      );
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.orderItem.count({
+          where: { order: { brand_id: fixture.brand.brand_id } },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.orderItemModifier.count({
+          where: {
+            order_item: { order: { brand_id: fixture.brand.brand_id } },
+          },
+        }),
+      ).toBe(1);
+      const next = await request(ordersPath(), 'POST', orderBody(), 1);
+      expect(next.status).toBe(201);
+      expect(await json(next)).toMatchObject({ order_number: 2 });
+    },
+  );
+
+  it.each([
+    { name: 'channel', change: { order_channel: 'FOODPANDA' } },
+    { name: 'store', change: { merchant_store_reference: 'another-store' } },
+    { name: 'store case', change: { merchant_store_reference: 'TEST-STORE' } },
+    {
+      name: 'external reference',
+      change: { external_order_reference: 'other' },
+    },
+    {
+      name: 'reference case',
+      change: { external_order_reference: 'PLATFORM-1' },
+    },
+  ] as const)(
+    'IT-ORD-011 permits platform lookalikes differing in $name',
+    async ({ change }) => {
+      const body = {
+        ...orderBody('GRABFOOD'),
+        external_order_reference: 'platform-1',
+      };
+      const responses = await Promise.all(
+        [body, { ...body, ...change, order_id: randomUUID() }].map((payload) =>
+          request(
+            ordersPath(),
+            'POST',
+            {
+              ...payload,
+              merchant_store_reference: `${fixture.brand.brand_id}-${payload.merchant_store_reference}`,
+            },
+            1,
+          ),
+        ),
+      );
+      expect(responses.map((r) => r.status)).toEqual([201, 201]);
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(2);
+    },
+  );
+
+  it.each(['DINE_IN', 'TAKEAWAY', 'GRABFOOD', 'FOODPANDA'] as const)(
+    'IT-ORD-012 recovers concurrent and committed %s creates with the same UUID',
+    async (channel) => {
+      const body = orderBody(channel);
+      const responses = await Promise.all([
+        request(ordersPath(), 'POST', body, 1),
+        request(ordersPath(), 'POST', body, 1),
+        request(ordersPath(), 'POST', body, 1),
+      ]);
+      expect(responses.map((r) => r.status)).toEqual([201, 201, 201]);
+      const orders = await Promise.all(responses.map(json));
+      expect(orders[1]).toEqual(orders[0]);
+      expect(orders[2]).toEqual(orders[0]);
+      const confirmed = await request(
+        `${ordersPath()}/${body.order_id}/confirm`,
+        'POST',
+        channel === 'DINE_IN' || channel === 'TAKEAWAY' ? payment : {},
+        1,
+      );
+      expect(confirmed.status).toBe(200);
+      const saved = await json(confirmed);
+      // Simulate recovery after the original committed response was lost, even
+      // when the current catalog would no longer accept a new order.
+      await prisma.menuItem.update({
+        where: { menu_item_id: fixture.item.menu_item_id },
+        data: { is_available: false },
+      });
+      const replay = await request(ordersPath(), 'POST', body, 0);
+      expect(replay.status).toBe(201);
+      expect(await json(replay)).toEqual(saved);
+      if (channel === 'GRABFOOD' || channel === 'FOODPANDA') {
+        const duplicate = await request(
+          ordersPath(),
+          'POST',
+          { ...body, order_id: randomUUID() },
+          1,
+        );
+        expect(duplicate.status).toBe(409);
+        expect(await json(duplicate)).toMatchObject({ existing_order: saved });
+      }
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.orderItem.count({ where: { order_id: body.order_id } }),
+      ).toBe(1);
+      expect(
+        await prisma.kitchenTicket.count({
+          where: { order_id: body.order_id },
+        }),
+      ).toBe(1);
+      expect(
+        await prisma.orderDailyCounter.findFirstOrThrow({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toMatchObject({ last_number: 1 });
+    },
+  );
+
+  it.each([false, true])(
+    'IT-ORD-013 rejects changed content for the same UUID with concurrent=%s',
+    async (concurrent) => {
+      const body = orderBody();
+      const changed = { ...body, notes: 'Changed request' };
+      const responses = concurrent
+        ? await Promise.all([
+            request(ordersPath(), 'POST', body, 1),
+            request(ordersPath(), 'POST', changed, 1),
+          ])
+        : [
+            await request(ordersPath(), 'POST', body, 1),
+            await request(ordersPath(), 'POST', changed, 1),
+          ];
+      expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
+      const success = await json(responses.find((r) => r.status === 201)!);
+      expect(
+        await json(responses.find((r) => r.status === 409)!),
+      ).toMatchObject({
+        code: 'ORDER_ID_CONFLICT',
+      });
+      expect(await savedOrder(body.order_id)).toMatchObject({
+        notes: success.notes,
+      });
+      expect(
+        await prisma.order.count({
+          where: { brand_id: fixture.brand.brand_id },
+        }),
+      ).toBe(1);
+    },
+  );
+
+  it('IT-ORD-014 never exposes another brand through platform or UUID conflicts', async () => {
+    const body = await draft('GRABFOOD');
+    const before = await savedOrder(body.order_id);
+    const otherPath = `/brands/${fixture.otherBrand.brand_id}/orders`;
+    const duplicate = await request(
+      otherPath,
+      'POST',
+      { ...body, order_id: randomUUID() },
+      3,
+    );
+    expect(duplicate.status).toBe(409);
+    const conflict = await json(duplicate);
+    expect(conflict).toEqual({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'DUPLICATE_PLATFORM_ORDER',
+      message: 'Platform order already exists.',
+      existing_order: null,
+    });
+    const reusedId = await request(otherPath, 'POST', body, 3);
+    expect(reusedId.status).toBe(409);
+    expect(await json(reusedId)).toEqual({
+      statusCode: 409,
+      error: 'Conflict',
+      code: 'ORDER_ID_CONFLICT',
+      message: 'Order ID was already used for a different request.',
+    });
+    // Supervisors can replay orders across brands; authentication still applies.
+    const replay = await request(ordersPath(), 'POST', body, 3);
+    expect(replay.status).toBe(201);
+    expect(await json(replay)).toMatchObject({
+      order_id: body.order_id,
+      brand_id: fixture.brand.brand_id,
+    });
+    expect((await request(ordersPath(), 'POST', body, -1)).status).toBe(401);
+    expect(await savedOrder(body.order_id)).toEqual(before);
+    expect(
+      await prisma.order.count({
+        where: { brand_id: fixture.otherBrand.brand_id },
+      }),
+    ).toBe(0);
+  });
+
+  it('IT-ORD-015 concurrent conflicting confirmations preserve the winning payment and unique ticket numbers', async () => {
     const first = await draft();
     const second = await draft();
-
+    const confirmPath = `${ordersPath()}/${first.order_id}/confirm`;
     const responses = await Promise.all([
-      confirm(first.order_id),
-      confirm(second.order_id, 0),
+      request(confirmPath, 'POST', payment, 1),
+      request(
+        confirmPath,
+        'POST',
+        {
+          payment_method: 'CARD',
+          payment_status: 'PAID',
+          payment_reference: 'p1',
+        },
+        0,
+      ),
+      request(`${ordersPath()}/${second.order_id}/confirm`, 'POST', payment, 1),
     ]);
-
-    expect([responses[0].status, responses[1].status]).toEqual([200, 200]);
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200]);
+    const orders = await Promise.all(responses.map(json));
+    expect(orders[0]).toEqual(orders[1]);
+    const saved = await savedOrder(first.order_id);
+    expect(saved.payment_method).toBe(orders[0].payment_method);
+    expect(saved.payment_status).toBe(orders[0].payment_status);
+    expect(saved.payment_reference).toBe(orders[0].payment_reference);
     const tickets = await prisma.kitchenTicket.findMany({
-      where: { order_id: { in: [first.order_id, second.order_id] } },
+      where: { order: { brand_id: fixture.brand.brand_id } },
     });
     expect(tickets).toHaveLength(2);
-    expect(tickets[0].ticket_number).not.toBe(tickets[1].ticket_number);
+    expect(new Set(tickets.map((t) => t.ticket_number)).size).toBe(2);
+    expect(new Set(tickets.map((t) => t.order_id)).size).toBe(2);
   });
 
-  it('IT-ORD-016 rolls back the order, its lines and its number when saving the totals fails, then allows a retry', async () => {
-    const orders = await prisma.order.count();
-    const lines = await prisma.orderItem.count();
-    const lastNumber = await lastOrderNumber();
-    const failure = jest
-      .spyOn(app.get(OrdersService), 'setTotals')
-      .mockRejectedValueOnce(new Error('Injected failure after the lines'));
-    try {
-      expect((await request('/orders', 'POST', orderBody(), 1)).status).toBe(
-        500,
-      );
-    } finally {
-      failure.mockRestore();
-    }
-    expect(await prisma.order.count()).toBe(orders);
-    expect(await prisma.orderItem.count()).toBe(lines);
-    expect(await lastOrderNumber()).toBe(lastNumber);
-
-    const recovered = await draft();
-    expect(recovered.order_number).toBe(lastNumber + 1);
-  });
-
-  it('IT-ORD-017 rolls back a platform confirmation when its payment fails, then recovers with one ticket and one payment', async () => {
-    await channel();
-    const order = await draft('GRABFOOD');
-    const before = await savedOrder(order.order_id);
-    const failure = jest
-      .spyOn(app.get(PaymentsService), 'recordPlatformPayment')
-      .mockRejectedValueOnce(new Error('Injected payment failure'));
-    try {
-      expect((await confirm(order.order_id)).status).toBe(500);
-    } finally {
-      failure.mockRestore();
-    }
-    expect(await savedOrder(order.order_id)).toEqual(before);
+  it('IT-ORD-016 rolls back inserted order lines and modifiers, then safely retries the same UUID', async () => {
+    const body = orderBody();
+    const failingClient = prisma.$extends({
+      query: {
+        order: {
+          async create({ args, query }) {
+            await query(args);
+            throw new Error('Injected failure after order insertion');
+          },
+        },
+      },
+    });
+    const service = new OrdersService(
+      new OrdersRepository(failingClient as unknown as PrismaService),
+      new OrderItemsService(new OrderItemsRepository()),
+    );
+    await expect(
+      service.create(fixture.brand.brand_id, fixture.users[1].user_id, body),
+    ).rejects.toThrow('Injected failure after order insertion');
     expect(
-      await prisma.payment.count({ where: { order_id: order.order_id } }),
+      await prisma.order.count({ where: { order_id: body.order_id } }),
     ).toBe(0);
+    expect(
+      await prisma.orderItem.count({ where: { order_id: body.order_id } }),
+    ).toBe(0);
+    expect(
+      await prisma.orderItemModifier.count({
+        where: { modifier_id: fixture.modifier.modifier_id },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.orderDailyCounter.count({
+        where: { brand_id: fixture.brand.brand_id },
+      }),
+    ).toBe(0);
+    const recovered = await request(ordersPath(), 'POST', body, 1);
+    expect(recovered.status).toBe(201);
+    expect(await json(recovered)).toMatchObject({ order_number: 1 });
+  });
 
-    const recovered = await confirm(order.order_id);
+  it('IT-ORD-017 rolls back a ticket inserted before confirmation fails, then recovers with one ticket', async () => {
+    const body = await draft();
+    const before = await savedOrder(body.order_id);
+    const failingClient = prisma.$extends({
+      query: {
+        order: {
+          update() {
+            throw new Error('Injected failure after ticket insertion');
+          },
+        },
+      },
+    });
+    const service = new OrdersService(
+      new OrdersRepository(failingClient as unknown as PrismaService),
+      new OrderItemsService(new OrderItemsRepository()),
+    );
+    await expect(
+      service.confirm(
+        fixture.brand.brand_id,
+        body.order_id,
+        fixture.users[1].user_id,
+        payment as { payment_method: 'CASH'; payment_status: 'UNPAID' },
+      ),
+    ).rejects.toThrow('Injected failure after ticket insertion');
+    expect(await savedOrder(body.order_id)).toEqual(before);
+    expect(
+      await prisma.kitchenTicket.count({ where: { order_id: body.order_id } }),
+    ).toBe(0);
+    const path = `${ordersPath()}/${body.order_id}/confirm`;
+    const recovered = await request(path, 'POST', payment, 1);
     expect(recovered.status).toBe(200);
-    expect(await json(recovered)).toMatchObject({ payment_status: 'PAID' });
+    const replay = await request(path, 'POST', {}, 1);
+    expect(replay.status).toBe(200);
+    expect(await json(replay)).toEqual(await json(recovered));
     expect(
-      await prisma.kitchenTicket.count({ where: { order_id: order.order_id } }),
-    ).toBe(1);
-    expect(
-      await prisma.payment.count({ where: { order_id: order.order_id } }),
+      await prisma.kitchenTicket.count({ where: { order_id: body.order_id } }),
     ).toBe(1);
   });
 
-  it('IT-ORD-043: Given saved orders, When listing GET /orders, Then filters and per-status counts come from the database', async () => {
+  it('IT-ORD-043: Given orders in one brand, When listing every brand through GET /orders, Then filters, brand rows and per-status counts come from the database', async () => {
     const first = await draft();
     const second = await draft();
-    expect((await confirm(second.order_id)).status).toBe(200);
-    await pay(second.order_id);
+    expect(
+      (
+        await request(
+          `${ordersPath()}/${second.order_id}/confirm`,
+          'POST',
+          { payment_method: 'CASH', payment_status: 'PAID' },
+          1,
+        )
+      ).status,
+    ).toBe(200);
+    const { order_code } = await savedOrder(second.order_id);
+    const brand = fixture.brand.brand_id;
     type Page = {
       data: Record<string, unknown>[];
       meta: { total: number; counts: Record<string, number> };
@@ -1426,187 +1411,110 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       expect(response.status).toBe(200);
       return (await response.json()) as Page;
     };
-    const ours = (page: Page) => {
-      const ids: unknown[] = [];
-      for (const row of page.data) {
-        if (row.order_id === first.order_id || row.order_id === second.order_id)
-          ids.push(row.order_id);
-      }
-      return ids;
-    };
 
-    const all = await list('limit=100');
-    expect(ours(all)).toEqual([second.order_id, first.order_id]);
-    const secondRow = all.data.find((row) => row.order_id === second.order_id);
-    expect(secondRow).toMatchObject({
-      order_code: second.order_code,
+    const all = await list(`brand_id=${brand}&limit=100`);
+    expect(all.data.map((row) => row.order_id)).toEqual([
+      second.order_id,
+      first.order_id,
+    ]);
+    expect(all.data[0]).toMatchObject({
+      order_code,
       status: 'CONFIRMED',
       payment_status: 'PAID',
+      brand: {
+        brand_id: brand,
+        code: fixture.brand.code,
+        name: fixture.brand.name,
+      },
     });
-    expect(secondRow).not.toHaveProperty('order_items_order');
-    expect(all.meta.counts.all).toBe(all.meta.total);
-    expect(all.meta.counts.DRAFT).toBeGreaterThanOrEqual(1);
-    expect(all.meta.counts.CONFIRMED).toBeGreaterThanOrEqual(1);
+    expect(all.data[0]).not.toHaveProperty('create_request_hash');
+    expect(all.data[0]).not.toHaveProperty('order_items_order');
+    expect(all.meta.counts).toEqual({
+      all: 2,
+      DRAFT: 1,
+      CONFIRMED: 1,
+      PREPARING: 0,
+      COMPLETED: 0,
+      CANCELLED: 0,
+    });
 
-    const drafts = await list('status=DRAFT&limit=100');
-    expect(ours(drafts)).toEqual([first.order_id]);
-    expect(drafts.meta.total).toBe(drafts.meta.counts.DRAFT);
-    expect(drafts.meta.counts.all).toBe(all.meta.counts.all);
+    const drafts = await list(`brand_id=${brand}&status=DRAFT`);
+    expect(drafts.data.map((row) => row.order_id)).toEqual([first.order_id]);
+    expect(drafts.meta).toMatchObject({ total: 1, counts: { all: 2 } });
 
-    const paid = await list('payment_status=PAID&limit=100');
-    expect(ours(paid)).toEqual([second.order_id]);
+    const paid = await list(`brand_id=${brand}&payment_status=PAID`);
+    expect(paid.data.map((row) => row.order_id)).toEqual([second.order_id]);
 
     const searched = await list(
-      `search=${encodeURIComponent(`  ${second.order_code.toLowerCase()} `)}`,
+      `search=${encodeURIComponent(`  ${order_code.toLowerCase()} `)}`,
     );
     expect(searched.data.map((row) => row.order_id)).toEqual([second.order_id]);
 
-    expect((await list('from=2000-01-01&to=2000-01-02')).meta.total).toBe(0);
+    expect(
+      (await list(`brand_id=${fixture.otherBrand.brand_id}`)).meta.total,
+    ).toBe(0);
+    expect(
+      (await list(`brand_id=${brand}&from=2000-01-01&to=2000-01-02`)).meta
+        .total,
+    ).toBe(0);
     expect(
       (await request(`/orders?from=2026-11-14&to=2026-11-01`)).status,
     ).toBe(400);
   });
 
-  it("IT-ORD-050: Given today's orders in every payment and lifecycle state, When listing GET /orders/unpaid/today, Then only confirmed unpaid orders from today are returned, oldest first", async () => {
-    const confirmNew = async (paid: boolean) => {
-      const order = await draft();
-      expect((await confirm(order.order_id)).status).toBe(200);
-      if (paid) await pay(order.order_id);
-      return order.order_id;
-    };
-    const unconfirmed = (await draft()).order_id;
-    const oldest = await confirmNew(false);
-    const newest = await confirmNew(false);
-    const paid = await confirmNew(true);
-    const cancelled = await confirmNew(false);
-    await prisma.order.update({
-      where: { order_id: cancelled },
-      data: { status: 'CANCELLED' },
-    });
-    const yesterday = await confirmNew(false);
-    await prisma.order.update({
-      where: { order_id: yesterday },
-      data: { order_date: new Date('2000-01-01T00:00:00.000Z') },
-    });
-
-    const response = await request('/orders/unpaid/today?limit=100');
-    expect(response.status).toBe(200);
-    const page = (await response.json()) as {
-      data: Record<string, unknown>[];
-      meta: Record<string, number>;
-    };
-    const fixtureIds = [
-      unconfirmed,
-      oldest,
-      newest,
-      paid,
-      cancelled,
-      yesterday,
-    ];
-    const rows: Record<string, unknown>[] = [];
-    for (const row of page.data) {
-      if (fixtureIds.includes(row.order_id as string)) rows.push(row);
-    }
-    expect(rows.map((row) => row.order_id)).toEqual([oldest, newest]);
-    expect(rows[0]).toMatchObject({
-      status: 'CONFIRMED',
-      payment_status: 'UNPAID',
-    });
-    expect(rows[0]).not.toHaveProperty('order_items_order');
-    expect(page.meta).toMatchObject({ page: 1, limit: 100 });
-
-    const { order_code } = await savedOrder(newest);
-    const searched = await request(
-      `/orders/unpaid/today?search=${encodeURIComponent(`  ${order_code.toLowerCase()} `)}`,
-    );
-    expect(
-      ((await searched.json()) as { data: { order_id: string }[] }).data.map(
-        (row) => row.order_id,
-      ),
-    ).toEqual([newest]);
-  });
-
-  it('IT-ORD-059: Given unpaid orders that were cancelled or voided, When listing GET /orders with payment_status=UNPAID, Then they are left out of the rows and every count', async () => {
-    const confirmNew = async () => {
-      const order = await draft();
-      expect((await confirm(order.order_id)).status).toBe(200);
-      return order.order_id;
-    };
-    const open = await confirmNew();
-    const cancelled = await confirmNew();
-    const voided = await confirmNew();
-    await prisma.order.update({
-      where: { order_id: cancelled },
-      data: { status: 'CANCELLED' },
-    });
-    await prisma.order.update({
-      where: { order_id: voided },
-      data: { status: 'VOIDED' },
-    });
-
-    type Page = {
-      data: { order_id: string }[];
-      meta: { total: number; counts: Record<string, number> };
-    };
-    const list = async (query: string) => {
-      const response = await request(`/orders?${query}`);
-      expect(response.status).toBe(200);
-      return (await response.json()) as Page;
-    };
-    const ours = (page: Page) =>
-      page.data
-        .map((row) => row.order_id)
-        .filter((id) => [open, cancelled, voided].includes(id));
-
-    const unpaid = await list('payment_status=UNPAID&limit=100');
-    expect(ours(unpaid)).toEqual([open]);
-    expect(unpaid.meta.counts.CANCELLED).toBe(0);
-    expect(unpaid.meta.counts.VOIDED).toBe(0);
-    expect(unpaid.meta.counts.all).toBe(unpaid.meta.total);
-
-    // Asking for those statuses directly still finds nothing unpaid.
-    expect(
-      ours(await list('status=CANCELLED&payment_status=UNPAID&limit=100')),
-    ).toEqual([]);
-    expect(
-      ours(await list('status=VOIDED&payment_status=UNPAID&limit=100')),
-    ).toEqual([]);
-
-    // Without the payment filter they're still listed under their own status.
-    expect(ours(await list('status=CANCELLED&limit=100'))).toEqual([cancelled]);
-    expect(ours(await list('status=VOIDED&limit=100'))).toEqual([voided]);
-  });
-
   it('IT-ORD-021: assigns consecutive daily codes across channels and keeps cancelled draft numbers', async () => {
-    await channel();
     const first = await draft();
     const saved = await savedOrder(first.order_id);
-    expect(saved.order_code).toBe(orderCode(first.order_number));
-    expect(saved.order_date).toEqual(await manilaToday());
+    expect(saved.order_code).toBe(`${fixture.brand.code.trim()}-00001`);
+    expect(saved.order_number).toBe(1);
+    const [{ order_date }] = await prisma.$queryRaw<
+      { order_date: Date }[]
+    >`SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
+    expect(saved.order_date).toEqual(order_date);
     await prisma.order.update({
       where: { order_id: first.order_id },
       data: { status: 'CANCELLED' },
     });
-
-    const second = await draft('DINE_IN');
-    const platform = await draft('GRABFOOD');
-
-    expect(second).toMatchObject({
-      order_number: first.order_number + 1,
-      order_code: orderCode(first.order_number + 1),
+    const second = await request(ordersPath(), 'POST', orderBody('DINE_IN'), 1);
+    expect(second.status).toBe(201);
+    expect(await json(second)).toMatchObject({
+      order_code: `${fixture.brand.code.trim()}-00002`,
+      order_number: 2,
     });
-    expect(platform).toMatchObject({
-      order_number: first.order_number + 2,
-      order_code: orderCode(first.order_number + 2),
+    const platform = await request(
+      ordersPath(),
+      'POST',
+      orderBody('GRABFOOD'),
+      1,
+    );
+    expect(platform.status).toBe(201);
+    expect(await json(platform)).toMatchObject({
+      order_code: `${fixture.brand.code.trim()}-00003`,
+      order_number: 3,
     });
   });
 
-  it('IT-ORD-022: shares one daily sequence across brands', async () => {
-    const first = await draft();
-    const item = await otherBrandItem();
-
+  it('IT-ORD-022: starts a separate sequence for another brand', async () => {
+    await draft();
+    const recipe = await prisma.recipe.create({
+      data: {
+        brand_id: fixture.otherBrand.brand_id,
+        code: randomUUID(),
+        name: 'Other brand assembly',
+      },
+    });
+    const item = await prisma.menuItem.create({
+      data: {
+        brand_id: fixture.otherBrand.brand_id,
+        recipe_id: recipe.recipe_id,
+        code: randomUUID(),
+        name: 'Other brand meal',
+        img_url: 'uploads/fixture.png',
+        base_price: 50,
+      },
+    });
     const response = await request(
-      '/orders',
+      `/brands/${fixture.otherBrand.brand_id}/orders`,
       'POST',
       {
         ...orderBody(),
@@ -1614,73 +1522,129 @@ describe('Orders HTTP endpoints (PostgreSQL integration)', () => {
       },
       2,
     );
-
     expect(response.status).toBe(201);
     expect(await json(response)).toMatchObject({
-      order_code: orderCode(first.order_number + 1),
-      order_number: first.order_number + 1,
+      order_code: `${fixture.otherBrand.code.trim()}-00001`,
+      order_number: 1,
     });
   });
 
-  it('IT-ORD-023: assigns different codes to simultaneous creates', async () => {
-    const lastNumber = await lastOrderNumber();
+  it('IT-ORD-023: assigns different codes to simultaneous creates and preserves them on replay', async () => {
+    const bodies = Array.from({ length: 4 }, () => orderBody());
+    const responses = await Promise.all(
+      bodies.map((body) => request(ordersPath(), 'POST', body, 1)),
+    );
+    expect(responses.map((response) => response.status)).toEqual([
+      201, 201, 201, 201,
+    ]);
+    const orders = await Promise.all(responses.map(json));
+    expect(orders.map((order) => order.order_number).sort()).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(new Set(orders.map((order) => order.order_code)).size).toBe(4);
+    const replay = await request(ordersPath(), 'POST', bodies[0], 1);
+    expect(replay.status).toBe(201);
+    expect(await json(replay)).toEqual(orders[0]);
+    const next = await request(ordersPath(), 'POST', orderBody(), 1);
+    expect(next.status).toBe(201);
+    expect(await json(next)).toMatchObject({ order_number: 5 });
+  });
+
+  it('IT-ORD-024: allocates one number for simultaneous creates with the same UUID', async () => {
+    const body = orderBody();
     const responses = await Promise.all([
-      request('/orders', 'POST', orderBody(), 1),
-      request('/orders', 'POST', orderBody(), 1),
-      request('/orders', 'POST', orderBody(), 1),
-      request('/orders', 'POST', orderBody(), 1),
+      request(ordersPath(), 'POST', body, 1),
+      request(ordersPath(), 'POST', body, 1),
     ]);
-    const numbers: number[] = [];
-    const codes = new Set<unknown>();
-    for (const response of responses) {
-      expect(response.status).toBe(201);
-      const order = await json(response);
-      numbers.push(order.order_number as number);
-      codes.add(order.order_code);
-    }
-
-    expect(numbers.sort((a, b) => a - b)).toEqual([
-      lastNumber + 1,
-      lastNumber + 2,
-      lastNumber + 3,
-      lastNumber + 4,
-    ]);
-    expect(codes.size).toBe(4);
+    expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    expect(await json(responses[0])).toEqual(await json(responses[1]));
+    const next = await request(ordersPath(), 'POST', orderBody(), 1);
+    expect(next.status).toBe(201);
+    expect(await json(next)).toMatchObject({ order_number: 2 });
   });
 
-  it("IT-ORD-026: continues a seeded counter for today's date", async () => {
-    const order_date = await manilaToday();
-    const seeded = (await lastOrderNumber()) + 17;
-    await prisma.orderDailyCounter.upsert({
-      where: { order_date },
-      create: { order_date, last_number: seeded },
-      update: { last_number: seeded },
+  it('IT-ORD-025: rolls back the allocated number if order insertion fails', async () => {
+    const body = orderBody();
+    const failingClient = prisma.$extends({
+      query: {
+        order: {
+          create() {
+            throw new Error('Injected order failure');
+          },
+        },
+      },
     });
+    const service = new OrdersService(
+      new OrdersRepository(failingClient as unknown as PrismaService),
+      new OrderItemsService(new OrderItemsRepository()),
+    );
+    await expect(
+      service.create(fixture.brand.brand_id, fixture.users[1].user_id, body),
+    ).rejects.toThrow('Injected order failure');
+    expect(
+      await prisma.orderDailyCounter.count({
+        where: { brand_id: fixture.brand.brand_id },
+      }),
+    ).toBe(0);
+    const response = await request(ordersPath(), 'POST', body, 1);
+    expect(response.status).toBe(201);
+    expect(await json(response)).toMatchObject({ order_number: 1 });
+  });
 
-    const order = await draft();
-
-    expect(order).toMatchObject({
-      order_number: seeded + 1,
-      order_code: orderCode(seeded + 1),
+  it('IT-ORD-026: continues a seeded daily counter and snapshots subsequent brand code changes', async () => {
+    const [{ order_date }] = await prisma.$queryRaw<
+      { order_date: Date }[]
+    >`SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS order_date`;
+    await prisma.orderDailyCounter.create({
+      data: { brand_id: fixture.brand.brand_id, order_date, last_number: 17 },
+    });
+    const body = orderBody();
+    const response = await request(ordersPath(), 'POST', body, 1);
+    expect(response.status).toBe(201);
+    const original = await json(response);
+    expect(original).toMatchObject({
+      order_code: `${fixture.brand.code.trim()}-00018`,
+      order_number: 18,
+    });
+    let code: string;
+    do {
+      code = randomUUID().slice(0, 4).toUpperCase();
+    } while (await prisma.brand.findUnique({ where: { code } }));
+    await prisma.brand.update({
+      where: { brand_id: fixture.brand.brand_id },
+      data: { code },
+    });
+    const replay = await request(ordersPath(), 'POST', body, 1);
+    expect(replay.status).toBe(201);
+    expect(await json(replay)).toEqual(original);
+    const next = await request(ordersPath(), 'POST', orderBody(), 1);
+    expect(next.status).toBe(201);
+    expect(await json(next)).toMatchObject({
+      order_code: `${code}-00019`,
+      order_number: 19,
     });
   });
 });
 
-describe('Cancel order HTTP API', () => {
+describe('Draft cancellation HTTP API', () => {
+  const brandId = '11111111-1111-4111-8111-111111111111';
   const orderId = '22222222-2222-4222-8222-222222222222';
   const actorId = '33333333-3333-4333-8333-333333333333';
-  const allowedRoles: UserRole[] = [UserRole.SUPERVISOR, UserRole.SUPERADMIN];
   const auth = { validateSession: jest.fn() };
-  const orderFlow = { cancel: jest.fn() };
+  const prisma = { order: { findUnique: jest.fn() } };
+  const service = { cancelDraft: jest.fn() };
+  const cancelMethod = service.cancelDraft;
   let app: INestApplication;
   let url: string;
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [OrderFlowController],
+      controllers: [OrdersController],
       providers: [
-        { provide: OrderFlowService, useValue: orderFlow },
+        KitchenTicketChanges,
+        { provide: OrdersService, useValue: service },
         { provide: AuthService, useValue: auth },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -1699,8 +1663,15 @@ describe('Cancel order HTTP API', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
-    signInAs(UserRole.SUPERVISOR);
-    orderFlow.cancel.mockResolvedValue({
+    auth.validateSession.mockResolvedValue({
+      user: {
+        user_id: actorId,
+        brand_id: brandId,
+        role: UserRole.CASHIER_STAFF,
+      },
+    });
+    prisma.order.findUnique.mockResolvedValue({ brand_id: brandId });
+    cancelMethod.mockResolvedValue({
       order_id: orderId,
       status: 'CANCELLED',
     });
@@ -1708,18 +1679,13 @@ describe('Cancel order HTTP API', () => {
 
   afterAll(async () => app?.close());
 
-  function signInAs(role: UserRole) {
-    auth.validateSession.mockResolvedValue({
-      user: { user_id: actorId, role },
-    });
-  }
-
   function cancel(
     body: unknown = { cancellation_reason: 'Customer request' },
     token = true,
+    brand = brandId,
     order = orderId,
   ) {
-    return fetch(`${url}/api/orders/${order}/cancel`, {
+    return fetch(`${url}/api/brands/${brand}/orders/${order}/cancel`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -1729,59 +1695,89 @@ describe('Cancel order HTTP API', () => {
     });
   }
 
-  it.each(allowedRoles)(
+  it.each([UserRole.CASHIER_STAFF, UserRole.SUPERVISOR, UserRole.SUPERADMIN])(
     'IT-ORD-029: allows %s and takes the actor from the session',
     async (role) => {
-      signInAs(role);
+      auth.validateSession.mockResolvedValue({
+        user: {
+          user_id: actorId,
+          role,
+          brand_id: role === UserRole.SUPERADMIN ? null : brandId,
+        },
+      });
       const response = await cancel();
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
         order_id: orderId,
         status: 'CANCELLED',
       });
-      expect(orderFlow.cancel).toHaveBeenCalledWith(orderId, actorId, {
+      expect(cancelMethod).toHaveBeenCalledWith(brandId, orderId, actorId, {
         cancellation_reason: 'Customer request',
       });
     },
   );
 
   it.each([
+    {},
     { cancellation_reason: '' },
     { cancellation_reason: '   ' },
+    { cancellation_reason: null },
     { cancellation_reason: 123 },
     { cancellation_reason: 'x'.repeat(1001) },
     { cancellation_reason: 'Customer request', cancelled_by_id: actorId },
   ])('IT-ORD-030: rejects invalid or extra body fields: %p', async (body) => {
     expect((await cancel(body)).status).toBe(400);
-    expect(orderFlow.cancel).not.toHaveBeenCalled();
+    expect(cancelMethod).not.toHaveBeenCalled();
   });
 
   it('IT-ORD-031: requires authentication', async () => {
     expect((await cancel(undefined, false)).status).toBe(401);
-    expect(orderFlow.cancel).not.toHaveBeenCalled();
+    expect(cancelMethod).not.toHaveBeenCalled();
   });
 
   it.each(
-    Object.values(UserRole).filter((role) => !allowedRoles.includes(role)),
+    Object.values(UserRole).filter(
+      (role) =>
+        !(
+          [
+            UserRole.CASHIER_STAFF,
+            UserRole.SUPERVISOR,
+            UserRole.SUPERADMIN,
+          ] as UserRole[]
+        ).includes(role),
+    ),
   )('IT-ORD-032: rejects other role %s', async (role) => {
-    signInAs(role);
+    auth.validateSession.mockResolvedValue({
+      user: {
+        user_id: actorId,
+        brand_id: brandId,
+        role,
+      },
+    });
     expect((await cancel()).status).toBe(403);
-    expect(orderFlow.cancel).not.toHaveBeenCalled();
+    expect(cancelMethod).not.toHaveBeenCalled();
   });
 
   it('IT-ORD-033: returns 404 for a missing order', async () => {
-    orderFlow.cancel.mockRejectedValueOnce(new NotFoundException());
+    cancelMethod.mockRejectedValueOnce(new NotFoundException());
     expect((await cancel()).status).toBe(404);
-    expect(orderFlow.cancel).toHaveBeenCalled();
+    expect(cancelMethod).toHaveBeenCalled();
   });
 
-  it('IT-ORD-034: rejects a malformed order ID', async () => {
-    expect((await cancel(undefined, true, 'invalid')).status).toBe(400);
-    expect(orderFlow.cancel).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['invalid', orderId],
+    [brandId, 'invalid'],
+  ])(
+    'IT-ORD-034: rejects malformed brand or order IDs %s / %s',
+    async (brand, order) => {
+      expect((await cancel(undefined, true, brand, order)).status).toBe(400);
+      expect(cancelMethod).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('Order detail HTTP API', () => {
+  const brandId = '11111111-1111-4111-8111-111111111111';
   const orderId = '22222222-2222-4222-8222-222222222222';
   const actorId = '33333333-3333-4333-8333-333333333333';
   const allowedRoles: UserRole[] = [
@@ -1792,7 +1788,9 @@ describe('Order detail HTTP API', () => {
     UserRole.KITCHEN_STAFF,
   ];
   const auth = { validateSession: jest.fn() };
+  const prisma = { order: { findUnique: jest.fn() } };
   const service = { findOne: jest.fn() };
+  const findOneMethod = service.findOne;
   let app: INestApplication;
   let url: string;
 
@@ -1800,8 +1798,10 @@ describe('Order detail HTTP API', () => {
     const module = await Test.createTestingModule({
       controllers: [OrdersController],
       providers: [
+        KitchenTicketChanges,
         { provide: OrdersService, useValue: service },
         { provide: AuthService, useValue: auth },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -1821,19 +1821,24 @@ describe('Order detail HTTP API', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     signInAs(UserRole.CASHIER_STAFF);
-    service.findOne.mockResolvedValue({ order_id: orderId, status: 'QUEUED' });
+    prisma.order.findUnique.mockResolvedValue({ brand_id: brandId });
+    findOneMethod.mockResolvedValue({ order_id: orderId, status: 'QUEUED' });
   });
 
   afterAll(async () => app?.close());
 
   function signInAs(role: UserRole) {
     auth.validateSession.mockResolvedValue({
-      user: { user_id: actorId, role },
+      user: {
+        user_id: actorId,
+        role,
+        brand_id: role === UserRole.SUPERADMIN ? null : brandId,
+      },
     });
   }
 
-  function getOrder(token = true, order = orderId) {
-    return fetch(`${url}/api/orders/${order}`, {
+  function getOrder(token = true, brand = brandId, order = orderId) {
+    return fetch(`${url}/api/brands/${brand}/orders/${order}`, {
       headers: token ? { Authorization: 'Bearer test-session' } : {},
     });
   }
@@ -1848,13 +1853,13 @@ describe('Order detail HTTP API', () => {
         order_id: orderId,
         status: 'QUEUED',
       });
-      expect(service.findOne).toHaveBeenCalledWith(orderId);
+      expect(findOneMethod).toHaveBeenCalledWith(brandId, orderId);
     },
   );
 
   it('IT-ORD-036: requires authentication', async () => {
     expect((await getOrder(false)).status).toBe(401);
-    expect(service.findOne).not.toHaveBeenCalled();
+    expect(findOneMethod).not.toHaveBeenCalled();
   });
 
   it.each(
@@ -1862,30 +1867,39 @@ describe('Order detail HTTP API', () => {
   )('IT-ORD-037: rejects other role %s', async (role) => {
     signInAs(role);
     expect((await getOrder()).status).toBe(403);
-    expect(service.findOne).not.toHaveBeenCalled();
+    expect(findOneMethod).not.toHaveBeenCalled();
   });
 
   it('IT-ORD-038: returns 404 for a missing order', async () => {
-    service.findOne.mockRejectedValueOnce(new NotFoundException());
+    findOneMethod.mockRejectedValueOnce(new NotFoundException());
     expect((await getOrder()).status).toBe(404);
-    expect(service.findOne).toHaveBeenCalled();
+    expect(findOneMethod).toHaveBeenCalled();
   });
 
-  it('IT-ORD-039: rejects a malformed order ID', async () => {
-    expect((await getOrder(true, 'invalid')).status).toBe(400);
-    expect(service.findOne).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['invalid', orderId],
+    [brandId, 'invalid'],
+  ])(
+    'IT-ORD-039: rejects malformed brand or order IDs %s / %s',
+    async (brand, order) => {
+      expect((await getOrder(true, brand, order)).status).toBe(400);
+      expect(findOneMethod).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('All orders HTTP API', () => {
   const actorId = '33333333-3333-4333-8333-333333333333';
+  const brandId = '11111111-1111-4111-8111-111111111111';
   const allowedRoles: UserRole[] = [
     UserRole.SUPERVISOR,
     UserRole.CASHIER_STAFF,
     UserRole.SUPERADMIN,
   ];
   const auth = { validateSession: jest.fn() };
-  const service = { findOverview: jest.fn(), findUnpaidToday: jest.fn() };
+  const prisma = {};
+  const service = { findOverview: jest.fn() };
+  const findOverviewMethod = service.findOverview;
   let app: INestApplication;
   let url: string;
 
@@ -1895,6 +1909,7 @@ describe('All orders HTTP API', () => {
       providers: [
         { provide: OrdersService, useValue: service },
         { provide: AuthService, useValue: auth },
+        { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -1914,15 +1929,18 @@ describe('All orders HTTP API', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     signInAs(UserRole.CASHIER_STAFF);
-    service.findOverview.mockResolvedValue({ data: [], meta: { total: 0 } });
-    service.findUnpaidToday.mockResolvedValue([]);
+    findOverviewMethod.mockResolvedValue({ data: [], meta: { total: 0 } });
   });
 
   afterAll(async () => app?.close());
 
   function signInAs(role: UserRole) {
     auth.validateSession.mockResolvedValue({
-      user: { user_id: actorId, role },
+      user: {
+        user_id: actorId,
+        role,
+        brand_id: role === UserRole.SUPERADMIN ? null : brandId,
+      },
     });
   }
 
@@ -1933,18 +1951,19 @@ describe('All orders HTTP API', () => {
   }
 
   it.each(allowedRoles)(
-    'IT-ORD-044: Given %s, When listing orders, Then pass the typed, trimmed query to the service',
+    'IT-ORD-044: Given %s, When listing every brand, Then pass the typed, trimmed query to the service',
     async (role) => {
       signInAs(role);
       const response = await listOrders(
-        '?page=2&limit=15&search=%20ord-01%20&status=PREPARING&payment_status=UNPAID&from=2026-11-01&to=2026-11-14',
+        `?page=2&limit=15&search=%20gc-01%20&status=PREPARING&brand_id=${brandId}&payment_status=UNPAID&from=2026-11-01&to=2026-11-14`,
       );
       expect(response.status).toBe(200);
-      expect(service.findOverview).toHaveBeenCalledWith({
+      expect(findOverviewMethod).toHaveBeenCalledWith({
         page: 2,
         limit: 15,
-        search: 'ord-01',
+        search: 'gc-01',
         status: 'PREPARING',
+        brand_id: brandId,
         payment_status: 'UNPAID',
         from: '2026-11-01',
         to: '2026-11-14',
@@ -1952,25 +1971,25 @@ describe('All orders HTTP API', () => {
     },
   );
 
-  it('IT-ORD-045: Given no session, When listing orders, Then return 401', async () => {
+  it('IT-ORD-045: Given no session, When listing every brand, Then return 401', async () => {
     expect((await listOrders('', false)).status).toBe(401);
-    expect(service.findOverview).not.toHaveBeenCalled();
+    expect(findOverviewMethod).not.toHaveBeenCalled();
   });
 
   it.each(
     Object.values(UserRole).filter((role) => !allowedRoles.includes(role)),
   )(
-    'IT-ORD-046: Given %s, When listing orders, Then return 403',
+    'IT-ORD-046: Given %s, When listing every brand, Then return 403',
     async (role) => {
       signInAs(role);
       expect((await listOrders()).status).toBe(403);
-      expect(service.findOverview).not.toHaveBeenCalled();
+      expect(findOverviewMethod).not.toHaveBeenCalled();
     },
   );
 
   it.each([
     '?status=QUEUED',
-    '?brand_id=11111111-1111-4111-8111-111111111111',
+    '?brand_id=not-a-uuid',
     '?payment_status=OWED',
     '?from=14-11-2026',
     '?to=2026-02-30',
@@ -1979,61 +1998,10 @@ describe('All orders HTTP API', () => {
     '?page=0',
     '?order_channel=DINE_IN',
   ])(
-    'IT-ORD-047: Given the invalid query %s, When listing orders, Then return 400',
+    'IT-ORD-047: Given the invalid query %s, When listing every brand, Then return 400',
     async (query) => {
       expect((await listOrders(query)).status).toBe(400);
-      expect(service.findOverview).not.toHaveBeenCalled();
+      expect(findOverviewMethod).not.toHaveBeenCalled();
     },
   );
-
-  it.each(
-    Object.values(UserRole).map((role) => [
-      role,
-      allowedRoles.includes(role) ? 200 : 403,
-    ]),
-  )(
-    "IT-ORD-051: Given %s, When listing today's unpaid orders, Then return %i",
-    async (role, status) => {
-      signInAs(role);
-      expect((await listOrders('/unpaid/today')).status).toBe(status);
-      expect(service.findUnpaidToday).toHaveBeenCalledTimes(
-        status === 200 ? 1 : 0,
-      );
-    },
-  );
-
-  it.each(allowedRoles)(
-    "IT-ORD-053: Given %s, When listing today's unpaid orders with a query, Then pass the typed, trimmed query to the service",
-    async (role) => {
-      signInAs(role);
-      const response = await listOrders(
-        '/unpaid/today?page=3&limit=20&search=%20ord-01%20',
-      );
-      expect(response.status).toBe(200);
-      expect(service.findUnpaidToday).toHaveBeenCalledWith({
-        page: 3,
-        limit: 20,
-        search: 'ord-01',
-      });
-    },
-  );
-
-  it.each([
-    '?page=0',
-    '?limit=101',
-    '?search=' + 'x'.repeat(65),
-    '?status=CONFIRMED',
-    '?payment_status=PAID',
-  ])(
-    "IT-ORD-054: Given the invalid query %s, When listing today's unpaid orders, Then return 400",
-    async (query) => {
-      expect((await listOrders(`/unpaid/today${query}`)).status).toBe(400);
-      expect(service.findUnpaidToday).not.toHaveBeenCalled();
-    },
-  );
-
-  it("IT-ORD-052: Given no session, When listing today's unpaid orders, Then return 401", async () => {
-    expect((await listOrders('/unpaid/today', false)).status).toBe(401);
-    expect(service.findUnpaidToday).not.toHaveBeenCalled();
-  });
 });

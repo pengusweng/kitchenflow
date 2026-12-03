@@ -25,11 +25,8 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
   const error = edited ? null : step.error;
   const busy = pending || redirecting;
 
-  const focusRafRef = useRef(0);
-
   useEffect(() => {
     inputRef.current?.focus();
-    return () => cancelAnimationFrame(focusRafRef.current);
   }, []);
 
   async function submit(value: string) {
@@ -37,8 +34,7 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
     setEdited(false);
     if (await onSubmit(value)) return;
     setPin("");
-    cancelAnimationFrame(focusRafRef.current);
-    focusRafRef.current = requestAnimationFrame(() => inputRef.current?.focus());
+    requestAnimationFrame(() => inputRef.current?.focus());
   }
 
   return (
@@ -61,7 +57,7 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
           void submit(pin);
         }}
       >
-        <div className="flex min-h-14 items-center gap-3 rounded-[10px] border border-control bg-field py-1.5 pr-1.5 pl-3.5">
+        <div className="flex min-h-14 items-center gap-3 rounded-[10px] border border-hairline bg-field py-1.5 pr-1.5 pl-3.5">
           <UserRound aria-hidden="true" className="size-5 shrink-0 text-ink-muted" />
           <p className="min-w-0 flex-1 truncate text-base text-ink">
             <span className="sr-only">Signing in as</span> {username.trim()}
@@ -110,7 +106,7 @@ export default function LoginPinStep({ username, step, pending, redirecting, onS
           className="mt-1 h-12 w-full cursor-pointer text-base font-semibold disabled:opacity-80"
         >
           {busy && <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />}
-          {redirecting ? "Opening dashboard…" : pending ? "Checking PIN…" : "Sign in"}
+          {redirecting ? "Opening dashboard…" : pending ? "Checking PIN…" : "Sign In"}
         </Button>
       </form>
     </div>

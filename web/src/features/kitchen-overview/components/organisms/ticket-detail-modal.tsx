@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import BrandLabel from "@/src/components/ui/atoms/brand-label";
 import ViewButton from "@/src/components/ui/atoms/view-button";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import { CHANNEL_LABEL } from "@/src/features/orders/utils/orders";
@@ -115,6 +116,10 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
                 {/* Each dot travels with what follows it, so a wrap never strands one at a line's end. */}
                 <span className="inline-flex items-center gap-2">
                   <span aria-hidden="true">·</span>
+                  <BrandLabel brand={ticket.brand} />
+                </span>
+                <span className="inline-flex items-center gap-2">
+                  <span aria-hidden="true">·</span>
                   {CHANNEL_LABEL[ticket.channel]}
                 </span>
               </p>
@@ -138,7 +143,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               ref={backRef}
               type="button"
               onClick={closeQc}
-              className="-ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-ink-muted transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary"
+              className="-ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-semibold text-ink-muted transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={2.25} />
               Ticket details
@@ -147,7 +152,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               <h3 id="qc-history-heading" className="text-base font-semibold text-ink">
                 QC history
               </h3>
-              {qc.data ? <p className="mt-0.5 text-sm text-ink-muted">{qcSummary(qc.data, ticket?.qcFailureCount)}</p> : null}
+              {qc.data ? <p className="mt-0.5 text-sm text-ink-muted">{qcSummary(qc.data)}</p> : null}
               <div className="mt-3 border-t border-hairline pt-3">
                 {qc.data ? (
                   <QcHistory ticket={ticket} attempts={qc.data} now={now} />
@@ -183,7 +188,7 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
                   <span ref={qcRowRef} className="flex items-center justify-between gap-3">
                     {qc.data ? (
                       <span className={ticket.qcFailureCount > 0 ? "text-danger-ink" : undefined}>
-                        {qcSummary(qc.data, ticket?.qcFailureCount)}
+                        {qcSummary(qc.data)}
                       </span>
                     ) : (
                       <span className={qc.error ? "text-danger-ink" : "text-ink-muted"}>{qc.error ?? "Loading…"}</span>

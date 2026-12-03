@@ -1,11 +1,8 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useRef, useState, type ReactNode } from "react";
-import type { PinRequest } from "../components/organisms/pin-modal";
+import PinModal, { type PinRequest } from "../components/organisms/pin-modal";
 import { PinContext, type WithPin } from "../hooks/usePin";
-
-const PinModal = dynamic(() => import("../components/organisms/pin-modal"), { ssr: false });
 
 // Mounted once for the whole app: any feature calls `withPin(action)` and this
 // renders the single PIN prompt for it. (React Compiler memoizes the context value.)
@@ -31,7 +28,7 @@ export default function PinProvider({ children }: { children: ReactNode }) {
   return (
     <PinContext.Provider value={{ withPin, isPrompting: open }}>
       {children}
-      {request ? <PinModal request={request} open={open} onFinish={() => setOpen(false)} /> : null}
+      <PinModal request={request} open={open} onFinish={() => setOpen(false)} />
     </PinContext.Provider>
   );
 }

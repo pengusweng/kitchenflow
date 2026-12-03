@@ -31,7 +31,7 @@ export default function AuditSkeletonRow({ index }: { index: number }) {
         <span className="block h-6 w-20 rounded-full bg-ink/8" />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
-        <span className="ml-auto block size-8 rounded-md bg-ink/8 pointer-coarse:size-11" />
+        <span className="ml-auto block h-8 w-16 rounded-md bg-ink/8" />
       </TableCell>
     </TableRow>
   );

@@ -36,9 +36,7 @@ export default function RecipeSkeletonRow({ index, showBrand }: RecipeSkeletonRo
         <span className="block h-6 w-20 rounded-full bg-ink/8" />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
-        <div className="flex justify-end gap-0.5">
-          {[0, 1, 2].map((slot) => <span key={slot} className="size-8 shrink-0 rounded-md bg-ink/8 pointer-coarse:size-11" />)}
-        </div>
+        <span className="ml-auto block h-8 w-16 rounded-md bg-ink/8" />
       </TableCell>
     </TableRow>
   );

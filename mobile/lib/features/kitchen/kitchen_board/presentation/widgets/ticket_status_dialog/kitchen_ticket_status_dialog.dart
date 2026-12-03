@@ -6,6 +6,7 @@ import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_lane.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_ticket.dart';
+import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/cancel_kitchen_ticket_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/fail_qc_send_to_rework_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/handed_over_success_dialog.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/ticket_status_dialog/kitchen_ticket_dialog_body.dart';
@@ -35,6 +36,8 @@ class KitchenTicketStatusDialog extends StatelessWidget {
     this.onFail,
     this.onReject,
     this.onReworkDone,
+    this.onCancelTicket,
+    this.showCancelTicketButton,
     this.onClose,
     this.imagePicker,
     this.onPickImage,
@@ -52,7 +55,9 @@ class KitchenTicketStatusDialog extends StatelessWidget {
   final Future<void> Function(List<HandoverPhotoEvidence> photos)? onHandover;
   final VoidCallback? onFail;
   final Future<void> Function(List<QcItemRejection> rejections)? onReject;
-  final Future<void> Function()? onReworkDone;
+  final Future<void> Function(String? reworkNotes)? onReworkDone;
+  final VoidCallback? onCancelTicket;
+  final bool? showCancelTicketButton;
   final VoidCallback? onClose;
   final ImagePicker? imagePicker;
   final Future<XFile?> Function(ImageSource source)? onPickImage;
@@ -62,6 +67,11 @@ class KitchenTicketStatusDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isQueued =
+        ticket.lane == KitchenBoardLane.queued &&
+        ticket.data.status == KkfcStatus.queued &&
+        ticket.rawStatus.toUpperCase() != 'ACKNOWLEDGED';
+
     final isAcknowledged =
         ticket.data.status == KkfcStatus.acknowledged ||
         ticket.rawStatus.toUpperCase() == 'ACKNOWLEDGED';
@@ -120,6 +130,9 @@ class KitchenTicketStatusDialog extends StatelessWidget {
         };
 
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
+    final resolvedShowCancelTicketButton =
+        isQueued && (showCancelTicketButton ?? (onCancelTicket != null));
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: reduceMotion ? 1.0 : 0.96, end: 1.0),
@@ -182,7 +195,7 @@ class KitchenTicketStatusDialog extends StatelessWidget {
                     isActionEnabled: isActionEnabled,
                     onReworkDone:
                         onReworkDone ??
-                        () async {
+                        (reworkNotes) async {
                           onAction?.call();
                         },
                   ),
@@ -195,6 +208,16 @@ class KitchenTicketStatusDialog extends StatelessWidget {
                   isActionLoading: isActionLoading,
                   isActionEnabled: isActionEnabled,
                   onAction: onAction,
+                  showCancelTicketButton: resolvedShowCancelTicketButton,
+                  onCancelTicket: resolvedShowCancelTicketButton
+                      ? (onCancelTicket ??
+                            (isActionEnabled
+                                ? () => showCancelKitchenTicketDialog(
+                                    context,
+                                    ticket: ticket,
+                                  )
+                                : null))
+                      : null,
                 ),
               ],
             ],
@@ -212,6 +235,8 @@ class _KitchenTicketDialogFooter extends StatelessWidget {
     required this.isActionLoading,
     required this.isActionEnabled,
     required this.onAction,
+    this.showCancelTicketButton = false,
+    this.onCancelTicket,
   });
 
   final String actionLabel;
@@ -219,12 +244,16 @@ class _KitchenTicketDialogFooter extends StatelessWidget {
   final bool isActionLoading;
   final bool isActionEnabled;
   final VoidCallback? onAction;
+  final bool showCancelTicketButton;
+  final VoidCallback? onCancelTicket;
 
   @override
   Widget build(BuildContext context) {
     final foreground = isActionEnabled
         ? KkfcColors.onSolid
         : KkfcColors.ticketMuted;
+    final canCancel =
+        isActionEnabled && !isActionLoading && onCancelTicket != null;
 
     return Container(
       width: double.infinity,
@@ -291,6 +320,62 @@ class _KitchenTicketDialogFooter extends StatelessWidget {
                     ),
             ),
           ),
+          if (showCancelTicketButton) ...[
+            const SizedBox(height: KkfcSpace.s12),
+            SizedBox(
+              width: double.infinity,
+              height: KkfcSizing.controlMd,
+              child: OutlinedButton(
+                key: const ValueKey(
+                  'kitchen-ticket-dialog-cancel-ticket-button',
+                ),
+                onPressed: canCancel ? onCancelTicket : null,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: KkfcColors.surface,
+                  foregroundColor: KkfcColors.danger,
+                  disabledForegroundColor: KkfcColors.ticketMuted,
+                  side: BorderSide(
+                    color: canCancel
+                        ? KkfcColors.qcFailBorder
+                        : KkfcColors.border,
+                    width: KkfcBorderWidth.thin,
+                  ),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(KkfcRadius.sm),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: canCancel
+                          ? KkfcColors.danger
+                          : KkfcColors.ticketMuted,
+                    ),
+                    const SizedBox(width: KkfcSpace.s8),
+                    Flexible(
+                      child: Text(
+                        'Cancel ticket',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: KkfcFonts.ibmPlexSans,
+                          fontSize: KkfcTextSizes.textBase,
+                          fontWeight: KkfcFontWeights.bold,
+                          color: canCancel
+                              ? KkfcColors.danger
+                              : KkfcColors.ticketMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -333,18 +418,12 @@ Future<void> showKitchenTicketStatusDialog(
               currentTicket.data.status == KkfcStatus.checking ||
               currentTicket.rawStatus.toUpperCase() == 'FOR_CHECKING' ||
               currentTicket.rawStatus.toUpperCase() == 'CHECKING';
-          final isHandover =
-              currentTicket.lane == KitchenBoardLane.ready ||
-              currentTicket.data.status == KkfcStatus.ready ||
-              currentTicket.rawStatus.toUpperCase() == 'READY';
           final canPass = userRole?.canPassQc ?? false;
+          final canCancel = userRole == null || userRole.canCancelTicket;
           final effectiveActionEnabled =
               isActionEnabled ??
               (userRole != null
-                  ? userRole.canChangeTicketStatus(
-                      isQcCheck: isQcLane,
-                      isHandover: isHandover,
-                    )
+                  ? userRole.canChangeTicketStatus(isQcCheck: isQcLane)
                   : (!isQcLane || canPass));
 
           return KitchenTicketStatusDialog(
@@ -358,6 +437,26 @@ Future<void> showKitchenTicketStatusDialog(
             onPickImage: onPickImage,
             initialPhotos: initialPhotos,
             onClose: () => Navigator.of(dialogContext).maybePop(),
+            showCancelTicketButton: canCancel,
+            onCancelTicket: (effectiveActionEnabled && canCancel)
+                ? () async {
+                    final cancelled = await showCancelKitchenTicketDialog(
+                      dialogContext,
+                      ticket: currentTicket,
+                      onConfirm: (reason) async {
+                        return ref
+                            .read(kitchenBoardProvider.notifier)
+                            .cancelTicket(
+                              ticket: currentTicket,
+                              reason: reason,
+                            );
+                      },
+                    );
+                    if (cancelled == true && dialogContext.mounted) {
+                      Navigator.of(dialogContext).maybePop();
+                    }
+                  }
+                : null,
             onReject: effectiveActionEnabled
                 ? (rejections) async {
                     final success = await ref
@@ -373,10 +472,13 @@ Future<void> showKitchenTicketStatusDialog(
                   }
                 : null,
             onReworkDone: effectiveActionEnabled
-                ? () async {
+                ? (reworkNotes) async {
                     final success = await ref
                         .read(kitchenBoardProvider.notifier)
-                        .sendToQc(currentTicket.kitchenTicketId);
+                        .sendToQc(
+                          currentTicket.kitchenTicketId,
+                          reworkNotes: reworkNotes,
+                        );
                     if (success && dialogContext.mounted) {
                       Navigator.of(dialogContext).maybePop();
                     }

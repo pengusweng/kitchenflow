@@ -29,7 +29,7 @@ export class AuditController {
   @ApiOperation({
     summary: 'List audit logs (owner).',
     description:
-      'Newest first. Filters (exact action or a comma-separated list of actions, outcome, actor search, and an Asia/Manila from/to date range) combine using AND. Returns data plus pagination meta with per-outcome counts. Audit records are read-only through the API.',
+      'Newest first. Filters (exact action, outcome, actor search, and an Asia/Manila from/to date range) combine using AND. Returns data plus pagination meta with per-outcome counts. Audit records are read-only through the API.',
   })
   @ApiResponse({
     status: 200,

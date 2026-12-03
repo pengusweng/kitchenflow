@@ -51,7 +51,7 @@ extension CancelOrderStepDesign on CancelOrderStep {
 
 /// Sample order shown in demo mode, before an order UUID is available.
 ///
-/// The cancellation endpoint exists (`POST /orders/:orderId/cancel`),
+/// The cancellation endpoint exists (`POST /brands/:brandId/orders/:orderId/cancel`),
 /// but there is no order list to pick a real order from, so the demo screens
 /// still run on this fixture.
 @immutable

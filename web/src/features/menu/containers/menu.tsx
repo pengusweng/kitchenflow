@@ -1,24 +1,19 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { replaceSearchParams } from "@/src/lib/search-params";
 import { Button } from "@/components/ui/button";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useRecipeBrands } from "@/src/features/recipes/hooks/useRecipeBrands";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
+import CreateMenuItemModal from "../components/organisms/create-menu-item-modal";
+import EditMenuItemModal from "../components/organisms/edit-menu-item-modal";
 import MenuFilterBar from "../components/organisms/menu-filter-bar";
+import MenuItemDetailModal from "../components/organisms/menu-item-detail-modal";
 import MenuTable from "../components/organisms/menu-table";
-
-const DeactivateDialog = dynamic(() => import("@/src/components/ui/molecules/deactivate-dialog"), { ssr: false });
-const CreateMenuItemModal = dynamic(() => import("../components/organisms/create-menu-item-modal"), { ssr: false });
-const EditMenuItemModal = dynamic(() => import("../components/organisms/edit-menu-item-modal"), { ssr: false });
-const MenuItemDetailModal = dynamic(() => import("../components/organisms/menu-item-detail-modal"), { ssr: false });
-import { useMenu, useMenuItemByCode } from "../hooks/useMenu";
+import { useMenu } from "../hooks/useMenu";
 import {
   useCreateMenuItem,
   useSetMenuItemActive,
@@ -37,8 +32,6 @@ import {
   type MenuItem,
 } from "../utils/menu";
 import { menuActionError } from "../utils/menu-errors";
-import LoadError from "@/src/components/ui/molecules/load-error";
-import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
 /** The API counts brands by id; the brand chips go by code. */
 function toCounts(meta: MenuPageData["meta"] | undefined, brands: MenuBrand[]): MenuCounts {
@@ -59,18 +52,15 @@ type MenuPageProps = {
 // a brand narrows the same table, and the URL keeps it (?brand=GC) so someone
 // who runs one brand can bookmark their view.
 export default function MenuPage({ canManage }: MenuPageProps) {
-  const { brands: allBrands, activeBrands, brandFor, isPending: brandsPending } = useRecipeBrands();
+  const { brands: allBrands, activeBrands, brandFor } = useRecipeBrands();
 
   const searchParams = useSearchParams();
   const brandParam = searchParams.get("brand")?.toUpperCase();
   const brandRecord = brandParam ? allBrands.find((b) => b.code === brandParam) : undefined;
   const brand = brandRecord?.code;
 
-  const availabilityParam = searchParams.get("availability");
-  const availability: AvailabilityFilter =
-    availabilityParam === "available" || availabilityParam === "unavailable" ? availabilityParam : "all";
-
-  const [query, setQuery] = useUrlSearch();
+  const [query, setQuery] = useState("");
+  const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const [active, setActive] = useState<ActiveFilter | undefined>("active");
   const search = useDebouncedValue(query.trim());
 
@@ -102,29 +92,7 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const [viewing, setViewing] = useState<MenuItem | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [editFromRow, setEditFromRow] = useState(false);
-  const [deactivating, setDeactivating] = useState<MenuItem | null>(null);
-  const [rowNotice, setRowNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-
-  // A link can open one item's modal (?item=CODE), e.g. from a recipe's "Used by" list.
-  // It opens once per code, whatever page or filter the table is on.
-  const itemParam = searchParams.get("item");
-  const linkedItem = useMenuItemByCode(itemParam);
-  const [openedLink, setOpenedLink] = useState<string | null>(null);
-  if (itemParam && openedLink !== itemParam && !brandsPending && linkedItem.isFetched) {
-    setOpenedLink(itemParam);
-    if (linkedItem.data) {
-      setViewing(toMenuItem(linkedItem.data, brandFor));
-      setModalOpen(true);
-    } else {
-      setRowNotice(linkedItem.error ? linkedItem.error.message : `No menu item has the code ${itemParam}.`);
-    }
-  }
-  const setDetailOpen = (open: boolean) => {
-    setModalOpen(open);
-    if (!open && itemParam) replaceSearchParams(searchParams, (params) => params.delete("item"));
-  };
 
   const createItem = useCreateMenuItem();
   const updateItem = useUpdateMenuItem();
@@ -133,21 +101,14 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
 
   function setBrand(code: string | undefined) {
-    replaceSearchParams(searchParams, (params) => {
-      if (code) params.set("brand", code);
-      else params.delete("brand");
-    });
-  }
-
-  function setAvailability(next: AvailabilityFilter) {
-    replaceSearchParams(searchParams, (params) => {
-      if (next === "all") params.delete("availability");
-      else params.set("availability", next);
-    });
+    const params = new URLSearchParams(searchParams.toString());
+    if (code) params.set("brand", code);
+    else params.delete("brand");
+    const qs = params.toString();
+    window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
   }
 
   function view(item: MenuItem) {
-    setRowNotice(null);
     setItemActive.reset();
     setAvailabilityError(null);
     setViewing(item);
@@ -190,9 +151,8 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   }
 
   const filtered = Boolean(query.trim() || brand || availability !== "all" || active !== "active");
-  let emptyMessage: React.ReactNode = filtered ? "No menu items match these filters." : "No menu items yet.";
-  if (menu.error)
-    emptyMessage = <LoadError message={menu.error.message} onRetry={() => menu.refetch()} retrying={menu.isRefetching} />;
+  let emptyMessage = filtered ? "No menu items match these filters." : "No menu items yet.";
+  if (menu.error) emptyMessage = menu.error.message;
 
   let detailError: string | null = availabilityError;
   if (setItemActive.error)
@@ -220,8 +180,8 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         onBrandChange={setBrand}
         availability={availability}
         onAvailabilityChange={setAvailability}
-        counts={menu.error || !menu.data ? undefined : counts}
-        resultCount={menu.error ? undefined : total}
+        counts={counts}
+        resultCount={total}
         onClear={
           filtered
             ? () => {
@@ -252,25 +212,11 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         </div>
       ) : null}
 
-      <ActionNotice message={rowNotice} onDismiss={() => setRowNotice(null)} />
-
       <MenuTable
         items={rows}
         showBrand={!brand}
         onAvailabilityChange={setItemAvailability}
         onView={view}
-        onEdit={canManage ? (item) => {
-          setItemActive.reset();
-          setRowNotice(null);
-          setViewing(item);
-          setEditFromRow(true);
-          setEditOpen(true);
-        } : undefined}
-        onDeactivate={canManage ? (item) => {
-          setItemActive.reset();
-          setRowNotice(null);
-          setDeactivating(item);
-        } : undefined}
         loading={menu.isPending}
         refreshing={menu.isPlaceholderData}
         emptyMessage={emptyMessage}
@@ -287,84 +233,56 @@ export default function MenuPage({ canManage }: MenuPageProps) {
         }
       />
 
-      {deactivating !== null ? (
-        <DeactivateDialog
-          name={deactivating?.name ?? ""}
-          description="It will stop selling and become unavailable. You can reactivate it later."
-          open={deactivating !== null}
-          onOpenChange={(open) => { if (!open) setDeactivating(null); }}
-          pending={setItemActive.isPending}
-          error={setItemActive.error ? menuActionError(setItemActive.error, "deactivate") : null}
-          onConfirm={() => {
-            if (!deactivating) return;
-            setItemActive.mutate({ id: deactivating.id, active: false }, {
-              onSuccess: () => {
-                setRowNotice(`${deactivating.name} was deactivated.`);
-                setDeactivating(null);
-              },
-            });
-          }}
-        />
-      ) : null}
-
-      {viewing || modalOpen ? (
-        <MenuItemDetailModal
-          item={viewing}
-          open={modalOpen}
-          onOpenChange={setDetailOpen}
-          onAvailabilityChange={setItemAvailability}
-          canManage={canManage}
-          busy={setItemActive.isPending}
-          error={detailError}
-          onEdit={() => {
-            setModalOpen(false);
-            setEditFromRow(false);
-            setEditOpen(true);
-          }}
-          onDeactivate={(target) => changeStatus(target, false)}
-          onReactivate={(target) => changeStatus(target, true)}
-        />
-      ) : null}
+      <MenuItemDetailModal
+        item={viewing}
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        onAvailabilityChange={setItemAvailability}
+        canManage={canManage}
+        busy={setItemActive.isPending}
+        error={detailError}
+        onEdit={() => {
+          setModalOpen(false);
+          setEditOpen(true);
+        }}
+        onDeactivate={(target) => changeStatus(target, false)}
+        onReactivate={(target) => changeStatus(target, true)}
+      />
 
       {canManage ? (
         <>
-          {viewing || editOpen ? (
-            <EditMenuItemModal
-              item={viewing}
-              open={editOpen}
-              onOpenChange={(open) => {
-                setEditOpen(open);
-                if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the item's details
-              }}
-              onSubmit={async (values, photo) => {
-                if (!viewing) return;
-                const saved = await updateItem.mutateAsync({
-                  item: viewing,
-                  values,
-                  photo,
-                });
-                setViewing(toMenuItem(saved, brandFor));
-                setEditOpen(false);
-                if (editFromRow) setRowNotice(`${viewing.name} was updated.`);
-                else setModalOpen(true); // the details show what was saved
-              }}
-            />
-          ) : null}
+          <EditMenuItemModal
+            item={viewing}
+            open={editOpen}
+            onOpenChange={(open) => {
+              setEditOpen(open);
+              if (!open) setModalOpen(true); // cancel goes back to the item's details
+            }}
+            onSubmit={async (values, photo) => {
+              if (!viewing) return;
+              const saved = await updateItem.mutateAsync({
+                item: viewing,
+                values,
+                photo,
+              });
+              setViewing(toMenuItem(saved, brandFor));
+              setEditOpen(false);
+              setModalOpen(true); // the details show what was saved
+            }}
+          />
 
-          {creating ? (
-            <CreateMenuItemModal
-              open={creating}
-              onOpenChange={setCreating}
-              brands={activeBrands}
-              defaultBrand={brand}
-              onSubmit={async (input) => {
-                const created = await createItem.mutateAsync(input);
-                // Confirm by opening the new item's details.
-                setCreating(false);
-                view(toMenuItem(created, brandFor));
-              }}
-            />
-          ) : null}
+          <CreateMenuItemModal
+            open={creating}
+            onOpenChange={setCreating}
+            brands={activeBrands}
+            defaultBrand={brand}
+            onSubmit={async (input) => {
+              const created = await createItem.mutateAsync(input);
+              // Confirm by opening the new item's details.
+              setCreating(false);
+              view(toMenuItem(created, brandFor));
+            }}
+          />
         </>
       ) : null}
     </section>

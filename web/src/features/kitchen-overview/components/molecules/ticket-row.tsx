@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { TableCell, TableRow } from "@/components/ui/table";
+import BrandLabel from "@/src/components/ui/atoms/brand-label";
 import ViewButton from "@/src/components/ui/atoms/view-button";
 import { formatTicketTime, isHandedOver, type KitchenTicket } from "../../utils/tickets";
 import StageBadge from "../atoms/stage-badge";
@@ -21,11 +22,17 @@ export default function TicketRow({ ticket, now, onView }: TicketRowProps) {
         <div className="flex min-w-0 flex-col gap-0.5">
           <span className="font-semibold text-ink tabular-nums slashed-zero">{ticket.number}</span>
           <span className="text-sm text-ink-muted tabular-nums slashed-zero">{ticket.orderCode}</span>
-          {/* Narrow screens drop the Stage column; it rides along here instead. */}
+          {/* Narrow screens drop the Brand and Stage columns; they ride along here instead. */}
+          <span className="pt-0.5 text-sm text-ink md:hidden">
+            <BrandLabel brand={ticket.brand} />
+          </span>
           <span className="pt-1 sm:hidden">
             <StageBadge ticket={ticket} />
           </span>
         </div>
+      </TableCell>
+      <TableCell className="hidden px-4 py-2.5 whitespace-normal text-ink md:table-cell">
+        <BrandLabel brand={ticket.brand} />
       </TableCell>
       <TableCell className="hidden px-4 py-2.5 sm:table-cell">
         <StageBadge ticket={ticket} />

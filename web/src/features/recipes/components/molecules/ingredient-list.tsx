@@ -7,15 +7,13 @@ type IngredientListProps = {
   ingredients: RecipeIngredient[];
   /** Shown instead of the list while it loads, if it fails, or when this role can't see it. */
   notice?: PanelNotice;
-  variant?: "card" | "flat";
 };
 
-export default function IngredientList({ ingredients, notice, variant }: IngredientListProps) {
+export default function IngredientList({ ingredients, notice }: IngredientListProps) {
   return (
     <RecipePanel
       id="recipe-ingredients-heading"
       title="Ingredients"
-      variant={variant}
       aside={!notice && ingredients.length > 0 ? `${ingredients.length} ${ingredients.length === 1 ? "item" : "items"}` : null}
     >
       {notice ? (

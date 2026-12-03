@@ -148,24 +148,35 @@ class KitchenHandoverApi {
     }
   }
 
+  Future<void> cancelTicket({
+    required String brandId,
+    required String orderId,
+    required String reason,
+  }) async {
+    try {
+      await dio.post<Object?>(
+        endpoint('/kitchen-fulfillment/brands/$brandId/orders/$orderId/cancel'),
+        data: {'cancellation_reason': reason.trim()},
+      );
+    } on DioException catch (error) {
+      throw _wrap(error);
+    }
+  }
+
   Future<Map<String, dynamic>?> fetchOrder({
-    String? brandId,
+    required String brandId,
     required String orderId,
   }) async {
     try {
-      final response = await dio.get<Object?>(endpoint('/orders/$orderId'));
-      final raw = response.data;
-      Map<String, dynamic>? map;
-      if (raw is Map<String, dynamic>) {
-        map = raw;
-      } else if (raw is Map) {
-        map = Map<String, dynamic>.from(raw);
+      final response = await dio.get<Object?>(
+        endpoint('/brands/$brandId/orders/$orderId'),
+      );
+      final data = response.data;
+      if (data is Map<String, dynamic>) {
+        return data;
+      } else if (data is Map) {
+        return Map<String, dynamic>.from(data);
       }
-      if (map == null) return null;
-      final nested = map['data'];
-      if (nested is Map<String, dynamic>) return nested;
-      if (nested is Map) return Map<String, dynamic>.from(nested);
-      return map;
     } catch (_) {
       // Fallback
     }

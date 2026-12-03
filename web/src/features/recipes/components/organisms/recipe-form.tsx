@@ -1,10 +1,8 @@
 "use client";
 
-import { ChevronDown, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import DiscardChangesDialog from "@/src/components/ui/molecules/discard-changes-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/src/components/ui/atoms/input";
 import Textarea from "@/src/components/ui/atoms/textarea";
@@ -104,21 +102,6 @@ export default function RecipeForm({
   const errors: RecipeFormErrors = submitted ? validateRecipeForm(values, takenCodes, unitCodes) : {};
   const problems = countProblems(errors);
 
-  // Unsaved work is guarded: the browser asks on reload or close, Cancel asks here.
-  const router = useRouter();
-  const [initial] = useState(() => JSON.stringify(initialValues));
-  const dirty = JSON.stringify(values) !== initial;
-  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
-  useEffect(() => {
-    if (!dirty || saving) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty, saving]);
-
-  // Confidential notes stay folded away until someone wants them, or they already say something.
-  const [notesOpen, setNotesOpen] = useState(() => initialValues.notes.trim() !== "");
-
   const unitAdded = (unit: Unit) => {
     units.add(unit);
     if (addingUnitFor) changeIngredient(addingUnitFor, { unit: unit.code });
@@ -216,7 +199,6 @@ export default function RecipeForm({
   const filledSteps = values.steps.filter((s) => s.instruction.trim()).length;
   const codeHint = codeEdited ? "Must be unique across all recipes." : "Suggested from the brand and name.";
   const showNotice = notice !== null && notice.values === values;
-  const showNotes = notesOpen || Boolean(errors.notes);
 
   return (
     <form noValidate onSubmit={submit} className="motion-safe:animate-page-in">
@@ -224,8 +206,7 @@ export default function RecipeForm({
 
       <div className="mt-6 grid gap-4">
         <RecipePanel id="recipe-form-details-heading" title="Details">
-          {/* The code is a short identifier, so it gets a short field; the name takes the room. */}
-          <div className="grid gap-5 py-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,17rem)] md:gap-4">
+          <div className="grid gap-5 py-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)] md:gap-4">
             {lockedBrand ? (
               <FormField id={recipeFieldId.brand} label="Brand" hint="A recipe stays with its brand.">
                 <Input
@@ -296,68 +277,50 @@ export default function RecipeForm({
             />
           </RecipePanel>
 
-          <RecipePanel
-            id="recipe-form-steps-heading"
-            title="Steps"
-            aside={filledSteps > 0 ? count(filledSteps, "step", "steps") : null}
-          >
-            <StepEditor
-              steps={values.steps}
-              onChange={(key, instruction) =>
-                setValues((current) => ({
-                  ...current,
-                  steps: current.steps.map((s) => (s.key === key ? { ...s, instruction } : s)),
-                }))
-              }
-              onAdd={addStep}
-              onRemove={removeStep}
-              onMove={moveStep}
-              errors={errors}
-              announcement={announcement}
-            />
-          </RecipePanel>
-        </div>
-
-        {/* Optional and confidential: one line until it's wanted, full width once open. */}
-        <section aria-labelledby="recipe-form-notes-heading" className="rounded-xl border border-hairline bg-card">
-          <h2 id="recipe-form-notes-heading">
-            <button
-              type="button"
-              aria-expanded={showNotes}
-              aria-controls="recipe-form-notes-body"
-              onClick={() => setNotesOpen((open) => !open)}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-4 py-3 text-left font-semibold text-ink outline-none hover:bg-surface-hover/50 focus-visible:ring-2 focus-visible:ring-ring md:px-5"
+          <div className="grid gap-4">
+            <RecipePanel
+              id="recipe-form-steps-heading"
+              title="Steps"
+              aside={filledSteps > 0 ? count(filledSteps, "step", "steps") : null}
             >
-              Formulation notes
-              <span className="text-sm font-normal text-ink-muted">Optional</span>
-              <span className="ml-auto flex items-center gap-3">
-                <ConfidentialTag />
-                <ChevronDown
-                  aria-hidden="true"
-                  className={`size-4 text-ink-muted transition-transform motion-reduce:transition-none ${showNotes ? "rotate-180" : ""}`}
-                />
-              </span>
-            </button>
-          </h2>
-          <div id="recipe-form-notes-body" hidden={!showNotes} className="border-t border-hairline px-4 py-4 md:px-5">
-              <FormField
-                id={recipeFieldId.notes}
-                label="Notes for recipe managers"
-                hint={`Yield, sourcing, what to watch for. ${values.notes.trim().length} of ${RECIPE_LIMITS.notes} characters.`}
-                error={errors.notes}
-              >
-                <Textarea
+              <StepEditor
+                steps={values.steps}
+                onChange={(key, instruction) =>
+                  setValues((current) => ({
+                    ...current,
+                    steps: current.steps.map((s) => (s.key === key ? { ...s, instruction } : s)),
+                  }))
+                }
+                onAdd={addStep}
+                onRemove={removeStep}
+                onMove={moveStep}
+                errors={errors}
+                announcement={announcement}
+              />
+            </RecipePanel>
+
+            <RecipePanel id="recipe-form-notes-heading" title="Formulation notes" aside={<ConfidentialTag />}>
+              <div className="py-4">
+                <FormField
                   id={recipeFieldId.notes}
-                  rows={4}
-                  maxLength={RECIPE_LIMITS.notes}
-                  value={values.notes}
-                  onChange={(e) => setDetail("notes", e.target.value)}
-                  aria-invalid={Boolean(errors.notes)}
-                  aria-describedby={fieldMessageId(recipeFieldId.notes, true)}
-                />
-              </FormField>
+                  label="Notes for recipe managers"
+                  hint={`Optional. Yield, sourcing, what to watch for. ${values.notes.trim().length} of ${RECIPE_LIMITS.notes} characters.`}
+                  error={errors.notes}
+                >
+                  <Textarea
+                    id={recipeFieldId.notes}
+                    rows={4}
+                    maxLength={RECIPE_LIMITS.notes}
+                    value={values.notes}
+                    onChange={(e) => setDetail("notes", e.target.value)}
+                    aria-invalid={Boolean(errors.notes)}
+                    aria-describedby={fieldMessageId(recipeFieldId.notes, true)}
+                  />
+                </FormField>
+              </div>
+            </RecipePanel>
           </div>
-        </section>
+        </div>
       </div>
 
       <div
@@ -385,11 +348,6 @@ export default function RecipeForm({
         <div className="ml-auto flex gap-2">
           <Link
             href={cancelHref}
-            onClick={(e) => {
-              if (!dirty) return;
-              e.preventDefault();
-              setConfirmingDiscard(true);
-            }}
             className={buttonVariants({ variant: "outline", size: "lg", className: "h-10 px-4 font-semibold" })}
           >
             Cancel
@@ -400,15 +358,6 @@ export default function RecipeForm({
           </Button>
         </div>
       </div>
-
-      <DiscardChangesDialog
-        open={confirmingDiscard}
-        onOpenChange={setConfirmingDiscard}
-        onDiscard={() => {
-          setConfirmingDiscard(false);
-          router.push(cancelHref);
-        }}
-      />
 
       <AddUnitModal
         open={addingUnitFor !== null}

@@ -13,61 +13,43 @@ class KitchenBoardLaneHeader extends StatelessWidget {
     super.key,
     required this.lane,
     required this.count,
-    this.fullBleed = false,
   });
 
   final KitchenBoardLane lane;
   final int count;
 
-  /// When true (phone paged layout), renders edge-to-edge with flat corners
-  /// and horizontal borders matching the compact KDS design.
-  final bool fullBleed;
-
   @override
   Widget build(BuildContext context) {
     final hasTickets = count > 0;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final borderRadius = fullBleed
-        ? BorderRadius.zero
-        : const BorderRadius.vertical(top: Radius.circular(KkfcRadius.lg));
 
     return AnimatedContainer(
       duration: reduceMotion ? Duration.zero : KkfcMotion.durLayout,
       curve: KkfcMotion.easeOut,
-      padding: EdgeInsets.symmetric(
-        horizontal: fullBleed ? KkfcSpace.s16 : KkfcSpace.s12,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KkfcSpace.s12,
         vertical: 10.0,
       ),
       decoration: hasTickets
           ? BoxDecoration(
               color: lane.headerBackground,
-              borderRadius: borderRadius,
-              border: fullBleed
-                  ? Border(
-                      bottom: BorderSide(
-                        color: lane.headerBorder,
-                        width: KkfcBorderWidth.thin,
-                      ),
-                    )
-                  : Border.all(
-                      color: lane.headerBorder,
-                      width: KkfcBorderWidth.thin,
-                    ),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(KkfcRadius.lg),
+              ),
+              border: Border.all(
+                color: lane.headerBorder,
+                width: KkfcBorderWidth.thin,
+              ),
             )
           : BoxDecoration(
-              color: fullBleed ? KkfcColors.surfaceSubtle : Colors.transparent,
-              borderRadius: borderRadius,
-              border: fullBleed
-                  ? const Border(
-                      bottom: BorderSide(
-                        color: KkfcColors.border,
-                        width: KkfcBorderWidth.thin,
-                      ),
-                    )
-                  : Border.all(
-                      color: Colors.transparent,
-                      width: KkfcBorderWidth.thin,
-                    ),
+              color: Colors.transparent,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(KkfcRadius.lg),
+              ),
+              border: Border.all(
+                color: Colors.transparent,
+                width: KkfcBorderWidth.thin,
+              ),
             ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

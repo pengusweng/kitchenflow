@@ -3,20 +3,11 @@ import RecipePanel, { PanelEmpty, PanelMessage, type PanelNotice } from "../atom
 
 // Numbered in a gutter so the instructions line up and a cook can find
 // "step 3" again after looking away at the pan.
-export default function StepList({
-  steps,
-  notice,
-  variant,
-}: {
-  steps: RecipeStep[];
-  notice?: PanelNotice;
-  variant?: "card" | "flat";
-}) {
+export default function StepList({ steps, notice }: { steps: RecipeStep[]; notice?: PanelNotice }) {
   return (
     <RecipePanel
       id="recipe-steps-heading"
       title="Steps"
-      variant={variant}
       aside={!notice && steps.length > 0 ? `${steps.length} ${steps.length === 1 ? "step" : "steps"}` : null}
     >
       {notice ? (

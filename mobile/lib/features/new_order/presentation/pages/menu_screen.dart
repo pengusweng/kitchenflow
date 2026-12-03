@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/features/new_order/presentation/widgets/cart_bar.dart';
 import 'package:mobile/features/new_order/presentation/widgets/cart_panel/cart_panel.dart';
 import 'package:mobile/features/new_order/presentation/widgets/catalog/menu_catalog_view.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
-import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
-import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
+import 'package:mobile/shared/widgets/app_header.dart';
 import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
 import 'package:mobile/shared/widgets/wave_accents.dart';
 
 /// Screen breakpoint for wide tablet/desktop layout vs single-column phone layout.
-const double _kWideBreakpoint = KkfcCurvedHeaderMetrics.wideBreakpoint;
+const double _kWideBreakpoint = 850.0;
 
 /// The revamped New Order / Orders screen matching the modern KKFC POS design.
 class MenuScreen extends StatelessWidget {
@@ -20,13 +18,7 @@ class MenuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const KkfcScaffold(
-      topSafeArea: false,
-      bottomSafeArea: false,
-      statusBarIconBrightness: Brightness.light,
-      drawer: KkfcNavigationDrawer(),
-      body: _ResponsiveMenuLayout(),
-    );
+    return const KkfcScaffold(body: _ResponsiveMenuLayout());
   }
 }
 
@@ -47,8 +39,6 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
   late final Animation<Offset> _catalogSlide;
   late final Animation<double> _cartPanelFade;
   late final Animation<Offset> _cartPanelSlide;
-  final KkfcHeaderCollapseController _headerCollapse =
-      KkfcHeaderCollapseController();
 
   @override
   void initState() {
@@ -109,7 +99,6 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _entranceController.dispose();
-    _headerCollapse.dispose();
     super.dispose();
   }
 
@@ -131,68 +120,67 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
     // Safe clearance when floating CartBar is present on phone
     final bottomPadding = (!isWide && cartCount > 0)
         ? (80.0 + bottomInset)
-        : (KkfcSpace.s24 + bottomInset);
+        : (16.0 + bottomInset);
 
-    return KkfcCurvedHeaderShell(
-      title: 'Orders',
-      compact: !isWide,
-      controller: _headerCollapse,
-      listenToBodyScroll: false,
-      sheetKey: const ValueKey('menu-curved-sheet'),
-      headerWrapper: (context, header) => SlideTransition(
-        position: _headerSlide,
-        child: FadeTransition(opacity: _headerFade, child: header),
-      ),
-      body: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Left / Center catalog
-          Expanded(
-            child: SlideTransition(
-              position: _catalogSlide,
-              child: FadeTransition(
-                opacity: _catalogFade,
-                child: Stack(
-                  children: [
-                    // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
-                    const Positioned.fill(child: KkfcCanvasWaves()),
+    return Column(
+      children: [
+        // App header with entrance transition
+        SlideTransition(
+          position: _headerSlide,
+          child: FadeTransition(
+            opacity: _headerFade,
+            child: AppHeader(title: 'Orders', compact: !isWide),
+          ),
+        ),
 
-                    Positioned.fill(
-                      child: NotificationListener<ScrollNotification>(
-                        onNotification: _headerCollapse.handleScroll,
-                        child: NotificationListener<ScrollMetricsNotification>(
-                          onNotification: _headerCollapse.handleMetrics,
+        // Main body with choreographed entrance
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Left / Center catalog
+              Expanded(
+                child: SlideTransition(
+                  position: _catalogSlide,
+                  child: FadeTransition(
+                    opacity: _catalogFade,
+                    child: Stack(
+                      children: [
+                        // Fluid organic wave landscape & hand-crafted contours from the KKFC design system
+                        const Positioned.fill(child: KkfcCanvasWaves()),
+
+                        Positioned.fill(
                           child: MenuCatalogView(
                             isWide: isWide,
                             bottomPadding: bottomPadding,
                           ),
                         ),
-                      ),
-                    ),
 
-                    // Phone-only floating cart bar
-                    if (!isWide)
-                      const Align(
-                        alignment: Alignment.bottomCenter,
-                        child: CartBar(),
-                      ),
-                  ],
+                        // Phone-only floating cart bar
+                        if (!isWide)
+                          const Align(
+                            alignment: Alignment.bottomCenter,
+                            child: CartBar(),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
 
-          // Tablet / Desktop-only right cart panel
-          if (isWide)
-            SlideTransition(
-              position: _cartPanelSlide,
-              child: FadeTransition(
-                opacity: _cartPanelFade,
-                child: const SizedBox(width: 380.0, child: CartPanel()),
-              ),
-            ),
-        ],
-      ),
+              // Tablet / Desktop-only right cart panel
+              if (isWide)
+                SlideTransition(
+                  position: _cartPanelSlide,
+                  child: FadeTransition(
+                    opacity: _cartPanelFade,
+                    child: const SizedBox(width: 380.0, child: CartPanel()),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

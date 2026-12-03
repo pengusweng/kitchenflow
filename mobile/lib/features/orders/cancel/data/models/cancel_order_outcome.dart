@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
-/// The saved order returned by `POST /orders/:orderId/cancel`.
+/// The saved order returned by
+/// `POST /brands/:brandId/orders/:orderId/cancel`.
 ///
 /// Only the fields the cancel screens display are parsed; the API returns the
-/// full order, including items and the kitchen ticket inside [kitchen_tickets_order].
+/// full order, including items and the kitchen ticket.
 @immutable
 class CancelOrderOutcome {
   const CancelOrderOutcome({

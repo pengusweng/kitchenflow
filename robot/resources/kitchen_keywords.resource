@@ -4,10 +4,10 @@ Resource          catalog_keywords.resource
 *** Keywords ***
 A queued kitchen ticket exists
     Set Test Variable    ${MENU_ID}    ${CATALOG}[item][menu_item_id]
-    Set Test Variable    ${ORDER_PATH}    /api/orders
+    Set Test Variable    ${ORDER_PATH}    /api/brands/${CATALOG}[brand][brand_id]/orders
     A cashier has a unique order payload
     The cashier creates the draft
-    The cashier confirms the draft
+    The cashier verifies and confirms the draft
     Set Test Variable    ${TICKET_ID}    ${CONFIRMED}[kitchen_tickets_order][kitchen_ticket_id]
     ${headers}=    An authenticated catalog user exists    5
     Set Test Variable    ${KITCHEN_HEADERS}    ${headers}

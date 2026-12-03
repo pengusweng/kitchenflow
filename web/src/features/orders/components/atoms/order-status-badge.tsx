@@ -28,10 +28,6 @@ const STATUS: Record<OrderStatus, { pill: string; dot: string; live?: boolean }>
     pill: OUTLINE,
     dot: "bg-[#c2372e] dark:bg-[oklch(0.68_0.17_27)]",
   },
-  VOIDED: {
-    pill: OUTLINE,
-    dot: "bg-ink-muted",
-  },
 };
 
 export default function OrderStatusBadge({ status }: { status: OrderStatus }) {

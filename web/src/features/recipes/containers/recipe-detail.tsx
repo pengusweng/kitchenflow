@@ -1,12 +1,8 @@
 "use client";
 
-import { Tabs } from "@base-ui/react/tabs";
-import dynamic from "next/dynamic";
 import { Archive, Ban, CircleAlert, LoaderCircle, Pencil, RotateCcw } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { replaceSearchParams } from "@/src/lib/search-params";
+import { useEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import BrandLabel from "@/src/components/ui/atoms/brand-label";
 import StatusBadge from "@/src/features/brands/components/atoms/status-badge";
@@ -17,9 +13,8 @@ import RecipePanel, { PanelEmpty, type PanelNotice } from "../components/atoms/r
 import IngredientList from "../components/molecules/ingredient-list";
 import StepList from "../components/molecules/step-list";
 import UsedByList from "../components/molecules/used-by-list";
+import DeactivateRecipeModal from "../components/organisms/deactivate-recipe-modal";
 import RecipeHistory from "../components/organisms/recipe-history";
-
-const DeactivateRecipeModal = dynamic(() => import("../components/organisms/deactivate-recipe-modal"), { ssr: false });
 import RecipeNotFound from "../components/organisms/recipe-not-found";
 import { useRecipe } from "../hooks/useRecipe";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
@@ -38,25 +33,6 @@ type RecipeDetailProps = {
 const ACTION = "h-10 px-4 font-semibold";
 const ACTION_IDS = { edit: "recipe-edit", deactivate: "recipe-deactivate", reactivate: "recipe-reactivate" };
 
-type RecipeTab = "recipe" | "used-by" | "history";
-
-/** A section tab; the count shows once it's known, so the tab says what's behind it. */
-function DetailTab({ value, count, children }: { value: RecipeTab; count?: number; children: ReactNode }) {
-  return (
-    <Tabs.Tab
-      value={value}
-      className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-t-md px-3 text-sm font-semibold text-ink-muted transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ring data-active:text-ink"
-    >
-      {children}
-      {count === undefined ? null : (
-        <span className="min-w-5 rounded-full bg-surface-hover px-1.5 text-center text-xs leading-5 text-ink tabular-nums">
-          {count}
-        </span>
-      )}
-    </Tabs.Tab>
-  );
-}
-
 const loading = (text: string): PanelNotice => ({ text, kind: "loading" });
 const failed = (error: Error): PanelNotice => ({ text: error.message, kind: "error" });
 
@@ -68,20 +44,6 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
   const setActive = useSetRecipeActive(id);
   const [confirming, setConfirming] = useState(false);
   const [announcement, setAnnouncement] = useState("");
-
-  // The open tab rides in the URL (?tab=history), so a link can land on it.
-  const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab");
-  const [tab, setTabState] = useState<RecipeTab>(
-    tabParam === "used-by" || (tabParam === "history" && canManage) ? tabParam : "recipe",
-  );
-  const setTab = (next: RecipeTab) => {
-    setTabState(next);
-    replaceSearchParams(searchParams, (params) => {
-      if (next === "recipe") params.delete("tab");
-      else params.set("tab", next);
-    });
-  };
 
   // The button that was pressed disappears, so focus moves to the one that replaced it.
   const focusAfterRender = useRef<string | null>(null);
@@ -186,40 +148,34 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
     <section className="motion-safe:animate-page-in">
       <BackLink />
 
-      {/* One meta line instead of three rows; status only speaks up when it's the exception. */}
-      <header className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <PageTitle>{record.name}</PageTitle>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
-            <span className="font-mono break-words select-all">{record.code}</span>
-            {brand ? (
-              <span className="text-ink">
-                <BrandLabel brand={brand} />
-              </span>
-            ) : null}
-            <span>
+          <p className="mt-1 font-mono text-sm break-words text-ink-muted select-all">{record.code}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink">
+            {brand ? <BrandLabel brand={brand} /> : null}
+            <span className="text-ink-muted">
               Version <span className="font-semibold text-ink tabular-nums">{record.version}</span>
             </span>
-            <span>
+            <span className="text-ink-muted">
               Updated{" "}
               <time dateTime={record.modified_at} className="text-ink">
                 {formatRecipeDate(record.modified_at)}
               </time>
             </span>
-            {active ? null : <StatusBadge status="inactive" />}
+            <StatusBadge status={active ? "active" : "inactive"} />
           </div>
         </div>
 
         {canManage ? (
-          // The everyday action sits last, where the eye ends; the destructive one stays quiet until hovered.
           <div className="flex shrink-0 gap-2">
             {active ? (
               <>
                 <Button
                   id={ACTION_IDS.deactivate}
-                  variant="outline"
+                  variant="destructive"
                   size="lg"
-                  className={`${ACTION} text-danger-ink hover:bg-destructive/10 hover:text-danger-ink dark:text-destructive`}
+                  className={ACTION}
                   aria-haspopup="dialog"
                   onClick={() => {
                     setActive.reset();
@@ -285,54 +241,38 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
         </p>
       )}
 
-      {confirming ? (
-        <DeactivateRecipeModal
-          open={confirming}
-          onOpenChange={setConfirming}
-          recipeName={record.name}
-          usedBy={usedByItems}
-          onConfirm={deactivate}
-          pending={setActive.isPending}
-          error={deactivateError}
-          // Kept: back to Deactivate. Deactivated: on to Reactivate, which replaced it.
-          finalFocus={() =>
-            document.getElementById(ACTION_IDS.deactivate) ?? document.getElementById(ACTION_IDS.reactivate)
-          }
-        />
-      ) : null}
+      <DeactivateRecipeModal
+        open={confirming}
+        onOpenChange={setConfirming}
+        recipeName={record.name}
+        usedBy={usedByItems}
+        onConfirm={deactivate}
+        pending={setActive.isPending}
+        error={deactivateError}
+        // Kept: back to Deactivate. Deactivated: on to Reactivate, which replaced it.
+        finalFocus={() =>
+          document.getElementById(ACTION_IDS.deactivate) ?? document.getElementById(ACTION_IDS.reactivate)
+        }
+      />
 
-      {/* The recipe itself first; what depends on it and how it got here are a tab away,
-          so the page shows one thing at a time instead of five equal panels. */}
-      <Tabs.Root value={tab} onValueChange={(next) => setTab(next as RecipeTab)} className="mt-5">
-        <Tabs.List aria-label="Recipe sections" className="relative flex gap-1 overflow-x-auto border-b border-hairline">
-          <DetailTab value="recipe">Recipe</DetailTab>
-          <DetailTab value="used-by" count={usedByNotice ? undefined : (usedBy.data?.total ?? usedByItems.length)}>
-            Used by
-          </DetailTab>
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+        <div className="grid gap-4">
+          <IngredientList ingredients={shownIngredients} notice={ingredientNotice} />
+          <UsedByList
+            items={usedByItems}
+            total={usedBy.data?.total}
+            notice={usedByNotice}
+            menuHref={brand?.code ? `/dashboard/menu?brand=${brand.code}` : "/dashboard/menu"}
+          />
           {/* Same roles as the history API; its snapshots carry the confidential notes. */}
-          {canManage ? (
-            <DetailTab value="history" count={historyNotice ? undefined : versions.length}>
-              History
-            </DetailTab>
-          ) : null}
-          <Tabs.Indicator className="absolute -bottom-px left-(--active-tab-left) h-0.5 w-(--active-tab-width) rounded-full bg-ink transition-[left,width] duration-200 ease-out motion-reduce:transition-none" />
-        </Tabs.List>
-
-        <Tabs.Panel value="recipe" className="grid gap-4 pt-5 outline-none">
-          {/* One sheet: what goes in beside how it's made. Ingredients get a fixed reading
-              column; the steps take the rest of the width. */}
-          <div className="grid divide-y divide-hairline rounded-xl border border-hairline bg-card lg:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
-            <div className="px-4 pt-4 pb-2 md:px-5">
-              <IngredientList ingredients={shownIngredients} notice={ingredientNotice} variant="flat" />
-            </div>
-            <div className="px-4 pt-4 pb-2 md:px-6">
-              <StepList steps={shownSteps} notice={stepNotice} variant="flat" />
-            </div>
-          </div>
+          {canManage ? <RecipeHistory versions={versions} notice={historyNotice} /> : null}
+        </div>
+        <div className="grid gap-4">
+          <StepList steps={shownSteps} notice={stepNotice} />
           {canSeeNotes ? (
             <RecipePanel id="recipe-notes-heading" title="Formulation notes" aside={<ConfidentialTag />}>
               {record.formulation_notes ? (
-                <p className="max-w-[75ch] py-4 text-sm leading-6 whitespace-pre-line text-ink">
+                <p className="max-w-[65ch] py-4 text-sm leading-6 whitespace-pre-line text-ink">
                   {record.formulation_notes}
                 </p>
               ) : (
@@ -340,23 +280,8 @@ export default function RecipeDetail({ id, canSeeNotes, canManage }: RecipeDetai
               )}
             </RecipePanel>
           ) : null}
-        </Tabs.Panel>
-
-        <Tabs.Panel value="used-by" className="pt-5 outline-none">
-          <UsedByList
-            items={usedByItems}
-            total={usedBy.data?.total}
-            notice={usedByNotice}
-            menuHref={brand?.code ? `/dashboard/menu?brand=${brand.code}` : "/dashboard/menu"}
-          />
-        </Tabs.Panel>
-
-        {canManage ? (
-          <Tabs.Panel value="history" className="pt-5 outline-none">
-            <RecipeHistory versions={versions} notice={historyNotice} />
-          </Tabs.Panel>
-        ) : null}
-      </Tabs.Root>
+        </div>
+      </div>
     </section>
   );
 }

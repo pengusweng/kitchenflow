@@ -14,7 +14,7 @@ class App extends ConsumerWidget {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'KitchenFlow',
+      title: 'KKFC POS',
       theme: counterTheme,
       debugShowCheckedModeBanner: false,
       routerConfig: router,

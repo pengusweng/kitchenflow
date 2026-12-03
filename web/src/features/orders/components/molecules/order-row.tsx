@@ -1,6 +1,6 @@
 import { TableCell, TableRow } from "@/components/ui/table";
 import ViewButton from "@/src/components/ui/atoms/view-button";
-import { CHANNEL_LABEL, formatOrderTime, formatPeso, type OrderSummary } from "../../utils/orders";
+import { CHANNEL_LABEL, formatOrderTime, type OrderSummary } from "../../utils/orders";
 import { CLUSTER } from "../../utils/table-columns";
 import OrderStatusBadge from "../atoms/order-status-badge";
 import PaymentStatus from "../atoms/payment-status";
@@ -11,8 +11,7 @@ type OrderRowProps = {
 };
 
 export default function OrderRow({ order, onView }: OrderRowProps) {
-  // The table is what the customer remembers, so it rides with the channel.
-  const channel = order.table ? `${CHANNEL_LABEL[order.channel]} · Table ${order.table}` : CHANNEL_LABEL[order.channel];
+  const channel = CHANNEL_LABEL[order.channel];
   const placed = formatOrderTime(order.placedAt);
   const placedLabel = (
     <>
@@ -24,16 +23,19 @@ export default function OrderRow({ order, onView }: OrderRowProps) {
       <TableCell className="px-3 py-3 whitespace-normal md:px-4 md:whitespace-nowrap xl:whitespace-normal">
         <div className="flex flex-col gap-0.5">
           <span className="font-semibold text-ink tabular-nums slashed-zero">{order.code}</span>
-          {/* Narrow screens drop the Date and Channel columns; they ride along here instead. */}
+          {/* Narrow screens drop the Date, Brand and Channel columns; they ride along here instead. */}
           <time dateTime={order.placedAt} className="text-ink-muted md:hidden">
             {placedLabel}
           </time>
-          <span className="whitespace-nowrap text-ink-muted md:hidden">{channel}</span>
+          <span className="text-ink-muted md:hidden">
+            {order.brand} · <span className="whitespace-nowrap">{channel}</span>
+          </span>
         </div>
       </TableCell>
       <TableCell className="hidden px-4 py-3 text-ink md:table-cell xl:whitespace-normal">
         <time dateTime={order.placedAt}>{placedLabel}</time>
       </TableCell>
+      <TableCell className="hidden px-4 py-3 text-ink md:table-cell xl:whitespace-normal">{order.brand}</TableCell>
       <TableCell className={`hidden px-4 py-3 text-ink-muted md:table-cell xl:whitespace-normal ${CLUSTER}`}>
         {channel}
       </TableCell>
@@ -49,11 +51,8 @@ export default function OrderRow({ order, onView }: OrderRowProps) {
       <TableCell className="hidden px-4 py-3 md:table-cell">
         <PaymentStatus payment={order.payment} />
       </TableCell>
-      <TableCell className="px-3 py-3 text-right font-semibold text-ink tabular-nums md:px-4">
-        {formatPeso(order.total)}
-      </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 text-right md:pr-2 md:pl-4">
-        <ViewButton label={`View order ${order.code}, ${formatPeso(order.total)}`} onClick={() => onView?.(order)} />
+        <ViewButton label={`View order ${order.code}`} onClick={() => onView?.(order)} />
       </TableCell>
     </TableRow>
   );

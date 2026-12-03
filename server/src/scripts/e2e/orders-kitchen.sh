@@ -79,7 +79,7 @@ call 200 GET /auth/me "$staff"
 preparer=$(json get "$response" user_id)
 call 200 GET /auth/me "$head"
 checker=$(json get "$response" user_id)
-call 200 GET "/menu-items/${E2E_MENU_ITEM_CODE:-GC-BEEF-BULGOGI-DOSH}" "$cashier"
+call 200 GET "/menu-items/${E2E_MENU_ITEM_CODE:-GC-KIMCHI-FRIED-RICE}" "$cashier"
 item=$(json get "$response" menu_item_id)
 brand=$(json get "$response" brand_id)
 if [[ ${1:-} == --check ]]; then
@@ -98,7 +98,7 @@ run_flow() {
   printf 'Running %s: order %s\n' "$mode" "$order_id"
   payload=$(json order "$order_id" "$item" "$([[ $mode == delivery ]] && echo GRABFOOD || echo TAKEAWAY)" "$portions")
   call 201 POST "/brands/$brand/orders" "$cashier" "$payload"; check draft
-  if [[ $mode == delivery ]]; then payload='{}'; else payload='{"payment_status":"UNPAID"}'; fi
+  if [[ $mode == delivery ]]; then payload='{}'; else payload='{"payment_method":"CASH","payment_status":"UNPAID"}'; fi
   call 200 POST "/brands/$brand/orders/$order_id/confirm" "$cashier" "$payload"; check confirmed
   ticket_id=$(json get "$response" kitchen_tickets_order.kitchen_ticket_id)
   line_id=$(json get "$response" order_items_order.0.order_item_id)

@@ -20,71 +20,8 @@ import '../features/order_entry/presentation/pages/order_entry_screen.dart';
 import '../features/order_entry/presentation/pages/platform_reference_screen.dart';
 
 import '../features/orders/cancel/presentation/pages/cancel_order_screen.dart';
-import '../features/orders/checkout/presentation/pages/checkout_screen.dart';
-import '../features/orders/data/models/recent_order.dart';
 import '../features/kitchen/kitchen_board/presentation/pages/kitchen_board_screen.dart';
 import 'routes.dart';
-import 'theme/tokens.dart';
-
-/// Unified transition for top-level switchable screens in the navigation panel,
-/// matching the Recent Orders lateral slide, fade, and depth-parallax motion.
-CustomTransitionPage<void> _buildWorkspacePage({
-  required LocalKey key,
-  required Widget child,
-}) {
-  return CustomTransitionPage<void>(
-    key: key,
-    child: child,
-    transitionDuration: KkfcMotion.durLayout,
-    reverseTransitionDuration: KkfcMotion.durScreen,
-    transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        return child;
-      }
-      final inCurve = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      final secondaryCurved = CurvedAnimation(
-        parent: secondaryAnimation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-
-      // Primary entrance: lateral slide from right (+6%) with fade in
-      final Widget content = FadeTransition(
-        opacity: inCurve,
-        child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0.06, 0.0),
-            end: Offset.zero,
-          ).animate(inCurve),
-          child: child,
-        ),
-      );
-
-      // Coordinated depth parallax when pushing deeper:
-      // glides slightly left, subtly recedes in scale, and softly dims.
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: Offset.zero,
-          end: const Offset(-0.04, 0.0),
-        ).animate(secondaryCurved),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 1.0, end: 0.985).animate(secondaryCurved),
-          child: FadeTransition(
-            opacity: Tween<double>(
-              begin: 1.0,
-              end: 0.86,
-            ).animate(secondaryCurved),
-            child: content,
-          ),
-        ),
-      );
-    },
-  );
-}
 
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -126,20 +63,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             state.matchedLocation == AppRoutes.kitchenTickets) {
           return AppRoutes.menu;
         }
-
-        // Cashier staff must never access the availability screen.
-        if (state.matchedLocation == AppRoutes.availability &&
-            role != null &&
-            !role.canAccessAvailability) {
-          return AppRoutes.menu;
-        }
-
-        // Only supervisors and superadmins may access the cancel order screen.
-        if (state.matchedLocation == AppRoutes.cancelOrder &&
-            role != null &&
-            !role.canCancelOrder) {
-          return AppRoutes.menu;
-        }
       }
 
       return null;
@@ -165,103 +88,48 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: AppRoutes.kitchenTickets,
-        pageBuilder: (context, state) => _buildWorkspacePage(
-          key: state.pageKey,
-          child: const KitchenBoardScreen(),
-        ),
+        builder: (context, state) => const KitchenBoardScreen(),
       ),
       GoRoute(
         path: AppRoutes.menu,
-        pageBuilder: (context, state) =>
-            _buildWorkspacePage(key: state.pageKey, child: const MenuScreen()),
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: const MenuScreen(),
+          transitionDuration: const Duration(milliseconds: 450),
+          reverseTransitionDuration: const Duration(milliseconds: 300),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0.0, 0.025),
+                  end: Offset.zero,
+                ).animate(curved),
+                child: child,
+              ),
+            );
+          },
+        ),
       ),
       GoRoute(
         path: AppRoutes.mobileOrderFlow,
-        pageBuilder: (context, state) {
+        builder: (context, state) {
           final extra = state.extra;
           final initialStep =
               extra is Map<String, dynamic> && extra['initialStep'] is int
               ? extra['initialStep'] as int
-              : 3;
-          return CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: MobileOrderFlowScreen(initialStep: initialStep),
-            transitionDuration: KkfcMotion.durLayout,
-            reverseTransitionDuration: KkfcMotion.durScreen,
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  if (MediaQuery.disableAnimationsOf(context)) {
-                    return child;
-                  }
-
-                  final moveCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                    reverseCurve: Curves.easeInCubic,
-                  );
-                  final fadeCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: const Interval(0.0, 0.70, curve: Curves.easeOut),
-                    reverseCurve: const Interval(
-                      0.15,
-                      1.0,
-                      curve: Curves.easeIn,
-                    ),
-                  );
-
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.07, 0.0),
-                      end: Offset.zero,
-                    ).animate(moveCurve),
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.985,
-                        end: 1.0,
-                      ).animate(moveCurve),
-                      child: FadeTransition(
-                        opacity: fadeCurve,
-                        child: AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, content) {
-                            final inFlight =
-                                animation.value > 0.0 && animation.value < 1.0;
-                            if (!inFlight) {
-                              return content!;
-                            }
-                            final shadowStrength =
-                                (1.0 - (animation.value - 0.5).abs() * 2.0)
-                                    .clamp(0.0, 1.0);
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KkfcElevation.shadowColor.withValues(
-                                      alpha: 0.16 * shadowStrength,
-                                    ),
-                                    blurRadius: 28.0,
-                                    offset: const Offset(-6.0, 0.0),
-                                  ),
-                                ],
-                              ),
-                              child: content,
-                            );
-                          },
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-          );
+              : 2;
+          return MobileOrderFlowScreen(initialStep: initialStep);
         },
       ),
       GoRoute(
         path: AppRoutes.orders,
-        pageBuilder: (context, state) => _buildWorkspacePage(
-          key: state.pageKey,
-          child: const OrdersScreen(),
-        ),
+        builder: (context, state) => const OrdersScreen(),
       ),
       GoRoute(
         path: AppRoutes.cancelOrder,
@@ -270,7 +138,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Without orderId the screen runs the demo states with sample data.
           final query = state.uri.queryParameters;
           return CancelOrderScreen(
-            brandId: query['brandId'],
             orderId: query['orderId'],
             orderCode: query['orderCode'],
             ticketNumber: query['ticketNumber'],
@@ -278,91 +145,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: AppRoutes.checkout,
-        pageBuilder: (context, state) {
-          final extra = state.extra;
-          final order = extra is RecentOrder ? extra : null;
-          return CustomTransitionPage<void>(
-            key: state.pageKey,
-            child: CheckoutScreen(order: order),
-            transitionDuration: KkfcMotion.durLayout,
-            reverseTransitionDuration: KkfcMotion.durScreen,
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-                  if (MediaQuery.disableAnimationsOf(context)) {
-                    return child;
-                  }
-
-                  final moveCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: Curves.easeOutCubic,
-                    reverseCurve: Curves.easeInCubic,
-                  );
-                  final fadeCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-                    reverseCurve: const Interval(
-                      0.2,
-                      1.0,
-                      curve: Curves.easeIn,
-                    ),
-                  );
-
-                  // Subtle navy elevation shadow along the incoming edge while in flight
-                  // so Checkout feels like a physical surface gliding over Recent Orders.
-                  return SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0.08, 0.0),
-                      end: Offset.zero,
-                    ).animate(moveCurve),
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.985,
-                        end: 1.0,
-                      ).animate(moveCurve),
-                      child: FadeTransition(
-                        opacity: fadeCurve,
-                        child: AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, content) {
-                            final inFlight =
-                                animation.value > 0.0 && animation.value < 1.0;
-                            if (!inFlight) {
-                              return content!;
-                            }
-                            final shadowStrength =
-                                (1.0 - (animation.value - 0.5).abs() * 2.0)
-                                    .clamp(0.0, 1.0);
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KkfcElevation.shadowColor.withValues(
-                                      alpha: 0.16 * shadowStrength,
-                                    ),
-                                    blurRadius: 28.0,
-                                    offset: const Offset(-6.0, 0.0),
-                                  ),
-                                ],
-                              ),
-                              child: content,
-                            );
-                          },
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-          );
-        },
-      ),
-      GoRoute(
         path: AppRoutes.availability,
-        pageBuilder: (context, state) => _buildWorkspacePage(
-          key: state.pageKey,
-          child: const KitchenAvailabilityScreen(),
-        ),
+        builder: (context, state) => const KitchenAvailabilityScreen(),
       ),
       GoRoute(
         path: AppRoutes.orderEntry,

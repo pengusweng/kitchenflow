@@ -13,17 +13,8 @@ import {
   Post,
   Query,
   Req,
-  UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  AssetsService,
-  type AssetUpload,
-  MAX_ASSET_BYTES,
-} from '../../assets/assets.service';
-import { MenuCatalogMultipartInterceptor } from './menu-catalog-multipart.interceptor';
 import { UserRole } from '@prisma/client';
 import { Roles } from '../../../shared/decorators/roles.decorator';
 import { MenuItemSearchDTO } from '../menu-items/dto/find-all-menu-items.dto';
@@ -44,18 +35,11 @@ import { MenuCatalogSetupDTO } from './dto/menu-catalog-setup.dto';
 import { UpdateMenuCatalogDTO } from './dto/update-menu-catalog.dto';
 import { MenuCatalogService } from './menu-catalog.service';
 
-const FILE_INTERCEPTOR = FileInterceptor('file', {
-  limits: { fileSize: MAX_ASSET_BYTES, files: 1 },
-});
-
 @Controller('menu-catalog')
 @MenuCatalogDocs()
 @UseGuards(Authenticated, RolesGuard)
 export class MenuCatalogController {
-  constructor(
-    private readonly menuCatalogService: MenuCatalogService,
-    private readonly assetsService: AssetsService,
-  ) {}
+  constructor(private readonly menuCatalogService: MenuCatalogService) {}
 
   @Post()
   @Audit({
@@ -66,21 +50,10 @@ export class MenuCatalogController {
   })
   @CreateMenuCatalogDocs()
   @Roles(UserRole.SUPERADMIN)
-  @UseInterceptors(FILE_INTERCEPTOR, MenuCatalogMultipartInterceptor)
   async create(
     @Body() dto: MenuCatalogSetupDTO,
-    @UploadedFile() file: AssetUpload | undefined,
     @Req() request: AuthenticatedRequest,
   ) {
-    // JSON requests carry an image URL or upload key (validated by the DTO);
-    // multipart requests upload the file and use its stored key.
-    if (file) {
-      const asset = await this.assetsService.upload(
-        request.session.user_id,
-        file,
-      );
-      dto = { ...dto, menu_item: { ...dto.menu_item, img_url: asset.key } };
-    }
     return this.menuCatalogService.create(dto, request.session.user_id);
   }
 
@@ -108,20 +81,11 @@ export class MenuCatalogController {
   })
   @UpdateMenuCatalogDocs()
   @Roles(UserRole.SUPERADMIN)
-  @UseInterceptors(FILE_INTERCEPTOR, MenuCatalogMultipartInterceptor)
   async update(
     @Param('id', ParseUUIDPipe) menuItemId: string,
     @Body() dto: UpdateMenuCatalogDTO,
-    @UploadedFile() file: AssetUpload | undefined,
     @Req() request: AuthenticatedRequest,
   ) {
-    if (file) {
-      const asset = await this.assetsService.upload(
-        request.session.user_id,
-        file,
-      );
-      dto = { ...dto, menu_item: { ...dto.menu_item, img_url: asset.key } };
-    }
     return this.menuCatalogService.update(
       menuItemId,
       dto,

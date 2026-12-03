@@ -55,57 +55,28 @@ enum UserRole {
   /// Whether this role is allowed to open the kitchen board page.
   bool get canAccessKitchenBoard => isKitchen || this == UserRole.superadmin;
 
-  /// Whether this role is allowed to open the availability screen.
-  /// Cashier staff cannot access availability management.
-  bool get canAccessAvailability => this != UserRole.cashierStaff;
-
   /// Whether this role is allowed to open POS pages (menu, orders, etc.).
   bool get canAccessPos => !isKitchen || this == UserRole.supervisor;
 
   /// Whether this role is authorized to cancel tickets.
-  /// Only supervisors and superadmins may cancel. KITCHEN_HEAD and KITCHEN_STAFF cannot.
+  /// Allowed roles: SUPERADMIN, MANAGER, SUPERVISOR, and KITCHEN_HEAD.
   bool get canCancelTicket =>
-      this == UserRole.superadmin || this == UserRole.supervisor;
-
-  /// Whether this role is authorized to cancel orders.
-  /// Only supervisors and superadmins may cancel; cashiers receive a 403.
-  bool get canCancelOrder =>
-      this == UserRole.superadmin || this == UserRole.supervisor;
-
-  /// Whether this role is authorized to void unpaid non-platform orders.
-  /// Matches `OrderFlowController` roles: CASHIER_STAFF, SUPERVISOR, SUPERADMIN.
-  bool get canVoidOrder =>
-      this == UserRole.superadmin ||
-      this == UserRole.supervisor ||
-      this == UserRole.cashierStaff;
-
-  /// Whether this role is authorized to refund a paid order's payment.
-  /// Only supervisors and superadmins may refund; cashiers receive a 403.
-  bool get canRefundOrder =>
-      this == UserRole.superadmin || this == UserRole.supervisor;
-
-  /// Whether this role operates in read-only mode on the kitchen board,
-  /// with the exception of quality control (QC) checks and handover.
-  bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;
-
-  /// Whether this role is authorized to hand over tickets on the kitchen board.
-  bool get canHandover =>
       this == UserRole.superadmin ||
       this == UserRole.manager ||
       this == UserRole.supervisor ||
-      this == UserRole.kitchenHead ||
-      this == UserRole.kitchenStaff;
+      this == UserRole.kitchenHead;
+
+  /// Whether this role operates in read-only mode on the kitchen board,
+  /// with the sole exception of quality control (QC) checks.
+  bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;
 
   /// Whether this role can change or advance ticket status on the kitchen board.
   ///
-  /// Supervisors can perform QC checks and hand over tickets.
+  /// Supervisors are in read-only mode across all lanes except for QC check.
   /// Kitchen staff cannot pass QC checks.
-  bool canChangeTicketStatus({
-    required bool isQcCheck,
-    bool isHandover = false,
-  }) {
+  bool canChangeTicketStatus({required bool isQcCheck}) {
     if (this == UserRole.supervisor) {
-      return isQcCheck || isHandover;
+      return isQcCheck;
     }
     if (isQcCheck) {
       return canPassQc;

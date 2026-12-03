@@ -1,18 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { cache } from "react";
 import { validateCookie } from "./auth.service";
-
-/**
- * Memoized per-request session lookup so layout (SessionNavbar) and page
- * guards (RequireRole / requireViewer) share a single /api/auth/me call.
- */
-export const getSessionUser = cache(async () => {
-  const token = (await cookies()).get("kkfc_session")?.value;
-  if (!token) return null;
-
-  return validateCookie(token);
-});
 
 /**
  * The signed-in user, for server components that change what they render by role.
@@ -20,7 +8,10 @@ export const getSessionUser = cache(async () => {
  * under Cache Components the caller must sit inside a Suspense boundary.
  */
 export async function requireViewer() {
-  const user = await getSessionUser();
+  const token = (await cookies()).get("kkfc_session")?.value;
+  if (!token) redirect("/login");
+
+  const user = await validateCookie(token);
   if (!user) redirect("/login");
 
   return user;

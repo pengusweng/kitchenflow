@@ -60,19 +60,7 @@ async function main() {
       const fixture = existing;
       if (!fixture) return;
       await prisma.$transaction(async (tx) => {
-        // Orders have no brand, so find the fixture's orders through their
-        // items first: the items are deleted before the orders below.
-        const orders = await tx.order.findMany({
-          where: {
-            order_items_order: {
-              some: { menu_item: { brand_id: fixture.POS_BRAND_ID } },
-            },
-          },
-          select: { order_id: true },
-        });
-        const orderIds: string[] = [];
-        for (const order of orders) orderIds.push(order.order_id);
-        const orderWhere = { order_id: { in: orderIds } };
+        const orderWhere = { brand_id: fixture.POS_BRAND_ID };
         await tx.orderItemModifier.deleteMany({
           where: { order_item: { order: orderWhere } },
         });
@@ -85,12 +73,10 @@ async function main() {
         await tx.handoff.deleteMany({
           where: { kitchen_ticket: { order: orderWhere } },
         });
-        await tx.orderDiscount.deleteMany({ where: { order: orderWhere } });
-        await tx.payment.deleteMany({ where: { order: orderWhere } });
         await tx.kitchenTicket.deleteMany({ where: { order: orderWhere } });
         await tx.orderItem.deleteMany({ where: { order: orderWhere } });
         await tx.order.deleteMany({ where: orderWhere });
-        // The daily counter is shared by every order, so it is left as is.
+        await tx.orderDailyCounter.deleteMany({ where: orderWhere });
         await tx.menuItemChannel.deleteMany({
           where: { menu_item: { brand_id: fixture.POS_BRAND_ID } },
         });

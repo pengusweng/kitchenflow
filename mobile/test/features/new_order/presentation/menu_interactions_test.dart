@@ -8,7 +8,6 @@ import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/pages/menu_screen.dart';
 import 'package:mobile/features/new_order/presentation/widgets/item_customization_dialog.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
-import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_states.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 
@@ -160,7 +159,7 @@ void main() {
       pending.complete([_meal]);
       await tester.pumpAndSettle();
       expect(find.byType(MenuGridSkeleton), findsNothing);
-      expect(find.byType(MenuItemGridCard), findsOneWidget);
+      expect(find.byType(MenuItemCard), findsOneWidget);
     },
   );
 
@@ -183,7 +182,7 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
       expect(loads, 2);
-      expect(find.byType(MenuItemGridCard), findsOneWidget);
+      expect(find.byType(MenuItemCard), findsOneWidget);
     },
   );
 
@@ -206,7 +205,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
       expect(container.read(menuSearchProvider), isEmpty);
-      expect(find.byType(MenuItemGridCard), findsOneWidget);
+      expect(find.byType(MenuItemCard), findsOneWidget);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller?.text,
         isEmpty,
@@ -291,35 +290,6 @@ void main() {
       expect(find.text('Available Meal'), findsOneWidget);
       expect(find.text('Soldout Meal'), findsOneWidget);
       expect(find.text('Include unavailable'), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'WT-MOB-MENU-028 Keeps skeleton visible while network item images preload then shows cards',
-    (tester) async {
-      const networkItem = MenuItem(
-        id: 'net-meal',
-        name: 'Network Image Meal',
-        description: 'Loaded from backend',
-        imageUrl: 'https://cdn.example.com/uploads/meal.jpg',
-        pricesCentavos: {MenuChannel.dineIn: 15000},
-      );
-      final container = ProviderContainer(
-        overrides: [
-          menuItemsProvider.overrideWith((ref) async => [networkItem]),
-        ],
-      );
-      await _pump(tester, container, const MenuScreen());
-      // Pump once so menuItemsProvider resolves, before post-frame preload finishes.
-      await tester.pump();
-      expect(find.byType(MenuGridSkeleton), findsOneWidget);
-      expect(find.byType(MenuItemGridCard), findsNothing);
-
-      // Once image preloading settles (including error fallback in tests), cards appear.
-      await tester.pumpAndSettle();
-      expect(find.byType(MenuGridSkeleton), findsNothing);
-      expect(find.byType(MenuItemGridCard), findsOneWidget);
-      expect(find.text('Network Image Meal'), findsOneWidget);
     },
   );
 }

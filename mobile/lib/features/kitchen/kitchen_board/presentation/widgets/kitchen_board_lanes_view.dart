@@ -7,7 +7,6 @@ import 'package:mobile/core/models/user_role.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_lane.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_ticket.dart';
 import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_lane_column.dart';
-import 'package:mobile/features/kitchen/kitchen_board/presentation/widgets/kitchen_board_phone_view.dart';
 import 'package:mobile/features/kitchen/kitchen_board/providers/kitchen_board_providers.dart';
 
 /// Operational KDS board layout with 6 distinct status columns:
@@ -32,7 +31,6 @@ class KitchenBoardLanesView extends StatelessWidget {
   final ValueChanged<KitchenBoardTicket>? onTicketDetails;
 
   static const double _minLaneWidth = 280.0;
-  static const double phoneBreakpoint = 768.0;
 
   @override
   Widget build(BuildContext context) {
@@ -41,16 +39,6 @@ class KitchenBoardLanesView extends StatelessWidget {
         final height = constraints.maxHeight;
         final width = constraints.maxWidth;
         final hasBoundedHeight = constraints.hasBoundedHeight;
-
-        if (width < phoneBreakpoint) {
-          return KitchenBoardPhoneView(
-            state: state,
-            userRole: userRole,
-            canPassQc: canPassQc,
-            onTicketAction: onTicketAction,
-            onTicketDetails: onTicketDetails,
-          );
-        }
 
         // Provide a minimum width of 280px per lane so cards and actions remain
         // easily readable, clear, and comfortably tappable.

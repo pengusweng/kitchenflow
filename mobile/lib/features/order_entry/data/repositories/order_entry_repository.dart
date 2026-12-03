@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile/core/api/api_client.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 
-/// Generates an RFC 4122 v4 UUID.
+/// Generates an RFC 4122 v4 UUID for idempotent order creation requests.
 String generateOrderId([Random? random]) {
   final rng = random ?? _secureOrFallbackRandom();
   final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
@@ -29,7 +29,7 @@ Random _secureOrFallbackRandom() {
   }
 }
 
-/// Serializes the order channel, references, and cart lines for draft creation.
+/// Shared request serialization keeps retry identity aligned with the API payload.
 Map<String, dynamic> buildCreateOrderPayload({
   required MenuChannel channel,
   required List<CartLine> lines,
@@ -72,24 +72,29 @@ class OrderEntryRepository {
 
   final Dio _dio;
 
-  /// Sends a new order to `POST /orders`.
+  /// Sends a new order to `POST /brands/:brandId/orders`.
   Future<Map<String, dynamic>> createOrder({
+    required String brandId,
+    required String orderId,
     required MenuChannel channel,
     required List<CartLine> lines,
     String? reference,
     String? merchantStoreReference,
     String? notes,
   }) async {
-    final payload = buildCreateOrderPayload(
-      channel: channel,
-      lines: lines,
-      reference: reference,
-      merchantStoreReference: merchantStoreReference,
-      notes: notes,
-    );
+    final payload = <String, dynamic>{
+      'order_id': orderId,
+      ...buildCreateOrderPayload(
+        channel: channel,
+        lines: lines,
+        reference: reference,
+        merchantStoreReference: merchantStoreReference,
+        notes: notes,
+      ),
+    };
 
     final response = await _dio.post<Map<String, dynamic>>(
-      '/orders',
+      '/brands/$brandId/orders',
       data: payload,
     );
     final body = response.data;
@@ -99,21 +104,9 @@ class OrderEntryRepository {
     return body;
   }
 
-  /// Fetches an existing order by its ID at `GET /orders/:orderId`.
-  Future<Map<String, dynamic>> getOrder(String orderId) async {
-    final response = await _dio.get<Map<String, dynamic>>('/orders/$orderId');
-    final body = response.data;
-    if (body == null) {
-      throw const FormatException('Invalid get order response.');
-    }
-    return body;
-  }
-
-  /// Confirms an existing draft order at `POST /orders/:orderId/confirm`.
-  ///
-  /// On repeat confirmation, the server returns 409 ORDER_NOT_CONFIRMABLE
-  /// without returning the order. In this case, we refetch via `GET /orders/:id`.
-  Future<Map<String, dynamic>> confirmOrder({
+  /// Verifies an existing draft order at `POST /brands/:brandId/orders/:orderId/verify`.
+  Future<Map<String, dynamic>> verifyOrder({
+    required String brandId,
     required String orderId,
     String? paymentMethod,
     String? paymentStatus,
@@ -125,41 +118,51 @@ class OrderEntryRepository {
     if (paymentReference != null) {
       payload['payment_reference'] = paymentReference;
     }
-
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/orders/$orderId/confirm',
-        data: payload.isEmpty ? null : payload,
-      );
-      final body = response.data;
-      if (body == null) {
-        throw const FormatException('Invalid confirm order response.');
-      }
-      return body;
-    } on DioException catch (e) {
-      final data = e.response?.data;
-      final code = data is Map ? data['code'] : null;
-      if (e.response?.statusCode == 409 && code == 'ORDER_NOT_CONFIRMABLE') {
-        return getOrder(orderId);
-      }
-      rethrow;
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/brands/$brandId/orders/$orderId/verify',
+      data: payload,
+    );
+    final body = response.data;
+    if (body == null) {
+      throw const FormatException('Invalid verify order response.');
     }
+    return body;
   }
 
-  /// Cancels an unconfirmed draft order at `POST /orders/:orderId/cancel`.
-  ///
-  /// The body [cancellationReason] is optional for drafts.
-  Future<Map<String, dynamic>> cancelDraftOrder({
+  /// Confirms an existing draft order at `POST /brands/:brandId/orders/:orderId/confirm`.
+  Future<Map<String, dynamic>> confirmOrder({
+    required String brandId,
     required String orderId,
-    String? cancellationReason,
+    String? paymentMethod,
+    String? paymentStatus,
+    String? paymentReference,
   }) async {
-    final payload = <String, dynamic>{
-      if (cancellationReason != null && cancellationReason.trim().isNotEmpty)
-        'cancellation_reason': cancellationReason.trim(),
-    };
+    final payload = <String, dynamic>{};
+    if (paymentMethod != null) payload['payment_method'] = paymentMethod;
+    if (paymentStatus != null) payload['payment_status'] = paymentStatus;
+    if (paymentReference != null) {
+      payload['payment_reference'] = paymentReference;
+    }
     final response = await _dio.post<Map<String, dynamic>>(
-      '/orders/$orderId/cancel',
+      '/brands/$brandId/orders/$orderId/confirm',
       data: payload,
+    );
+    final body = response.data;
+    if (body == null) {
+      throw const FormatException('Invalid confirm order response.');
+    }
+    return body;
+  }
+
+  /// Cancels an unconfirmed draft order at `POST /brands/:brandId/orders/:orderId/cancel`.
+  Future<Map<String, dynamic>> cancelDraftOrder({
+    required String brandId,
+    required String orderId,
+    required String cancellationReason,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/brands/$brandId/orders/$orderId/cancel',
+      data: {'cancellation_reason': cancellationReason},
     );
     final body = response.data;
     if (body == null) {

@@ -3,27 +3,21 @@ Feature: Additional orders integration coverage
   Feature ID: FEAT-ORD-IT-ADDITIONAL
   Requirement ID: FR-ORD-001
 
-  @IT-ORD-048
-  Scenario: Create and confirm one order with items from multiple brands
-    Test Case ID: IT-ORD-048
-    Given active menu items from two active brands with different prices
-    When one mixed-brand draft is created and confirmed
-    Then both lines keep their own price and recipe and the total covers both
-    And confirming again returns 409 ORDER_NOT_CONFIRMABLE with exactly one kitchen ticket
-
-  @IT-ORD-049
-  Scenario: Reject an item from an inactive brand
-    Test Case ID: IT-ORD-049
-    Given a cart contains an item belonging to an inactive brand
-    When the mixed-brand order is submitted
-    Then the request returns 404 MENU_ITEM_NOT_FOUND without creating an order
-
   As a backend maintainer,
   I want the orders behavior documented alongside its executable tests,
   So that each result can be traced to its preconditions, action, and expected outcome.
 
   Parameterized Jest cases share a scenario; each report entry retains the executed
   Jest name and its concrete parameter values.
+
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
+  @IT-ORD-018
+  Scenario: Reject order operations under the wrong brand URL
+    Test Case ID: IT-ORD-018
+    Given an order under a different brand than the URL
+    When verification, confirmation, or cancellation is requested through that URL
+    Then the response is 404 and the saved order remains a draft
 
   # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
   # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
@@ -43,41 +37,59 @@ Feature: Additional orders integration coverage
     When menu reads or availability changes are requested
     Then the operations succeed without a PIN
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
   @IT-ORD-021
   Scenario: Assigns consecutive daily codes across channels and keeps cancelled draft numbers
     Test Case ID: IT-ORD-021
-    Given orders are created across multiple channels on one Manila date
+    Given orders are created for one brand across multiple channels on one Manila date
     When drafts are created and one is cancelled
-    Then ORD- codes increase consecutively and cancelled draft numbers are not reused
+    Then daily codes increase consecutively and cancelled draft numbers are not reused
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
   @IT-ORD-022
-  Scenario: Shares one daily sequence across brands
+  Scenario: Starts a separate sequence for another brand
     Test Case ID: IT-ORD-022
-    Given an order for one brand's item
-    When an order for another brand's item is created
-    Then it takes the next number in the same daily sequence
+    Given another brand has its own catalog
+    When its first order is created
+    Then its independent daily sequence begins at one
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
   @IT-ORD-023
-  Scenario: Assigns different codes to simultaneous creates
+  Scenario: Assigns different codes to simultaneous creates and preserves them on replay
     Test Case ID: IT-ORD-023
-    Given four orders are created concurrently
-    When creation completes
-    Then each order has a distinct code and the numbers are the next four in sequence
+    Given multiple different order payloads are created concurrently
+    When creation completes and one request is replayed
+    Then each order has a distinct consecutive code and the replay preserves its original code
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
+  @IT-ORD-024
+  Scenario: Allocates one number for simultaneous creates with the same UUID
+    Test Case ID: IT-ORD-024
+    Given two identical requests use the same order UUID concurrently
+    When both drafts are created
+    Then both responses identify one saved order and only one sequence number is allocated
+
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
+  @IT-ORD-025
+  Scenario: Rolls back the allocated number if order insertion fails
+    Test Case ID: IT-ORD-025
+    Given order insertion fails after daily number allocation
+    When a later valid order is created
+    Then the failed allocation is rolled back and the next order starts at one
+
+  # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
+  # Context: Catalog and orders PostgreSQL integration (IT-MCH / IT-ORD / IT-ASSET)
   @IT-ORD-026
-  Scenario: Continues a seeded counter for today's date
+  Scenario: Continues a seeded daily counter and snapshots subsequent brand code changes
     Test Case ID: IT-ORD-026
-    Given today's counter is seeded ahead of the last order number
-    When an order is created
-    Then it takes the seeded number plus one and its padded ORD- code
+    Given a seeded daily counter and an order saved before a brand code change
+    When the order is replayed and another order is created
+    Then the replay preserves its original code while the new order uses the changed prefix and next number
 
   # Jest: server/src/modules/orders/orders/catalog-orders.http.spec.ts
   # Context: Daily order code migration
@@ -97,58 +109,58 @@ Feature: Additional orders integration coverage
     When the user brand removal migration is applied
     Then assignments are removed while users, brands, and sessions are preserved
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-029
   Scenario: Allow permitted cancellation roles and use the session actor
     Test Case ID: IT-ORD-029
-    Given an authenticated supervisor or superadmin and a valid cancellation body
-    When POST /orders/{id}/cancel is called
-    Then the response is 200 and order-flow receives the order ID, the session actor and the body
+    Given an authenticated cashier, supervisor, or superadmin and a valid cancellation body
+    When cancellation is requested through the draft orders endpoint
+    Then the response is 200 and the actor is taken from the session
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-030
   Scenario: Reject invalid or extra cancellation fields
     Test Case ID: IT-ORD-030
-    Given a blank, non-string or over-long reason, or an extra field
-    When POST /orders/{id}/cancel is called
+    Given an invalid cancellation body or an extra field
+    When cancellation is requested through the draft orders endpoint
     Then the response is 400 before calling the cancellation service
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-031
   Scenario: Requires authentication
     Test Case ID: IT-ORD-031
     Given no authenticated session
-    When POST /orders/{id}/cancel is called
+    When cancellation is requested through the draft orders endpoint
     Then the response is 401
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-032
   Scenario: Rejects other roles
     Test Case ID: IT-ORD-032
-    Given a cashier or another role without order cancellation permission
-    When POST /orders/{id}/cancel is called
+    Given a role without order cancellation permission
+    When cancellation is requested through the draft orders endpoint
     Then the response is 403
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-033
   Scenario: Returns 404 for a missing order
     Test Case ID: IT-ORD-033
     Given the cancellation service reports a missing order
-    When POST /orders/{id}/cancel is called
+    When cancellation is requested through the draft orders endpoint
     Then the response is 404
 
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
+  # Jest: server/src/modules/orders/orders/orders-cancel.http.spec.ts
   # Context: Cancel order HTTP API
   @IT-ORD-034
   Scenario: Rejects malformed order IDs
     Test Case ID: IT-ORD-034
     Given a malformed order UUID
-    When POST /orders/{id}/cancel is called
+    When cancellation is requested through the draft orders endpoint
     Then the response is 400 before calling the cancellation service
 
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
@@ -190,26 +202,26 @@ Feature: Additional orders integration coverage
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
   # Context: Order detail HTTP API
   @IT-ORD-039
-  Scenario: Rejects a malformed order ID on read
+  Scenario: Rejects malformed brand or order IDs on read
     Test Case ID: IT-ORD-039
-    Given a malformed order UUID
+    Given a malformed brand or order UUID
     When an order is requested by UUID
     Then the response is 400 before calling the orders service
 
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
   # Context: Orders HTTP endpoints (PostgreSQL integration)
   @IT-ORD-043
-  Scenario: Lists orders with filters and per-status counts from the database
+  Scenario: Lists every brand's orders with filters and per-status counts from the database
     Test Case ID: IT-ORD-043
-    Given a draft order and a confirmed, paid order
-    When GET /orders is called with status, payment status, code search and date range filters
-    Then rows are newest first without lines and match each filter
-    And per-status counts ignore the status filter, an old date range returns nothing, and from after to returns 400
+    Given a draft order and a confirmed, paid order in one brand
+    When GET /orders is called with brand, status, payment status, code search and date range filters
+    Then rows are newest first, carry their brand without lines or private fields, and match each filter
+    And per-status counts ignore the status filter, another brand returns nothing, and from after to returns 400
 
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
   # Context: All orders HTTP API
   @IT-ORD-044
-  Scenario: Allow order roles to list orders
+  Scenario: Allow order roles to list every brand's orders
     Test Case ID: IT-ORD-044
     Given an authenticated supervisor, cashier, or superadmin
     When GET /orders is called with every filter
@@ -218,7 +230,7 @@ Feature: Additional orders integration coverage
   # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
   # Context: All orders HTTP API
   @IT-ORD-045
-  Scenario: Requires authentication to list orders
+  Scenario: Requires authentication to list every brand's orders
     Test Case ID: IT-ORD-045
     Given no authenticated session
     When GET /orders is called
@@ -238,104 +250,6 @@ Feature: Additional orders integration coverage
   @IT-ORD-047
   Scenario: Rejects invalid or unknown list query parameters
     Test Case ID: IT-ORD-047
-    Given an invalid status, payment status, date, search, page or limit, or an unknown parameter such as brand_id
+    Given an invalid status, brand ID, payment status, date, search, page or limit, or an unknown parameter
     When GET /orders is called
     Then the response is 400 before calling the orders service
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
-  @IT-ORD-050
-  Scenario: Lists today's unpaid orders from the database
-    Test Case ID: IT-ORD-050
-    Given a draft, two confirmed unpaid orders, a paid order, a cancelled unpaid order and an unpaid order from another date
-    When GET /orders/unpaid/today is called, then with an order code search
-    Then of these orders only the two confirmed unpaid ones from today are returned, oldest first, without lines
-    And a trimmed, case-insensitive code search finds one order
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
-  @IT-ORD-059
-  Scenario: Leaves cancelled and voided orders out of the unpaid filter
-    Test Case ID: IT-ORD-059
-    Given a confirmed unpaid order, a cancelled unpaid order and a voided unpaid order
-    When GET /orders is called with payment_status=UNPAID, alone and with status=CANCELLED or status=VOIDED
-    Then only the open order is returned and the CANCELLED and VOIDED counts are zero
-    And without the payment filter the cancelled and voided orders are still listed under their own status
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: All orders HTTP API
-  @IT-ORD-051
-  Scenario: Restricts today's unpaid orders to order roles
-    Test Case ID: IT-ORD-051
-    Given an authenticated user of any role
-    When GET /orders/unpaid/today is called
-    Then supervisors, cashiers and superadmins get 200 and every other role gets 403 without calling the service
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: All orders HTTP API
-  @IT-ORD-052
-  Scenario: Requires authentication to list today's unpaid orders
-    Test Case ID: IT-ORD-052
-    Given no authenticated session
-    When GET /orders/unpaid/today is called
-    Then the response is 401
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: All orders HTTP API
-  @IT-ORD-053
-  Scenario: Passes today's unpaid orders query to the service
-    Test Case ID: IT-ORD-053
-    Given an authenticated supervisor, cashier, or superadmin
-    When GET /orders/unpaid/today is called with page, limit and search
-    Then the response is 200 and the service receives the typed query with the search trimmed
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: All orders HTTP API
-  @IT-ORD-054
-  Scenario: Rejects invalid or unknown query parameters for today's unpaid orders
-    Test Case ID: IT-ORD-054
-    Given an invalid page, limit or search, or a filter the endpoint does not accept
-    When GET /orders/unpaid/today is called
-    Then the response is 400 before calling the orders service
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
-  @IT-ORD-055
-  Scenario: Ignores a payment status sent by an old client on confirmation
-    Test Case ID: IT-ORD-055
-    Given a takeaway draft and a request body with payment_status PAID
-    When POST confirm is called
-    Then the response is 200, the order is CONFIRMED and still UNPAID, and no payment is saved
-
-  # Jest: server/src/modules/orders/orders/tests/orders.http.spec.ts
-  # Context: Orders HTTP endpoints (PostgreSQL integration)
-  @IT-ORD-056
-  Scenario Outline: Pays platform orders on confirmation
-    Test Case ID: IT-ORD-056
-    Given a <channel> draft with a channel price
-    When POST confirm is called by a cashier
-    Then the order is PAID and a PLATFORM_SETTLED payment for the total is saved with the platform order reference, received by that cashier
-    Examples:
-      | channel   |
-      | GRABFOOD  |
-      | FOODPANDA |
-
-  # Jest: server/src/database/tests/migrations.integration.spec.ts
-  # Context: Order brand removal migration
-  @IT-ORD-057
-  Scenario: Merges per-brand order numbers into one daily sequence
-    Test Case ID: IT-ORD-057
-    Given orders and counters from two brands on the same Manila date
-    When the order brand removal migration is applied
-    Then each date's orders are renumbered oldest first, their order codes are kept, and each date gets one counter at its last number
-    And orders and counters no longer have a brand, and a repeated number on one date is rejected
-
-  # Jest: server/src/database/tests/migrations.integration.spec.ts
-  # Context: Order status and username migration
-  @IT-ORD-058
-  Scenario: Drops kitchen-stage order statuses and limits usernames
-    Test Case ID: IT-ORD-058
-    Given orders in REWORKING, CHECKING and READY and a 16-character username
-    When the order status and username migration is applied
-    Then those orders become PREPARING, the status enum no longer has those values, and new orders still default to DRAFT
-    And a 17-character username is rejected

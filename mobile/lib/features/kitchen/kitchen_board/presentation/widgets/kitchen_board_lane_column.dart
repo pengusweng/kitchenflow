@@ -22,7 +22,6 @@ class KitchenBoardLaneColumn extends StatelessWidget {
     this.onTicketAction,
     this.onTicketDetails,
     this.scrollable = true,
-    this.fullBleed = false,
   });
 
   final KitchenBoardLane lane;
@@ -33,7 +32,6 @@ class KitchenBoardLaneColumn extends StatelessWidget {
   final ValueChanged<KitchenBoardTicket>? onTicketAction;
   final ValueChanged<KitchenBoardTicket>? onTicketDetails;
   final bool scrollable;
-  final bool fullBleed;
 
   @override
   Widget build(BuildContext context) {
@@ -106,20 +104,14 @@ class KitchenBoardLaneColumn extends StatelessWidget {
     return Container(
       key: ValueKey('kitchen-lane-${lane.name}'),
       decoration: BoxDecoration(
-        color: fullBleed ? Colors.transparent : KkfcColors.canvasSunken,
-        borderRadius: fullBleed
-            ? BorderRadius.zero
-            : BorderRadius.circular(KkfcRadius.lg),
+        color: KkfcColors.canvasSunken,
+        borderRadius: BorderRadius.circular(KkfcRadius.lg),
       ),
       child: Column(
         mainAxisSize: scrollable ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KitchenBoardLaneHeader(
-            lane: lane,
-            count: tickets.length,
-            fullBleed: fullBleed,
-          ),
+          KitchenBoardLaneHeader(lane: lane, count: tickets.length),
           if (scrollable)
             Expanded(child: animatedBody)
           else
@@ -141,15 +133,8 @@ class KitchenBoardLaneColumn extends StatelessWidget {
         boardTicket.data.status == KkfcStatus.checking ||
         boardTicket.rawStatus.toUpperCase() == 'FOR_CHECKING' ||
         boardTicket.rawStatus.toUpperCase() == 'CHECKING';
-    final isHandover =
-        lane == KitchenBoardLane.ready ||
-        boardTicket.data.status == KkfcStatus.ready ||
-        boardTicket.rawStatus.toUpperCase() == 'READY';
     final isActionEnabled = userRole != null
-        ? userRole!.canChangeTicketStatus(
-            isQcCheck: isQcLane,
-            isHandover: isHandover,
-          )
+        ? userRole!.canChangeTicketStatus(isQcCheck: isQcLane)
         : (!isQcLane || canPassQc);
     final isLoading = loadingTicketIds.contains(boardTicket.kitchenTicketId);
 

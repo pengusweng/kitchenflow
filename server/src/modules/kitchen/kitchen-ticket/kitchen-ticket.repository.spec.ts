@@ -14,6 +14,7 @@ const includeOrderItems = {
   },
   order: {
     select: {
+      brand_id: true,
       order_channel: true,
       confirmed_at: true,
       order_items_order: {
@@ -38,10 +39,12 @@ const includeOrderItems = {
 
 // What the order and the failed-QC count add to every ticket read with items.
 const orderFields = {
+  brand_id: 'brand',
   order_channel: 'GRABFOOD',
   confirmed_at: new Date('2026-10-31T16:20:00Z'),
 };
 const flattenedOrderFields = {
+  brand_id: 'brand',
   order_channel: 'GRABFOOD',
   order_confirmed_at: new Date('2026-10-31T16:20:00Z'),
   qc_failure_count: 1,

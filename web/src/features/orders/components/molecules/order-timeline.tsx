@@ -8,7 +8,6 @@ const LATEST_DOT: Record<OrderStatus, string> = {
   PREPARING: "bg-[#1b5a96] dark:bg-[oklch(0.74_0.11_250)]",
   COMPLETED: "bg-[#2e8a52] dark:bg-[oklch(0.72_0.13_150)]",
   CANCELLED: "bg-[#c2372e] dark:bg-[oklch(0.68_0.17_27)]",
-  VOIDED: "bg-ink-muted",
 };
 
 export default function OrderTimeline({ order }: { order: OrderDetail }) {
@@ -16,9 +15,9 @@ export default function OrderTimeline({ order }: { order: OrderDetail }) {
 
   return (
     <section aria-labelledby="order-history-heading" className="mt-6">
-      <h3 id="order-history-heading" className="mb-1 text-sm font-semibold text-ink">
+      <h4 id="order-history-heading" className="mb-1 text-sm font-semibold text-ink">
         History
-      </h3>
+      </h4>
 
       <ol className="border-t border-hairline pt-3">
         {events.map((event, index) => {

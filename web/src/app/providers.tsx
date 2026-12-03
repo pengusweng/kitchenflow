@@ -6,21 +6,10 @@ import PinProvider from "@/src/features/pin/containers/pin-provider";
 
 let browserQueryClient: QueryClient | undefined;
 
-function makeQueryClient() {
-  return new QueryClient({
-    defaultOptions: {
-      queries: {
-        // Keep reference data warm across quick dashboard navigations; live views override explicitly.
-        staleTime: 30_000,
-      },
-    },
-  });
-}
-
 function getQueryClient() {
-  if (environmentManager.isServer()) return makeQueryClient();
+  if (environmentManager.isServer()) return new QueryClient();
 
-  browserQueryClient ??= makeQueryClient();
+  browserQueryClient ??= new QueryClient();
   return browserQueryClient;
 }
 

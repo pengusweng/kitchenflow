@@ -96,9 +96,7 @@ mixin KitchenBoardQcActions on Notifier<KitchenBoardState> {
           return t.copyWith(
             rawStatus: 'READY',
             lane: KitchenBoardLane.ready,
-            data: t.data
-                .copyWith(status: KkfcStatus.ready)
-                .withItemsArrangedByBrand(),
+            data: t.data.copyWith(status: KkfcStatus.ready),
           );
         }
         return t;
@@ -159,7 +157,6 @@ mixin KitchenBoardQcActions on Notifier<KitchenBoardState> {
       );
       final prevMap = {for (final t in state.tickets) t.kitchenTicketId: t};
       final rawTickets = await repo.fetchTodaysTickets();
-      final fetchedAttempts = await repo.fetchTicketQcAttempts(kitchenTicketId);
       final tickets = KitchenBoardEnricher.preserveEnrichedDetails(
         rawTickets,
         prevMap,
@@ -193,23 +190,17 @@ mixin KitchenBoardQcActions on Notifier<KitchenBoardState> {
             }
           }).toList();
 
-          var nextTicket = t.copyWith(
+          return t.copyWith(
             rawStatus: 'REWORKING',
             lane: KitchenBoardLane.rework,
             clearQcAttemptId: true,
             qcReturnedReason: effectiveReason,
-            data: t.data
-                .copyWith(
-                  status: KkfcStatus.reworking,
-                  qcReturnedReason: effectiveReason,
-                  items: updatedItems,
-                )
-                .withItemsArrangedByBrand(),
+            data: t.data.copyWith(
+              status: KkfcStatus.reworking,
+              qcReturnedReason: effectiveReason,
+              items: updatedItems,
+            ),
           );
-          if (fetchedAttempts.isNotEmpty) {
-            nextTicket = nextTicket.applyQcAttempts(fetchedAttempts);
-          }
-          return nextTicket;
         }
         return t;
       }).toList();
@@ -232,27 +223,55 @@ mixin KitchenBoardQcActions on Notifier<KitchenBoardState> {
     }
   }
 
-  /// Fetches all QC attempts for [kitchenTicketId] via
-  /// `GET /api/kitchen-qc/ticket/{ticketId}` and updates the ticket in state.
-  Future<List<KitchenQcAttempt>> loadTicketQcAttempts(
-    String kitchenTicketId,
-  ) async {
+  Future<bool> cancelTicket({
+    required KitchenBoardTicket ticket,
+    required String reason,
+  }) async {
+    final userRole = ref.read(userRoleProvider);
+    if (userRole != null && !userRole.canCancelTicket) return false;
+
+    final id = ticket.kitchenTicketId;
+    if (state.loadingTicketIds.contains(id)) return false;
+
+    state = state.copyWith(
+      loadingTicketIds: {...state.loadingTicketIds, id},
+      clearError: true,
+    );
+
     try {
       final repo = ref.read(kitchenBoardRepositoryProvider);
-      final attempts = await repo.fetchTicketQcAttempts(kitchenTicketId);
-      if (!ref.mounted) return attempts;
-      if (attempts.isNotEmpty) {
-        final updated = state.tickets.map((t) {
-          if (t.kitchenTicketId == kitchenTicketId) {
-            return t.applyQcAttempts(attempts);
-          }
-          return t;
-        }).toList();
-        state = state.copyWith(tickets: updated);
-      }
-      return attempts;
-    } catch (_) {
-      return const [];
+      final brandId = await resolveBrandId(ticket);
+      await repo.cancelTicket(
+        brandId: brandId,
+        orderId: ticket.orderId,
+        reason: reason,
+      );
+      final prevMap = {for (final t in state.tickets) t.kitchenTicketId: t};
+      final rawTickets = await repo.fetchTodaysTickets();
+      final tickets = KitchenBoardEnricher.preserveEnrichedDetails(
+        rawTickets,
+        prevMap,
+      );
+      final nextLoading = Set<String>.from(state.loadingTicketIds)..remove(id);
+
+      final updatedTickets = tickets
+          .where((t) => t.kitchenTicketId != id)
+          .toList();
+
+      state = state.copyWith(
+        tickets: updatedTickets,
+        updatedAt: DateTime.now(),
+        loadingTicketIds: nextLoading,
+        clearError: true,
+      );
+      return true;
+    } catch (error) {
+      final nextLoading = Set<String>.from(state.loadingTicketIds)..remove(id);
+      state = state.copyWith(
+        loadingTicketIds: nextLoading,
+        errorMessage: error.toString(),
+      );
+      return false;
     }
   }
 }

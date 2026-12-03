@@ -265,6 +265,7 @@ abstract final class KkfcOpacity {
 }
 
 abstract final class KkfcKitchen {
-  static const ageCautionMin = 15;
-  static const ageLateMin = 30;
+  // PROPOSAL values in the design system; confirm with client.
+  static const ageCautionMin = 5;
+  static const ageLateMin = 8;
 }

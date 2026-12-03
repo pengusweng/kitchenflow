@@ -209,7 +209,6 @@ void main() {
           '  "name": "Bibimbap",'
           '  "description": "Korean rice bowl",'
           '  "base_price": "229.00",'
-          '  "img_url": "https://cdn.example.com/uploads/bibimbap.jpg",'
           '  "is_available": true,'
           '  "is_active": true,'
           '  "menuChannels": ['
@@ -238,7 +237,6 @@ void main() {
     expect(items, hasLength(1));
     final item = items.single;
     expect(item.name, 'Bibimbap');
-    expect(item.imageUrl, 'https://cdn.example.com/uploads/bibimbap.jpg');
     expect(item.priceFor(MenuChannel.dineIn), 22900);
     expect(item.priceFor(MenuChannel.grabFood), 25900);
     expect(
@@ -258,25 +256,5 @@ void main() {
     expect(item.modifierGroups[1].title, 'Extra rice');
     expect(item.modifierGroups[1].isAddOn, isTrue);
     expect(item.modifierGroups[1].options[1].priceDeltaCentavos, 2500);
-  });
-
-  test('UT-MOB-MENU-008 parses img_url from backend and falls back cleanly on blank values', () {
-    final fromImgUrl = MenuItem.fromApiJson({
-      'menu_item_id': 'item-img',
-      'name': 'Sisig',
-      'base_price': '199.00',
-      'is_available': true,
-      'img_url': '  https://cdn.example.com/uploads/sisig.png  ',
-    });
-    expect(fromImgUrl.imageUrl, 'https://cdn.example.com/uploads/sisig.png');
-
-    final fromBlank = MenuItem.fromApiJson({
-      'menu_item_id': 'item-blank',
-      'name': 'Plain Rice',
-      'base_price': '35.00',
-      'is_available': true,
-      'img_url': '   ',
-    });
-    expect(fromBlank.imageUrl, isNull);
   });
 }

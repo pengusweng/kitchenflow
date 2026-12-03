@@ -4,27 +4,27 @@ Feature: Orders audit logging
   Requirement ID: NFR-006
 
   As an owner,
-  I want order creation, confirmation, discounts, payments and cancellation audited,
+  I want order creation, confirmation and cancellation audited,
   So that every order's lifecycle can be traced to the staff member who acted.
 
   # Jest: server/src/modules/orders/orders/tests/orders-audit.http.spec.ts
   # Context: Orders audit logging
   @IT-ORD-040
-  Scenario: Audit each order action against its record
+  Scenario: Audit order actions but not read-only verification
     Test Case ID: IT-ORD-040
-    Given a cashier and a supervisor
-    When an order is created, confirmed, discounted and paid by the cashier, then cancelled by the supervisor
+    Given a cashier
+    When an order is created, verified, confirmed and a draft is cancelled
     Then ORDER_CREATED, ORDER_CONFIRMED and ORDER_CANCELLED SUCCESS rows name the order
-    And the ORDER_DISCOUNT_APPLIED and PAYMENT_CREATED SUCCESS rows name the discount and the payment
+    And verification writes no row
 
   # Jest: server/src/modules/orders/orders/tests/orders-audit.http.spec.ts
   # Context: Orders audit logging
   @IT-ORD-041
   Scenario: Audit order conflicts
     Test Case ID: IT-ORD-041
-    Given an order that is no longer a draft and an order that is already paid
-    When the first is confirmed and the second is paid
-    Then FAILED rows record ORDER_NOT_CONFIRMABLE and ORDER_ALREADY_PAID
+    Given a duplicate platform order and an order that is no longer a draft
+    When the duplicate is created and the non-draft order is confirmed
+    Then FAILED rows record DUPLICATE_PLATFORM_ORDER and ORDER_NOT_DRAFT
 
   # Jest: server/src/modules/orders/orders/tests/orders-audit.http.spec.ts
   # Context: Orders audit logging

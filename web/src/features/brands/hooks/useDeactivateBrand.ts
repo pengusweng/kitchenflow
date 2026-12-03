@@ -20,7 +20,7 @@ export function useDeactivateBrand(onDeactivated: (brand: Brand) => void) {
     mutationFn: (brand: Brand) =>
       withPin((pin) => deactivateBrand(brand.id, pin), {
         title: "Deactivate brand",
-        description: `Enter your PIN to deactivate ${brand.name}. Its menu items and recipes are deactivated with it, so it stops selling, and this can't be undone from the web.`,
+        description: `Enter your PIN to deactivate ${brand.name}. Its menu items and recipes are deactivated with it.`,
       }),
     onSuccess: async (saved, brand) => {
       if (!saved) return; // PIN prompt cancelled

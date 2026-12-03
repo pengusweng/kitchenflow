@@ -14,14 +14,15 @@ class _FakeCancelRepository implements CancelOrderRepository {
   _FakeCancelRepository(this.result);
 
   CancelOrderResult result;
-  final calls = <({String orderId, String? reason})>[];
+  final calls = <({String brandId, String orderId, String reason})>[];
 
   @override
   Future<CancelOrderResult> cancel({
+    required String brandId,
     required String orderId,
-    String? reason,
+    required String reason,
   }) async {
-    calls.add((orderId: orderId, reason: reason));
+    calls.add((brandId: brandId, orderId: orderId, reason: reason));
     return result;
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
-import { useState, type KeyboardEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/src/components/ui/atoms/input";
@@ -41,10 +41,6 @@ export default function IngredientEditor({
   unitGroups,
   onAddUnit,
 }: IngredientEditorProps) {
-  // Rows whose note field was opened, and the one just opened (it takes focus once).
-  const [notesShown, setNotesShown] = useState<Set<string>>(() => new Set());
-  const [justOpened, setJustOpened] = useState<string | null>(null);
-
   // Enter moves down the list instead of submitting the form; on the last row it starts a new one.
   const nextRowOnEnter = (index: number) => (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
@@ -91,7 +87,7 @@ export default function IngredientEditor({
                 onKeyDown={nextRowOnEnter(index)}
                 aria-invalid={Boolean(problems.quantity)}
                 aria-describedby={messageId}
-                className={cn(FIELD, "text-right font-semibold placeholder:font-normal [grid-area:qty]")}
+                className={cn(FIELD, "text-right font-semibold [grid-area:qty]")}
               />
               <SelectField
                 id={recipeFieldId.ingredient(row.key, "unit")}
@@ -130,32 +126,16 @@ export default function IngredientEditor({
                 aria-describedby={messageId}
                 className={cn(FIELD, "[grid-area:name]")}
               />
-              {/* Most ingredients need no note, so the field waits behind a link until asked for. */}
-              {row.note || notesShown.has(row.key) ? (
-                <Input
-                  id={recipeFieldId.ingredient(row.key, "note")}
-                  aria-label={`Ingredient ${n} note, optional`}
-                  autoComplete="off"
-                  autoFocus={justOpened === row.key}
-                  placeholder="Note, e.g. Chopped (optional)"
-                  value={row.note}
-                  onChange={(e) => onChange(row.key, { note: e.target.value })}
-                  onKeyDown={nextRowOnEnter(index)}
-                  className="h-9 text-[0.8125rem] [grid-area:note] md:text-[0.8125rem]"
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setJustOpened(row.key);
-                    setNotesShown((shown) => new Set(shown).add(row.key));
-                  }}
-                  className="inline-flex h-7 w-fit cursor-pointer items-center gap-1 rounded-md px-1 text-[0.8125rem] font-semibold text-ink-muted outline-none [grid-area:note] hover:text-ink focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Plus aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-                  Add note<span className="sr-only"> to {label}</span>
-                </button>
-              )}
+              <Input
+                id={recipeFieldId.ingredient(row.key, "note")}
+                aria-label={`Ingredient ${n} note, optional`}
+                autoComplete="off"
+                placeholder="Note, e.g. Chopped (optional)"
+                value={row.note}
+                onChange={(e) => onChange(row.key, { note: e.target.value })}
+                onKeyDown={nextRowOnEnter(index)}
+                className="h-9 text-[0.8125rem] [grid-area:note] md:text-[0.8125rem]"
+              />
               <Button
                 type="button"
                 variant="ghost"

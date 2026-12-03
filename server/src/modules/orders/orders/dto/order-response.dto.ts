@@ -1,8 +1,8 @@
 import { ApiProperty, OmitType } from '@nestjs/swagger';
 import {
   OrderChannel,
-  DiscountType,
   OrderStatus,
+  PaymentMethod,
   PaymentStatus,
   KitchenTicketStatus,
 } from '@prisma/client';
@@ -101,9 +101,6 @@ export class OrderTicketResponseDTO {
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   cancelled_at: string | null;
 
-  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
-  voided_at: string | null;
-
   @ApiProperty({ type: String, nullable: true })
   notes: string | null;
 
@@ -114,38 +111,15 @@ export class OrderTicketResponseDTO {
   modified_at: string;
 }
 
-export class OrderDiscountResponseDTO {
-  @ApiProperty({ type: String, format: 'uuid' })
-  order_discount_id: string;
-
-  @ApiProperty({ type: String, format: 'uuid' })
-  applied_by_id: string;
-
-  @ApiProperty({ type: String, enum: DiscountType })
-  discount_type: DiscountType;
-
-  @ApiProperty({ type: String, example: 'OSCA-2026-001234' })
-  id_number: string;
-
-  @ApiProperty({ type: String, example: 'Juan Dela Cruz' })
-  holder_name: string;
-
-  @ApiProperty({ type: String, example: '60' })
-  vat_exempt_amount: string;
-
-  @ApiProperty({ type: String, example: '100' })
-  discount_amount: string;
-
-  @ApiProperty({ type: String, format: 'date-time' })
-  applied_at: string;
-}
-
 export class OrderResponseDTO {
   @ApiProperty({ type: 'integer', minimum: 1 })
   order_number: number;
 
   @ApiProperty({ enum: OrderChannel })
   order_channel: OrderChannel;
+
+  @ApiProperty({ enum: PaymentMethod, nullable: true, type: String })
+  payment_method: PaymentMethod | null;
 
   @ApiProperty({ type: String, format: 'uuid' })
   order_id: string;
@@ -155,6 +129,9 @@ export class OrderResponseDTO {
 
   @ApiProperty({ type: String, format: 'date-time' })
   order_date: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  brand_id: string;
 
   @ApiProperty({ type: String, format: 'uuid' })
   created_by_id: string;
@@ -174,21 +151,8 @@ export class OrderResponseDTO {
   @ApiProperty({ type: String, enum: PaymentStatus })
   payment_status: PaymentStatus;
 
-  @ApiProperty({
-    type: String,
-    example: '560',
-    description:
-      'Sum of the lines before any discount. Set when the draft is created.',
-  })
-  subtotal: string;
-
-  @ApiProperty({
-    type: String,
-    example: '400',
-    description:
-      'Amount due: the subtotal less any senior citizen or PWD discount. The payment is recorded for this amount.',
-  })
-  total: string;
+  @ApiProperty({ type: String, nullable: true })
+  payment_reference: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   notes: string | null;
@@ -201,12 +165,6 @@ export class OrderResponseDTO {
 
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   cancelled_at: string | null;
-
-  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
-  voided_by_id: string | null;
-
-  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
-  voided_at: string | null;
 
   @ApiProperty({ type: String, nullable: true, format: 'date-time' })
   confirmed_at: string | null;
@@ -225,17 +183,35 @@ export class OrderResponseDTO {
 
   @ApiProperty({ type: OrderTicketResponseDTO, nullable: true })
   kitchen_tickets_order: OrderTicketResponseDTO | null;
-
-  @ApiProperty({ type: OrderDiscountResponseDTO, nullable: true })
-  discount_order: OrderDiscountResponseDTO | null;
 }
 
-/** A row of GET /orders: the order without its lines or ticket. */
+export class OrderListResponseDTO {
+  @ApiProperty({ type: [OrderResponseDTO] })
+  orders: OrderResponseDTO[];
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  total: number;
+}
+
+export class OrderBrandResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  brand_id: string;
+
+  @ApiProperty({ type: String, example: 'GC' })
+  code: string;
+
+  @ApiProperty({ type: String, example: 'Gamcheon' })
+  name: string;
+}
+
+/** A row of GET /orders: the order without its lines or ticket, plus its brand. */
 export class OrderSummaryResponseDTO extends OmitType(OrderResponseDTO, [
   'order_items_order',
   'kitchen_tickets_order',
-  'discount_order',
-] as const) {}
+] as const) {
+  @ApiProperty({ type: OrderBrandResponseDTO })
+  brand: OrderBrandResponseDTO;
+}
 
 export class OrderStatusCountsDTO {
   @ApiProperty({ example: 40, description: 'Every status.' })
@@ -250,8 +226,6 @@ export class OrderStatusCountsDTO {
   COMPLETED: number;
   @ApiProperty({ example: 6 })
   CANCELLED: number;
-  @ApiProperty({ example: 0 })
-  VOIDED: number;
 }
 
 export class OrdersPageMetaDTO {
@@ -281,13 +255,88 @@ export class OrdersPageResponseDTO {
   meta: OrdersPageMetaDTO;
 }
 
-export class UnpaidOrdersPageMetaDTO extends OmitType(OrdersPageMetaDTO, [
-  'counts',
-] as const) {}
+export class CreateOrderConflictResponseDTO {
+  @ApiProperty({ example: 409, enum: [409] })
+  statusCode: number;
 
-export class UnpaidOrdersPageResponseDTO {
-  @ApiProperty({ type: [OrderSummaryResponseDTO] })
-  data: OrderSummaryResponseDTO[];
-  @ApiProperty({ type: UnpaidOrdersPageMetaDTO })
-  meta: UnpaidOrdersPageMetaDTO;
+  @ApiProperty({ example: 'Conflict' })
+  error: string;
+
+  @ApiProperty({
+    enum: [
+      'DUPLICATE_PLATFORM_ORDER',
+      'ORDER_ID_CONFLICT',
+      'ORDER_RETRY_REQUIRED',
+    ],
+  })
+  code: string;
+
+  @ApiProperty({ example: 'Platform order already exists.' })
+  message: string;
+
+  @ApiProperty({
+    type: OrderResponseDTO,
+    nullable: true,
+    required: false,
+    description:
+      'Only present for DUPLICATE_PLATFORM_ORDER. Saved order in the requested brand, otherwise null. Restricted recipe snapshots and request hashes are omitted.',
+  })
+  existing_order?: OrderResponseDTO | null;
+}
+
+export class VerifiedModifierResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  modifier_id: string;
+
+  @ApiProperty({ type: String })
+  modifier_name: string;
+
+  @ApiProperty({
+    type: String,
+    example: '125.5',
+    description: 'Decimal amount serialized as a JSON string.',
+  })
+  additional_price: string;
+}
+
+export class VerifiedLineResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  menu_item_id: string;
+
+  @ApiProperty({ type: String })
+  item_name: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 9999 })
+  quantity: number;
+
+  @ApiProperty({
+    type: String,
+    example: '125.5',
+    description: 'Decimal amount serialized as a JSON string.',
+  })
+  unit_price: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  notes: string | null;
+
+  @ApiProperty({ format: 'uuid' })
+  applied_recipe_id: string;
+
+  @ApiProperty({ type: [VerifiedModifierResponseDTO] })
+  modifiers: VerifiedModifierResponseDTO[];
+}
+
+export class VerifyOrderResponseDTO {
+  @ApiProperty({ format: 'uuid' })
+  order_id: string;
+  @ApiProperty({ example: true, enum: [true] })
+  valid: boolean;
+  @ApiProperty({ enum: PaymentMethod })
+  payment_method: PaymentMethod;
+  @ApiProperty({ enum: PaymentStatus })
+  payment_status: PaymentStatus;
+  @ApiProperty({ type: String, nullable: true })
+  payment_reference: string | null;
+  @ApiProperty({ type: [VerifiedLineResponseDTO] })
+  lines: VerifiedLineResponseDTO[];
 }

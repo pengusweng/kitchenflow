@@ -5,6 +5,7 @@ import {
   IsEnum,
   IsISO8601,
   IsString,
+  Length,
   Matches,
   MaxLength,
   ValidateIf,
@@ -13,22 +14,15 @@ import { PaginationDTO } from '../../../shared/dto/pagination.dto';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export const MAX_ACTIONS = 50;
-
-// One action, or up to MAX_ACTIONS comma-separated. Each is 1-100 characters
-// starting with a non-whitespace character; no item may be empty.
-const ACTIONS_PATTERN = /^[^,\s][^,]{0,99}(?:,[^,\s][^,]{0,99}){0,49}$/;
-
 export class FindAuditLogsDTO extends PaginationDTO {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
-  @Matches(ACTIONS_PATTERN, {
-    message: `action must be one action, or up to ${MAX_ACTIONS} comma-separated actions, each 1-100 characters and not blank.`,
-  })
+  @Length(1, 100)
+  @Matches(/\S/, { message: 'Action must not be blank.' })
   @ApiPropertyOptional({
-    description:
-      'Exact, case-sensitive action match. Comma-separate up to 50 actions to match any of them.',
-    example: 'ORDER_CONFIRMED,ORDER_CANCELLED',
+    description: 'Exact, case-sensitive action match.',
+    example: 'ORDER_CONFIRMED',
+    maxLength: 100,
   })
   action?: string;
 

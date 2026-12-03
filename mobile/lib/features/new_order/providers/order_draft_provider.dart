@@ -5,7 +5,7 @@ import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/data/models/order_draft_models.dart';
 import 'package:mobile/features/order_entry/data/repositories/order_entry_repository.dart';
 
-/// Tracks local order request identity as the cashier edits the order.
+/// Holds the client-generated RFC 4122 v4 UUID for idempotent order creation requests.
 class ClientOrderIdNotifier extends Notifier<String> {
   String? _requestKey;
 
@@ -46,8 +46,8 @@ final clientOrderIdProvider = NotifierProvider<ClientOrderIdNotifier, String>(
   ClientOrderIdNotifier.new,
 );
 
-/// Holds the current active order draft returned by `POST /orders`
-/// or updated by `POST /orders/:orderId/confirm`.
+/// Holds the current active order draft returned by `POST /brands/:brandId/orders`
+/// or updated by `POST /brands/:brandId/orders/:orderId/confirm`.
 class ActiveOrderDraftNotifier extends Notifier<OrderDraft?> {
   @override
   OrderDraft? build() => null;

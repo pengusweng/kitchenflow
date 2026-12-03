@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
-import { OrderChannel, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { CreateMenuItemDTO } from './dto/create-menu-item.dto';
 import { UpdateMenuItemDTO } from './dto/update-menu-item.dto';
 import { MenuItemStatusFilter } from './dto/find-all-menu-items.dto';
@@ -11,15 +11,6 @@ export type MenuItemListFilters = {
   /** Only items made from this recipe. */
   recipe_id?: string;
 };
-
-/** What findOneDetailedById returns. The channel rows hold at most this channel's override. */
-export type DetailedMenuItem = Prisma.MenuItemGetPayload<{
-  include: {
-    recipe: true;
-    menu_item_channels_menu_item: true;
-    menu_item_modifiers_menu_item: { include: { modifier: true } };
-  };
-}>;
 
 @Injectable()
 export class MenuItemsRepository {
@@ -43,26 +34,6 @@ export class MenuItemsRepository {
       where: {
         menu_item_id: menuItemId,
         is_active: activeOnly ? true : undefined,
-      },
-    });
-  }
-
-  /** Active item of an active brand, with its recipe, this channel's override and its modifiers. */
-  async findOneDetailedById(
-    menuItemId: string,
-    channel: OrderChannel,
-    tx: Prisma.TransactionClient | PrismaService = this.prisma,
-  ) {
-    return tx.menuItem.findFirst({
-      where: {
-        menu_item_id: menuItemId,
-        brand: { is_active: true },
-        is_active: true,
-      },
-      include: {
-        recipe: true,
-        menu_item_channels_menu_item: { where: { order_channel: channel } },
-        menu_item_modifiers_menu_item: { include: { modifier: true } },
       },
     });
   }

@@ -112,6 +112,7 @@ Future<void> main(List<String> args) async {
   if (isOrders) {
     summary['title'] = 'Mobile order and kitchen lifecycle test report';
     summary['limitations'] = [
+      'Order details creates the draft on Review order, and Confirm and send calls the API and displays the returned ticket. The separate /verify endpoint is exercised directly by the verification scenario.',
       'The kitchen scenario uses real UI actions for acknowledgement, preparation, return from rework, QC approval, and handover. Its first QC check and rejection use the production repository directly to verify live board updates.',
       'The kitchen scenario covers Takeaway without photo uploads. Delivery photo evidence remains outside this mobile scenario.',
       'Availability coverage checks catalog and channel rules. Inventory stock reservation and posting are not implemented by order confirmation.',

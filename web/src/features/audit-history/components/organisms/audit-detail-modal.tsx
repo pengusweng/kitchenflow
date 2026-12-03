@@ -72,13 +72,8 @@ export default function AuditDetailModal({ entry, open, onOpenChange }: AuditDet
               </DetailRow>
               <DetailRow label="Record">
                 <span className="flex flex-col gap-0.5">
-                  <span>
-                    {entry.target ?? entry.entity}
-                    {entry.target ? <span className="text-ink-muted"> · {entry.entity}</span> : null}
-                  </span>
-                  {entry.entityId ? <Code>{entry.entityId}</Code> : entry.target ? null : (
-                    <span className="text-ink-muted">No specific record</span>
-                  )}
+                  <span>{entry.entity}</span>
+                  {entry.entityId ? <Code>{entry.entityId}</Code> : <span className="text-ink-muted">No specific record</span>}
                 </span>
               </DetailRow>
             </dl>

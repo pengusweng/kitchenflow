@@ -22,24 +22,6 @@ export function useMenu(params: GetMenuParams) {
   });
 }
 
-/**
- * One item by its code, for a link that opens its modal (?item=CODE). It goes
- * through the same catalog call as the table, so the record has everything the
- * modal shows; codes are unique, so the exact match is the item. Null when no
- * item has that code.
- */
-export function useMenuItemByCode(code: string | null) {
-  const wanted = code?.trim().toUpperCase() ?? "";
-  return useQuery({
-    queryKey: ["menu", "item", wanted],
-    queryFn: ({ signal }) =>
-      getMenu({ page: 1, limit: 10, status: undefined, availability: "all", search: wanted }, signal),
-    enabled: wanted !== "",
-    select: (page) => page.data.find((record) => record.code.toUpperCase() === wanted) ?? null,
-    retry: false,
-  });
-}
-
 // The API pages at most 100 at a time; a brand's recipes and the shared
 // modifiers sit far below that, so one page is the whole list.
 const PICKER_LIMIT = 100;

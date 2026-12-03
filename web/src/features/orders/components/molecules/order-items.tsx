@@ -4,18 +4,17 @@ import { formatPeso, lineTotal, orderTotal, type OrderDetail } from "../../utils
 // The order as the kitchen and the cashier read it: quantity, item, what was
 // changed, and any note, with the line total on the right. Notes take Warning
 // Gold (DESIGN.md › Status Indicators: modifier notes) so they can't be missed.
-// `totalLabel` lets Payments call the line sum "Subtotal" and list the discount below it.
-export default function OrderItems({ order, totalLabel = "Total" }: { order: OrderDetail; totalLabel?: string }) {
+export default function OrderItems({ order }: { order: OrderDetail }) {
   const count = order.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <section aria-labelledby="order-items-heading" className="mt-6">
-      <h3 id="order-items-heading" className="mb-1 flex items-baseline justify-between text-sm font-semibold text-ink">
+      <h4 id="order-items-heading" className="mb-1 flex items-baseline justify-between text-sm font-semibold text-ink">
         Items
         <span className="text-[0.8125rem] font-normal text-ink-muted tabular-nums">
           {count} {count === 1 ? "item" : "items"}
         </span>
-      </h3>
+      </h4>
 
       <ul>
         {order.items.map((item) => (
@@ -52,7 +51,7 @@ export default function OrderItems({ order, totalLabel = "Total" }: { order: Ord
       </ul>
 
       <p className="flex items-baseline justify-between border-t border-hairline pt-3 text-sm font-semibold text-ink">
-        {totalLabel}
+        Total
         <span className="text-base">{formatPeso(orderTotal(order))}</span>
       </p>
     </section>

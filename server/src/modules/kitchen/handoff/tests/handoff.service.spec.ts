@@ -40,7 +40,6 @@ describe('HandoffService', () => {
     ready_at: handoff.created_at,
     handed_over_at: null,
     cancelled_at: null,
-    voided_at: null,
     notes: null,
     created_at: handoff.created_at,
     modified_at: handoff.created_at,

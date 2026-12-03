@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 const CLASS =
-  "inline-flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-2.5 pointer-coarse:h-11 font-semibold text-ink transition-colors outline-none hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-primary active:bg-ink/10 [&_svg]:text-ink-muted";
+  "inline-flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1.5 pl-2.5 font-semibold text-ink transition-colors outline-none hover:bg-ink/6 focus-visible:ring-2 focus-visible:ring-primary/40 active:bg-ink/10 [&_svg]:text-ink-muted";
 
 type ViewButtonProps = {
   label: string;

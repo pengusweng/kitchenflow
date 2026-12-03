@@ -21,10 +21,8 @@ type MenuFilterBarProps = {
   onBrandChange: (brand: string | undefined) => void;
   availability: Availability;
   onAvailabilityChange: (availability: Availability) => void;
-  /** Undefined while loading or after a failed load. */
-  counts?: MenuCounts;
-  /** Announced to screen readers; the table footer shows it on screen. Undefined after a failed load. */
-  resultCount?: number;
+  counts: MenuCounts;
+  resultCount: number;
   /** Shown when any filter is set. */
   onClear?: () => void;
 };
@@ -59,22 +57,22 @@ export default function MenuFilterBar({
         />
       </div>
       <div className="border-t border-hairline pt-3">
-        <BrandFilter brands={brands} value={brand} onChange={onBrandChange} counts={counts?.brands} />
+        <BrandFilter brands={brands} value={brand} onChange={onBrandChange} counts={counts.brands} />
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4">
-        <AvailabilityFilter value={availability} onChange={onAvailabilityChange} counts={counts?.availability} />
+        <AvailabilityFilter value={availability} onChange={onAvailabilityChange} counts={counts.availability} />
         <div className="flex items-center gap-3 sm:ml-auto">
           {onClear ? (
             <button
               type="button"
               onClick={onClear}
-              className="cursor-pointer rounded-md px-1 text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
+              className="cursor-pointer rounded-md px-1 text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary/40 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"
             >
               Clear filters
             </button>
           ) : null}
-          <p aria-live="polite" className="sr-only">
-            {resultCount === undefined ? "" : `${resultCount} ${resultCount === 1 ? "item" : "items"}`}
+          <p aria-live="polite" className="text-sm text-ink-muted tabular-nums">
+            {resultCount} {resultCount === 1 ? "item" : "items"}
           </p>
         </div>
       </div>

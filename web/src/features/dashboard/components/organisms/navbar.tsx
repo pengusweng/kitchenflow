@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { cn } from "cn";
@@ -16,12 +16,6 @@ import NavHighlight from "../molecules/nav-highlight";
 import NavThemeToggle from "../molecules/nav-theme-toggle";
 
 const DESKTOP_QUERY = "(min-width: 64rem)";
-
-function subscribeDesktop(onChange: () => void) {
-  const query = window.matchMedia(DESKTOP_QUERY);
-  query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
-}
 
 export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "role" | "username"> }) {
   const pathname = usePathname();
@@ -68,24 +62,15 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
 
     placedRef.current = true;
     highlight.style.clipPath = box("calc(100% - 0.75rem)");
-    let outerRaf = 0;
-    let innerRaf = 0;
-    const clearEntering = () => delete highlight.dataset.entering;
-    outerRaf = requestAnimationFrame(() => {
-      innerRaf = requestAnimationFrame(() => {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
         highlight.dataset.ready = "";
         highlight.dataset.entering = "";
         highlight.style.clipPath = box("0.75rem");
         // From here on, moves use the shorter slide timing.
-        highlight.addEventListener("transitionend", clearEntering, { once: true });
-      });
-    });
-
-    return () => {
-      cancelAnimationFrame(outerRaf);
-      cancelAnimationFrame(innerRaf);
-      highlight.removeEventListener("transitionend", clearEntering);
-    };
+        highlight.addEventListener("transitionend", () => delete highlight.dataset.entering, { once: true });
+      }),
+    );
   }, [activeHref]);
 
   // Close the mobile menu and drop any pending click when the page is hidden
@@ -103,33 +88,6 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
     if (window.matchMedia(DESKTOP_QUERY).matches) setCollapsed((value) => !value);
     else setOpen((value) => !value);
   };
-
-  // The same button does two jobs, so its name and state follow whichever one it has now.
-  const isDesktop = useSyncExternalStore(
-    subscribeDesktop,
-    () => window.matchMedia(DESKTOP_QUERY).matches,
-    () => true,
-  );
-  const toggleLabel = isDesktop
-    ? collapsed
-      ? "Expand sidebar"
-      : "Collapse sidebar"
-    : open
-      ? "Close menu"
-      : "Open menu";
-
-  // Escape closes the phone menu and hands focus back to the button that opened it.
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      toggleRef.current?.focus();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
 
   return (
     <RailTransition>
@@ -150,13 +108,10 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
         <Button
           variant="ghost"
           size="icon-lg"
-          ref={toggleRef}
-          aria-label={toggleLabel}
+          aria-label="Toggle navigation"
           aria-controls="dashboard-nav"
-          aria-expanded={isDesktop ? !collapsed : open}
           onClick={toggle}
-          // The shared ghost style fills an expanded button; on the navy rail it stays a quiet icon.
-          className="text-white hover:bg-white/10 hover:text-white aria-expanded:bg-transparent aria-expanded:text-white aria-expanded:hover:bg-white/10 pointer-coarse:size-11"
+          className="text-white hover:bg-white/10 hover:text-white"
         >
           {/* Menu and X cross-rotate on mobile; desktop always shows the menu icon. */}
           <span className="relative size-5">

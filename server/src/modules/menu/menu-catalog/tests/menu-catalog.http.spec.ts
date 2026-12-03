@@ -4,7 +4,6 @@ import { UserRole } from '@prisma/client';
 import { PrismaService } from '../../../../shared/prisma/prisma.service';
 import { AuthService } from '../../../auth/auth.service';
 import { MenuCatalogController } from '../menu-catalog.controller';
-import { AssetsService } from '../../../assets/assets.service';
 import { MenuCatalogService } from '../menu-catalog.service';
 
 describe('Menu catalog HTTP endpoints', () => {
@@ -64,7 +63,6 @@ describe('Menu catalog HTTP endpoints', () => {
       controllers: [MenuCatalogController],
       providers: [
         { provide: MenuCatalogService, useValue: service },
-        { provide: AssetsService, useValue: { upload: jest.fn() } },
         { provide: AuthService, useValue: auth },
         {
           provide: PrismaService,

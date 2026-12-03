@@ -17,7 +17,7 @@ import 'package:mobile/shared/store_reference.dart';
 /// Step 3: Order details matching the visual design.
 /// Includes Channel segmented picker, Table / Reference field with error validation,
 /// financial summary, payment status badge, and sticky "Review order" button.
-/// On tapping "Review order", validates fields and creates a draft via POST /orders.
+/// On tapping "Review order", validates fields and creates an order draft via POST /brands/:brandId/orders.
 class OrderDetailsStepView extends ConsumerStatefulWidget {
   const OrderDetailsStepView({super.key, required this.onContinue});
 
@@ -103,9 +103,7 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
     if (_isSubmitting) return;
 
     final channel = ref.read(menuChannelProvider);
-    final text = channel == MenuChannel.takeaway
-        ? ''
-        : _referenceController.text.trim();
+    final text = _referenceController.text.trim();
     final isValid = _isValidForChannel(channel, text);
 
     if (!isValid) {
@@ -138,6 +136,16 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
       }
 
       final activeBrand = ref.read(activeBrandProvider);
+      final allBrands = ref.read(assignedBrandsProvider);
+      final brandId = resolveActiveBrandId(activeBrand, allBrands);
+      if (lines.any(
+        (line) => line.brandId.isNotEmpty && line.brandId != brandId,
+      )) {
+        throw StateError(
+          'Each order must contain items from one provider. Switch back to the '
+          'items’ provider, or remove items from other providers before continuing.',
+        );
+      }
       final storeRef = channel.isPlatform
           ? formatStoreReference(
               brandName: activeBrand.name,
@@ -145,14 +153,25 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
             )
           : null;
 
+      final orderId = ref
+          .read(clientOrderIdProvider.notifier)
+          .forRequest(
+            brandId: brandId,
+            channel: channel,
+            lines: lines,
+            reference: text,
+            merchantStoreReference: storeRef,
+          );
       final previousDraft = ref.read(activeOrderDraftProvider);
-      if (previousDraft != null) {
+      if (previousDraft != null && previousDraft.orderId != orderId) {
         ref.read(activeOrderDraftProvider.notifier).clear();
       }
 
       final created = await ref
           .read(orderEntryRepositoryProvider)
           .createOrder(
+            brandId: brandId,
+            orderId: orderId,
             channel: channel,
             lines: lines,
             reference: text,
@@ -181,12 +200,6 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<String>(orderReferenceProvider, (previous, next) {
-      if (_referenceController.text != next) {
-        _referenceController.text = next;
-      }
-    });
-
     final channel = ref.watch(menuChannelProvider);
     final total = ref.watch(cartTotalProvider);
     final hasError =
@@ -210,9 +223,6 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
                 selectedChannel: channel,
                 onChannelSelected: (c) {
                   ref.read(menuChannelProvider.notifier).select(c);
-                  if (c == MenuChannel.takeaway) {
-                    _focusNode.unfocus();
-                  }
                   setState(() {
                     _apiErrorMessage = null;
                     if (_showValidationError) {

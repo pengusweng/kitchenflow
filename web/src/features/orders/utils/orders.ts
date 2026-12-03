@@ -1,8 +1,6 @@
 import type {
-  DiscountType,
   OrderChannel,
   OrderDetailRecord,
-  OrderPaymentRecord,
   OrderStatus,
   OrderSummaryRecord,
   PaymentMethod,
@@ -14,18 +12,20 @@ export type { OrderChannel, OrderStatus, PaymentMethod, PaymentStatus };
 /** A row of the orders table. It carries every order column, so the modal can show its summary before the lines load. */
 export type OrderSummary = {
   id: string;
-  /** ORD- plus the daily number shared by every brand, e.g. "ORD-00001". */
+  /** Brand prefix and daily number, e.g. "GC-00001". */
   code: string;
   /** Manila business date as YYYY-MM-DD; what the date filter matches. */
   date: string;
   /** ISO timestamp the order was created. */
   placedAt: string;
+  brandId: string;
+  brand: string;
   channel: OrderChannel;
   status: OrderStatus;
   payment: PaymentStatus;
+  paymentMethod: PaymentMethod | null;
+  paymentReference: string | null;
   table: string | null;
-  /** Amount due after any discount. */
-  total: number;
   /** The platform's own order ID for GrabFood / foodpanda orders. */
   externalReference: string | null;
   notes: string | null;
@@ -33,7 +33,6 @@ export type OrderSummary = {
   confirmedAt: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
-  voidedAt: string | null;
   cancellationReason: string | null;
 };
 
@@ -52,7 +51,6 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   PREPARING: "Preparing",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
-  VOIDED: "Voided",
 };
 
 export const PAYMENT_LABEL: Record<PaymentStatus, string> = { PAID: "Paid", UNPAID: "Unpaid", REFUNDED: "Refunded" };
@@ -105,25 +103,6 @@ export type KitchenTicket = {
   handedOverAt: string | null;
 };
 
-/** How an order was paid. */
-export type OrderPayment = {
-  method: PaymentMethod;
-  /** Card, e-wallet or platform reference; cash has none. */
-  reference: string | null;
-  /** The amount paid, after any discount. */
-  amount: number;
-  discount: OrderDiscount | null;
-};
-
-/** A senior citizen or PWD discount on the order. */
-export type OrderDiscount = {
-  type: DiscountType;
-  holderName: string;
-  /** The VAT removed before the 20% discount. */
-  vatExempt: number;
-  amount: number;
-};
-
 export type OrderDetail = OrderSummary & {
   items: OrderItem[];
   ticket: KitchenTicket | null;
@@ -135,17 +114,19 @@ export function toOrderSummary(row: OrderSummaryRecord): OrderSummary {
     code: row.order_code,
     date: row.order_date.slice(0, 10),
     placedAt: row.created_at,
+    brandId: row.brand.brand_id,
+    brand: row.brand.name,
     channel: row.order_channel,
     status: row.status,
     payment: row.payment_status,
+    paymentMethod: row.payment_method,
+    paymentReference: row.payment_reference,
     table: row.table_reference,
-    total: row.total,
     externalReference: row.external_order_reference,
     notes: row.notes,
     confirmedAt: row.confirmed_at,
     completedAt: row.completed_at,
     cancelledAt: row.cancelled_at,
-    voidedAt: row.voided_at,
     cancellationReason: row.cancellation_reason,
   };
 }
@@ -157,10 +138,11 @@ export function toOrderDetail(summary: OrderSummary, record: OrderDetailRecord):
     ...summary,
     status: record.status,
     payment: record.payment_status,
+    paymentMethod: record.payment_method,
+    paymentReference: record.payment_reference,
     confirmedAt: record.confirmed_at,
     completedAt: record.completed_at,
     cancelledAt: record.cancelled_at,
-    voidedAt: record.voided_at,
     cancellationReason: record.cancellation_reason,
     items: record.order_items_order.map((line) => ({
       id: line.order_item_id,
@@ -186,28 +168,6 @@ export function toOrderDetail(summary: OrderSummary, record: OrderDetailRecord):
       : null,
   };
 }
-
-export function toOrderPayment(record: OrderPaymentRecord): OrderPayment {
-  const discount = record.discount;
-  return {
-    method: record.payment_method,
-    reference: record.payment_reference,
-    amount: record.amount,
-    discount: discount
-      ? {
-          type: discount.discount_type,
-          holderName: discount.holder_name,
-          vatExempt: discount.vat_exempt_amount,
-          amount: discount.discount_amount,
-        }
-      : null,
-  };
-}
-
-export const DISCOUNT_TYPE_LABEL: Record<DiscountType, string> = {
-  SENIOR_CITIZEN: "Senior citizen",
-  PWD: "PWD",
-};
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   CASH: "Cash",
@@ -295,7 +255,6 @@ export function orderTimeline(order: OrderDetail): OrderEvent[] {
           cancelled: true,
         }
       : null,
-    order.voidedAt ? { key: "voided", label: "Voided", time: order.voidedAt } : null,
   ];
   return steps
     .filter((step): step is OrderEvent => step !== null)

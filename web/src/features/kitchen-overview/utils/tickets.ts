@@ -1,6 +1,7 @@
+import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import type { OrderChannel } from "@/src/features/orders/utils/orders";
 
-/** Mirrors the server's KitchenTicketStatus, minus CANCELLED and VOIDED. Everything before HANDED_OVER is still open. */
+/** Mirrors the server's KitchenTicketStatus, minus CANCELLED. Everything before HANDED_OVER is still open. */
 export type TicketStage =
   "QUEUED" | "ACKNOWLEDGED" | "PREPARING" | "REWORKING" | "FOR_CHECKING" | "CHECKING" | "READY" | "HANDED_OVER";
 
@@ -77,6 +78,7 @@ export type KitchenTicket = {
   /** e.g. "T-012". */
   number: string;
   orderCode: string;
+  brand: MenuBrand;
   /** Where the order came from; delivery handoffs are photographed for the rider. */
   channel: OrderChannel;
   stage: TicketStage;
@@ -158,16 +160,12 @@ export function timesWord(n: number) {
   return TIMES[n - 1] ?? `${n} times`;
 }
 
-/**
- * One line on how QC has gone, for the button that opens the full history. Attempts first one first.
- * `failureCount` is the ticket's own tally: when no attempts came back it still says QC sent the ticket
- * back, so the line never contradicts a "rework" or "recheck" flag.
- */
-export function qcSummary(attempts: QcAttempt[], failureCount = 0) {
-  const failed = Math.max(attempts.filter((attempt) => attempt.status === "FAILED").length, attempts.length ? 0 : failureCount);
+/** One line on how QC has gone, for the button that opens the full history. Attempts first one first. */
+export function qcSummary(attempts: QcAttempt[]) {
+  const failed = attempts.filter((attempt) => attempt.status === "FAILED").length;
   const last = attempts.at(-1);
   const checks = `${attempts.length} ${attempts.length === 1 ? "check" : "checks"}`;
-  if (!last) return failed ? `Failed QC ${timesWord(failed)}` : "Not checked yet";
+  if (!last) return "Not checked yet";
   if (last.status === "IN_PROGRESS") return failed ? `Being rechecked · failed ${timesWord(failed)}` : "Being checked";
   if (last.status === "PASSED")
     return failed ? `Passed on check ${last.number} · failed ${timesWord(failed)}` : "Passed first time";
@@ -197,6 +195,8 @@ export function formatElapsed(ms: number) {
 
 export type TicketFilters = {
   search: string;
+  /** Brand code. */
+  brand: string | undefined;
   /** Undefined means every open stage; handed-over tickets only show when asked for, or with `withHandedOver`. */
   stage: TicketStage | undefined;
   /** With no stage picked, list handed-over tickets too (after the open ones), as for a past day. */
@@ -210,6 +210,7 @@ export type TicketFilters = {
 export function filterTickets(tickets: KitchenTicket[], filters: TicketFilters, now: number) {
   const terms = filters.search.toLowerCase().split(/\s+/).filter(Boolean);
   return tickets
+    .filter((ticket) => !filters.brand || ticket.brand.code === filters.brand)
     .filter((ticket) =>
       filters.stage ? ticket.stage === filters.stage : filters.withHandedOver || !isHandedOver(ticket),
     )

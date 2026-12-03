@@ -232,8 +232,8 @@ async function check() {
 
   await seedDatabase(database);
   assert.equal(brands.size, 3);
-  assert.equal(users.size, 14);
-  assert.equal(pinCredentials.size, 1);
+  assert.equal(users.size, 17);
+  assert.equal(pinCredentials.size, 8);
   for (const user of [...TEST_USERS, TEST_UNASSIGNED_OWNER]) {
     assert(
       user.username.length <= 16,
@@ -257,9 +257,9 @@ async function check() {
     assert.equal(saved.brand_id, undefined);
   }
   assert.equal(units.size, 7);
-  assert.equal(recipes.size, 54);
-  assert.equal(recipeIngredients.size, 285);
-  assert.equal(recipeSteps.size, 162);
+  assert.equal(recipes.size, 16);
+  assert.equal(recipeIngredients.size, 60);
+  assert.equal(recipeSteps.size, 34);
   for (const recipe of recipes.values()) {
     assert(
       [...recipeIngredients.values()].some(
@@ -272,16 +272,16 @@ async function check() {
       ),
     );
   }
-  assert.equal(menuItems.size, 54);
+  assert.equal(menuItems.size, 25);
   assert([...menuItems.values()].every((row) => row.is_available === true));
-  assert.equal(menuItemChannels.size, 108);
-  assert.equal(modifiers.size, 11);
-  assert.equal(menuItemModifiers.size, 203);
+  assert.equal(menuItemChannels.size, 50);
+  assert.equal(modifiers.size, 14);
+  assert.equal(menuItemModifiers.size, 34);
   assert.equal(
     new Set(
       [...menuItemModifiers.values()].map((row) => row.menu_item_modifier_id),
     ).size,
-    203,
+    34,
   );
   const noOnions = modifiers.get('MOD-NO-ONIONS');
   assert.equal(noOnions.inventory_item_id, undefined);
@@ -296,15 +296,15 @@ async function check() {
   }
   assert.equal(
     menuItemChannels.get(
-      `${menuItems.get('AI-FAMILY-SET-A').menu_item_id}:${OrderChannel.GRABFOOD}`,
+      `${menuItems.get('AI-BATCHOY-SPECIAL').menu_item_id}:${OrderChannel.GRABFOOD}`,
     ).is_available,
     false,
   );
-  assert.equal(menuItems.get('GC-HOMEMADE-KIMCHI').is_active, false);
+  assert.equal(menuItems.get('GC-MANGO-BINGSU').is_active, false);
   for (const [code, count] of [
-    ['GC', 35],
-    ['AI', 7],
-    ['KK', 12],
+    ['GC', 9],
+    ['AI', 8],
+    ['KK', 8],
   ] as const) {
     assert.equal(
       [...menuItems.values()].filter(
@@ -314,9 +314,9 @@ async function check() {
     );
   }
   for (const [code, count] of [
-    ['GC', 35],
-    ['AI', 7],
-    ['KK', 12],
+    ['GC', 6],
+    ['AI', 5],
+    ['KK', 5],
   ] as const) {
     const brandId = brands.get(code).brand_id;
     assert.equal(
@@ -333,7 +333,7 @@ async function check() {
     ),
   );
 
-  const firstRecipe = recipes.get('RCP-AI-PAA-INASAL-RICE');
+  const firstRecipe = recipes.get('RCP-AI-PAA-INASAL');
   firstRecipe.is_active = false;
   firstRecipe.formulation_notes = 'Existing formulation notes';
   const firstRecipeId = firstRecipe.recipe_id;
@@ -349,7 +349,7 @@ async function check() {
   recipeSteps.get(`${firstRecipeId}:1`).instruction = 'Existing step';
   units.get('tbsp').to_base = 14.787;
   brands.get('GC').name = 'Existing brand';
-  const staff = users.get('test_kitchen');
+  const staff = users.get('test_inventory');
   staff.password_hash = await argon2.hash('ChangedPassword123!');
   staff.is_active = false;
   const existingPin = pinCredentials.get(users.get('test_superadmin').user_id);
@@ -362,9 +362,9 @@ async function check() {
   const firstChannel = [...menuItemChannels.values()][0];
   firstChannel.is_available = false;
   firstChannel.price = 0;
-  menuItems.get('GC-BEEF-BULGOGI-DOSH').is_active = false;
-  menuItems.get('GC-BEEF-BULGOGI-DOSH').is_available = false;
-  menuItems.get('GC-BEEF-BULGOGI-DOSH').base_price = 100;
+  menuItems.get('GC-KIMCHI-FRIED-RICE').is_active = false;
+  menuItems.get('GC-KIMCHI-FRIED-RICE').is_available = false;
+  menuItems.get('GC-KIMCHI-FRIED-RICE').base_price = 100;
   const tables = [
     brands,
     users,
@@ -386,15 +386,15 @@ async function check() {
   );
   assert(
     await argon2.verify(
-      users.get('test_kitchen').password_hash,
+      users.get('test_inventory').password_hash,
       'ChangedPassword123!',
     ),
   );
 
   users.delete('test_ai_kitchen');
-  const missingPinUserId = users.get('test_superadmin').user_id;
+  const missingPinUserId = users.get('test_owner').user_id;
   pinCredentials.delete(missingPinUserId);
-  recipes.delete('RCP-AI-PAA-INASAL-RICE');
+  recipes.delete('RCP-AI-PAA-INASAL');
   // Mirror the onDelete: Cascade on recipe ingredients and steps.
   for (const rows of [recipeIngredients, recipeSteps]) {
     for (const [key, row] of rows) {
@@ -405,8 +405,8 @@ async function check() {
   const firstAssignmentKey = menuItemModifiers.keys().next().value!;
   menuItemModifiers.delete(firstAssignmentKey);
   await seedDatabase(database);
-  assert.equal(users.size, 14);
-  assert.equal(pinCredentials.size, 1);
+  assert.equal(users.size, 17);
+  assert.equal(pinCredentials.size, 8);
   assert(
     await argon2.verify(
       pinCredentials.get(missingPinUserId).pin_hash,
@@ -420,13 +420,13 @@ async function check() {
     '2030-01-01T00:00:00.000Z',
   );
   assert.equal(users.get('test_ai_kitchen').brand_id, undefined);
-  assert.equal(recipes.size, 54);
-  assert(recipes.has('RCP-AI-PAA-INASAL-RICE'));
+  assert.equal(recipes.size, 16);
+  assert(recipes.has('RCP-AI-PAA-INASAL'));
   assert.equal(units.size, 7);
   assert.equal(units.get('tbsp').to_base, 14.787);
-  assert.equal(recipeIngredients.size, 285);
-  assert.equal(recipeSteps.size, 162);
-  assert.equal(menuItemModifiers.size, 203);
+  assert.equal(recipeIngredients.size, 60);
+  assert.equal(recipeSteps.size, 34);
+  assert.equal(menuItemModifiers.size, 34);
   assert(menuItemModifiers.has(firstAssignmentKey));
   assert.equal(modifiers.get('MOD-EXTRA-RICE').is_active, false);
   assert.deepEqual(
@@ -436,7 +436,7 @@ async function check() {
   assert.equal(
     new Set([...TEST_USERS, TEST_UNASSIGNED_OWNER].map((user) => user.username))
       .size,
-    14,
+    17,
   );
   console.log(
     `Seed checks passed: ${users.size} users with shared brand access, ${menuItemChannels.size} delivery channels, ${modifiers.size} modifiers, ${menuItemModifiers.size} unique menu assignments, preserved existing records, and missing records restored.`,

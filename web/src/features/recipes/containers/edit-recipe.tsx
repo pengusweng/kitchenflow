@@ -54,7 +54,7 @@ export default function EditRecipe({ id }: { id: string }) {
           <p className="text-sm leading-relaxed text-ink-muted">Reactivate it from its page to make changes.</p>
           <Link
             href={recipeHref}
-            className="mt-2 w-fit rounded-md text-sm font-semibold text-primary-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary"
+            className="mt-2 w-fit rounded-md text-sm font-semibold text-primary-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             Go to the recipe
           </Link>
@@ -120,7 +120,7 @@ export default function EditRecipe({ id }: { id: string }) {
         <>
           {back}
           <header className="mt-2">
-            <PageTitle>{`Edit ${detail.name}`}</PageTitle>
+            <PageTitle>Edit recipe</PageTitle>
             <p className="mt-1 text-sm text-ink-muted">
               Saving makes this version {detail.version + 1}. Version {detail.version} stays in the history.
             </p>

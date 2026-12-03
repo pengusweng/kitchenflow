@@ -43,9 +43,7 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
           return t.copyWith(
             rawStatus: 'ACKNOWLEDGED',
             lane: KitchenBoardLane.acknowledged,
-            data: t.data
-                .copyWith(status: KkfcStatus.acknowledged)
-                .withItemsArrangedByBrand(),
+            data: t.data.copyWith(status: KkfcStatus.acknowledged),
           );
         }
         return t;
@@ -100,9 +98,7 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
           return t.copyWith(
             rawStatus: 'PREPARING',
             lane: KitchenBoardLane.preparing,
-            data: t.data
-                .copyWith(status: KkfcStatus.preparing)
-                .withItemsArrangedByBrand(),
+            data: t.data.copyWith(status: KkfcStatus.preparing),
           );
         }
         return t;
@@ -126,7 +122,7 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
     }
   }
 
-  Future<bool> sendToQc(String kitchenTicketId) async {
+  Future<bool> sendToQc(String kitchenTicketId, {String? reworkNotes}) async {
     final userRole = ref.read(userRoleProvider);
     if (userRole == UserRole.supervisor) return false;
 
@@ -157,10 +153,15 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
           orElse: () => tickets.first,
         ),
       );
+      final effectiveReworkNotes = reworkNotes ?? prevTicket.reworkNotes;
       final effectiveQcReturnedReason = prevTicket.qcReturnedReason;
 
       final updatedTickets = tickets.map((t) {
-        if (t.kitchenTicketId == kitchenTicketId) {
+        if (t.kitchenTicketId == kitchenTicketId &&
+            (t.rawStatus.toUpperCase() == 'PREPARING' ||
+                t.rawStatus.toUpperCase() == 'REWORKING' ||
+                t.data.status == KkfcStatus.preparing ||
+                t.data.status == KkfcStatus.reworking)) {
           final clearedItems = t.data.items
               .map((it) => it.copyWith(clearFailReason: true))
               .toList();
@@ -169,14 +170,13 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
             lane: KitchenBoardLane.qcCheck,
             clearQcAttemptId: true,
             qcReturnedReason: effectiveQcReturnedReason,
-            qcAttempts: t.qcAttempts,
-            data: t.data
-                .copyWith(
-                  status: KkfcStatus.checking,
-                  qcReturnedReason: effectiveQcReturnedReason,
-                  items: clearedItems,
-                )
-                .withItemsArrangedByBrand(),
+            reworkNotes: effectiveReworkNotes,
+            data: t.data.copyWith(
+              status: KkfcStatus.checking,
+              qcReturnedReason: effectiveQcReturnedReason,
+              reworkNotes: effectiveReworkNotes,
+              items: clearedItems,
+            ),
           );
         }
         return t;

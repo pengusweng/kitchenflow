@@ -15,6 +15,7 @@ import { KitchenFulfillmentService } from '../kitchen-fulfillment.service';
 describe('Kitchen fulfillment HTTP endpoints', () => {
   const id = '00000000-0000-4000-8000-000000000001';
   const actorId = '00000000-0000-4000-8000-000000000002';
+  const brandId = '00000000-0000-4000-8000-000000000003';
   const rejection = {
     order_item_id: id,
     portion_number: 1,
@@ -23,6 +24,10 @@ describe('Kitchen fulfillment HTTP endpoints', () => {
   };
   const rejectionBody = { rejections: [rejection] };
   const handoverBody = { img_keys: ['uploads/handoff.png'] };
+  const cancelBody = {
+    cancellation_reason: 'Customer requested cancellation.',
+  };
+  const cancelPath = `/brands/${brandId}/orders/${id}/cancel`;
   const result = { success: true };
   const service = {
     acknowledge: jest.fn(),
@@ -32,6 +37,7 @@ describe('Kitchen fulfillment HTTP endpoints', () => {
     passQCAttempt: jest.fn(),
     rejectQcAttempt: jest.fn(),
     handOver: jest.fn(),
+    cancel: jest.fn(),
   };
   const routes = [
     { path: `/${id}/acknowledge`, handler: 'acknowledge', args: [id] },
@@ -58,6 +64,12 @@ describe('Kitchen fulfillment HTTP endpoints', () => {
       handler: 'handOver',
       body: handoverBody,
       args: [id, actorId, handoverBody],
+    },
+    {
+      path: cancelPath,
+      handler: 'cancel',
+      body: cancelBody,
+      args: [brandId, id, actorId, cancelBody],
     },
   ] as const;
   const auth = { validateSession: jest.fn() };
@@ -127,9 +139,12 @@ describe('Kitchen fulfillment HTTP endpoints', () => {
 
   describe.each(routes)('POST $path', (route) => {
     const body = 'body' in route ? route.body : undefined;
-    const roles = ['check', 'passQCAttempt', 'rejectQcAttempt'].includes(
-      route.handler,
-    )
+    const roles = [
+      'check',
+      'passQCAttempt',
+      'rejectQcAttempt',
+      'cancel',
+    ].includes(route.handler)
       ? checkerRoles
       : kitchenRoles;
 
@@ -232,6 +247,30 @@ describe('Kitchen fulfillment HTTP endpoints', () => {
       expect(service.handOver).toHaveBeenCalledWith(id, actorId, undefined);
     },
   );
+
+  it.each([
+    {},
+    { cancellation_reason: '' },
+    { cancellation_reason: '   ' },
+    { cancellation_reason: null },
+    { cancellation_reason: 123 },
+    { cancellation_reason: 'x'.repeat(1001) },
+    { ...cancelBody, cancelled_by_id: actorId },
+  ])(
+    'IT-KFUL-013: rejects invalid or extra cancellation fields %p',
+    async (body) => {
+      expect((await request(cancelPath, body)).status).toBe(400);
+      expect(service.cancel).not.toHaveBeenCalled();
+    },
+  );
+
+  it('IT-KFUL-014: rejects a malformed cancellation brand UUID', async () => {
+    expect(
+      (await request(cancelPath.replace(brandId, 'invalid'), cancelBody))
+        .status,
+    ).toBe(400);
+    expect(service.cancel).not.toHaveBeenCalled();
+  });
 
   it('IT-KFUL-016: uploads handover files for the session actor and forwards their keys', async () => {
     assets.upload

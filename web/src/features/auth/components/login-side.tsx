@@ -43,7 +43,7 @@ export default function LoginSide({ className }: { className?: string }) {
         ))}
       </svg>
 
-      <div className="flex items-center gap-3 motion-safe:animate-page-in lg:block">
+      <div className="flex items-center gap-3 motion-safe:animate-rise lg:block">
         <WordmarkTransition>
           <span className="inline-block">
             <Logo height={40} eager className="h-7 lg:h-10" />
@@ -53,7 +53,7 @@ export default function LoginSide({ className }: { className?: string }) {
       </div>
 
       {/* Full bleed: the logos fade out at the rail's own edges, not inside its padding. */}
-      <div className="mx-[calc(var(--rail-pad)*-1)] motion-safe:animate-rise" style={{ animationDelay: "120ms" }}>
+      <div className="mx-[calc(var(--rail-pad)*-1)] motion-safe:animate-rise" style={{ animationDelay: "300ms" }}>
         <BrandMarquee />
       </div>
     </aside>

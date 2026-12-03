@@ -9,15 +9,12 @@ import { AllExceptionsFilter } from './shared/filters/all-exceptions.filter';
 import { PrismaExceptionFilter } from './shared/filters/prisma-exception.filter';
 import { PrismaModule } from './shared/prisma/prisma.module';
 import { StorageModule } from './shared/storage/storage.module';
-import { IdempotencyModule } from './shared/idempotency/idempotency.module';
 import { UsersModule } from './modules/users/users.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { PinModule } from './modules/pin/pin.module';
 import { BrandsModule } from './modules/brands/brands.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { OrdersModule } from './modules/orders/orders/orders.module';
-import { PaymentsModule } from './modules/billing/payments/payments.module';
-import { DiscountsModule } from './modules/billing/discounts/discounts.module';
 import { MenuItemsModule } from './modules/menu/menu-items/menu-items.module';
 import { MenuChannelsModule } from './modules/menu/menu-channels/menu-channels.module';
 import { ModifiersModule } from './modules/menu/modifiers/modifiers.module';
@@ -34,7 +31,6 @@ import { KitchenTicketModule } from './modules/kitchen/kitchen-ticket/kitchen-ti
 import { KitchenQcModule } from './modules/kitchen/kitchen-qc/kitchen-qc.module';
 import { HandoffModule } from './modules/kitchen/handoff/handoff.module';
 import { KitchenFulfillmentModule } from './modules/kitchen/kitchen-fulfillment/kitchen-fulfillment.module';
-import { OrderFlowModule } from './modules/orders/order-flow/order-flow.module';
 
 @Module({
   imports: [
@@ -49,15 +45,12 @@ import { OrderFlowModule } from './modules/orders/order-flow/order-flow.module';
     PrismaModule,
     AuditLogModule,
     StorageModule,
-    IdempotencyModule,
     UsersModule,
     AuthModule,
     PinModule,
     BrandsModule,
     AuditModule,
     OrdersModule,
-    PaymentsModule,
-    DiscountsModule,
     MenuItemsModule,
     MenuChannelsModule,
     ModifiersModule,
@@ -74,7 +67,6 @@ import { OrderFlowModule } from './modules/orders/order-flow/order-flow.module';
     KitchenQcModule,
     HandoffModule,
     KitchenFulfillmentModule,
-    OrderFlowModule,
   ],
   controllers: [HealthController],
   providers: [

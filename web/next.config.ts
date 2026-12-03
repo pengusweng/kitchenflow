@@ -12,7 +12,6 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     agentFeedback: true,
-    optimizePackageImports: ["lucide-react", "@base-ui/react"],
   },
   cacheComponents: true,
   partialPrefetching: true,

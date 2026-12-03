@@ -20,6 +20,6 @@ import { StorageModule } from '../../../shared/storage/storage.module';
   ],
   controllers: [MenuItemsController],
   providers: [MenuItemsService, MenuItemsRepository],
-  exports: [MenuItemsService, MenuItemsRepository],
+  exports: [MenuItemsRepository],
 })
 export class MenuItemsModule {}

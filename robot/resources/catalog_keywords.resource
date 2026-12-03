@@ -16,7 +16,7 @@ An authenticated catalog user exists
     ${response}=    POST On Session    api    /api/auth/login    json=${payload}    headers=${login_headers}    expected_status=200
     ${body}=    Set Variable    ${response.json()}
     ${headers}=    Create Dictionary    Authorization=Bearer ${body}[token]
-    IF    $body['user']['role'] == 'SUPERADMIN'
+    IF    $body['user']['role'] in ('SUPERADMIN', 'RECIPE_MANAGER', 'SUPERVISOR', 'KITCHEN_HEAD')
         Set To Dictionary    ${headers}    X-Action-Pin=${CATALOG_PIN}
     END
     RETURN    ${headers}
@@ -31,7 +31,7 @@ A superadmin has created a unique menu item
     ${body}=    Set Variable    ${response.json()}
     Set Test Variable    ${MENU_ID}    ${body}[menu_item_id]
     Set Test Variable    ${MENU_CODE}    ${body}[code]
-    Set Test Variable    ${ORDER_PATH}    /api/orders
+    Set Test Variable    ${ORDER_PATH}    /api/brands/${CATALOG}[brand][brand_id]/orders
 
 The superadmin creates a GrabFood override
     ${payload}=    Create Dictionary    menu_item_id=${MENU_ID}    order_channel=GRABFOOD    price=${120}
@@ -65,25 +65,32 @@ A cashier has a unique order payload
     [Arguments]    ${channel}=TAKEAWAY
     ${headers}=    An authenticated catalog user exists    1
     Set Test Variable    ${CASHIER_HEADERS}    ${headers}
+    ${id}=    Evaluate    str(uuid.uuid4())    modules=uuid
     ${line}=    Create Dictionary    menu_item_id=${MENU_ID}    quantity=${2}
     ${lines}=    Create List    ${line}
-    ${payload}=    Create Dictionary    order_channel=${channel}    lines=${lines}
+    ${payload}=    Create Dictionary    order_id=${id}    order_channel=${channel}    lines=${lines}
     IF    '${channel}' == 'GRABFOOD'
-        ${reference}=    Evaluate    str(uuid.uuid4())    modules=uuid
-        Set To Dictionary    ${payload}    merchant_store_reference=robot-store    external_order_reference=${reference}
-        Set Test Variable    ${PLATFORM_REFERENCE}    ${reference}
+        Set To Dictionary    ${payload}    merchant_store_reference=robot-store    external_order_reference=${id}
     END
+    Set Test Variable    ${ORDER_ID}    ${id}
     Set Test Variable    ${ORDER_PAYLOAD}    ${payload}
+    ${payment}=    Create Dictionary    payment_method=CASH    payment_status=UNPAID
+    IF    '${channel}' == 'GRABFOOD'
+        ${payment}=    Create Dictionary
+    END
+    Set Test Variable    ${PAYMENT}    ${payment}
 
 The cashier creates the draft
     ${response}=    POST On Session    api    ${ORDER_PATH}    headers=${CASHIER_HEADERS}    json=${ORDER_PAYLOAD}    expected_status=201
     ${body}=    Set Variable    ${response.json()}
+    Should Be Equal    ${body}[order_id]    ${ORDER_ID}
     Should Be Equal    ${body}[status]    DRAFT
-    Should Match Regexp    ${body}[order_code]    ^ORD-\\d{5,}$
-    Set Test Variable    ${ORDER_ID}    ${body}[order_id]
 
-The cashier confirms the draft
-    ${response}=    POST On Session    api    ${ORDER_PATH}/${ORDER_ID}/confirm    headers=${CASHIER_HEADERS}    expected_status=200
+The cashier verifies and confirms the draft
+    ${verify}=    POST On Session    api    ${ORDER_PATH}/${ORDER_ID}/verify    headers=${CASHIER_HEADERS}    json=${PAYMENT}    expected_status=200
+    ${verified}=    Set Variable    ${verify.json()}
+    Should Be Equal    ${verified}[valid]    ${True}
+    ${response}=    POST On Session    api    ${ORDER_PATH}/${ORDER_ID}/confirm    headers=${CASHIER_HEADERS}    json=${PAYMENT}    expected_status=200
     Set Test Variable    ${CONFIRMED}    ${response.json()}
 
 A confirmed order and queued ticket are returned
@@ -92,23 +99,22 @@ A confirmed order and queued ticket are returned
     Should Be Equal    ${CONFIRMED}[kitchen_tickets_order][status]    QUEUED
     Should Match Regexp    ${CONFIRMED}[kitchen_tickets_order][ticket_number]    ^T-\\d{3,}$
     Should Be Equal As Numbers    ${CONFIRMED}[order_items_order][0][unit_price]    100
-    ${line}=    Set Variable    ${CONFIRMED}[order_items_order][0]
-    Should Be Equal    ${line.get('recipe_snapshot')}    ${None}
+    Dictionary Should Not Contain Key    ${CONFIRMED}[order_items_order][0]    recipe_snapshot
 
-The cashier confirms the order again
-    ${response}=    POST On Session    api    ${ORDER_PATH}/${ORDER_ID}/confirm    headers=${CASHIER_HEADERS}    expected_status=409
-    Should Be Equal    ${response.json()}[code]    ORDER_NOT_CONFIRMABLE
+The cashier retries the same create and confirmation
+    POST On Session    api    ${ORDER_PATH}    headers=${CASHIER_HEADERS}    json=${ORDER_PAYLOAD}    expected_status=201
+    ${response}=    POST On Session    api    ${ORDER_PATH}/${ORDER_ID}/confirm    headers=${CASHIER_HEADERS}    json=${PAYMENT}    expected_status=200
+    Dictionaries Should Be Equal    ${response.json()}    ${CONFIRMED}
 
-The saved order still matches the first confirmation
-    ${response}=    GET On Session    api    ${ORDER_PATH}/${ORDER_ID}    headers=${CASHIER_HEADERS}    expected_status=200
-    ${body}=    Set Variable    ${response.json()}
-    Should Be Equal    ${body}[status]    CONFIRMED
-    Should Be Equal    ${body}[kitchen_tickets_order][kitchen_ticket_id]    ${CONFIRMED}[kitchen_tickets_order][kitchen_ticket_id]
-    Should Be Equal    ${body}[kitchen_tickets_order][ticket_number]    ${CONFIRMED}[kitchen_tickets_order][ticket_number]
-
-The cashier submits another order with the same normalized platform references
+Reusing the order ID with a changed payload is rejected
     ${changed}=    Copy Dictionary    ${ORDER_PAYLOAD}
-    Set To Dictionary    ${changed}    merchant_store_reference= robot-store${SPACE}    external_order_reference=${SPACE}${PLATFORM_REFERENCE}${SPACE}
+    Set To Dictionary    ${changed}    notes=Changed payload
+    POST On Session    api    ${ORDER_PATH}    headers=${CASHIER_HEADERS}    json=${changed}    expected_status=409
+
+The cashier submits another ID with the same normalized platform references
+    ${changed}=    Copy Dictionary    ${ORDER_PAYLOAD}
+    ${id}=    Evaluate    str(uuid.uuid4())    modules=uuid
+    Set To Dictionary    ${changed}    order_id=${id}    merchant_store_reference= robot-store${SPACE}    external_order_reference=${SPACE}${ORDER_ID}${SPACE}
     ${response}=    POST On Session    api    ${ORDER_PATH}    headers=${CASHIER_HEADERS}    json=${changed}    expected_status=409
     Set Test Variable    ${LAST_RESPONSE}    ${response}
 

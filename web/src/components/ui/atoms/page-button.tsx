@@ -15,7 +15,7 @@ export default function PageButton({ variant = "plain", className = "", ...props
   return (
     <button
       type="button"
-      className={`inline-flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg pointer-coarse:h-11 pointer-coarse:min-w-11 px-2.5 text-sm font-semibold tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40 ${VARIANT[variant]} ${className}`}
+      className={`inline-flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg px-2.5 text-sm font-semibold tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-40 ${VARIANT[variant]} ${className}`}
       {...props}
     />
   );

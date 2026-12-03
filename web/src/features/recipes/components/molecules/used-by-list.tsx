@@ -22,7 +22,7 @@ export default function UsedByList({ items, menuHref, total = items.length, noti
         !notice && items.length > 0 ? (
           <Link
             href={menuHref}
-            className="inline-flex min-h-6 items-center gap-0.5 rounded-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex items-center gap-0.5 rounded-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             Open menu
             <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
@@ -42,13 +42,7 @@ export default function UsedByList({ items, menuHref, total = items.length, noti
               className="flex items-center justify-between gap-3 border-t border-hairline py-2.5 first:border-t-0"
             >
               <span className="flex min-w-0 flex-col">
-                {/* Opens the item's Menu & availability modal, wherever it sits in the table. */}
-                <Link
-                  href={`/dashboard/menu?item=${encodeURIComponent(item.code)}`}
-                  className="w-fit rounded-sm text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {item.name}
-                </Link>
+                <span className="text-sm font-semibold text-ink">{item.name}</span>
                 <span className="font-mono text-xs break-words text-ink-muted">{item.code}</span>
               </span>
               {item.active ? null : (

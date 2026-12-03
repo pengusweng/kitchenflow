@@ -59,7 +59,6 @@ export default function HandoffImage({ src, alt, variant, className }: HandoffIm
         }}
         src={src}
         alt={alt}
-        decoding="async"
         onLoad={() => setState("loaded")}
         onError={() => setState("failed")}
         className={cn(

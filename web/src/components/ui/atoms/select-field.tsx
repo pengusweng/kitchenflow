@@ -19,7 +19,7 @@ export default function SelectField({ leading, wrapperClassName, className, chil
       ) : null}
       <select
         className={cn(
-          "h-12 w-full cursor-pointer appearance-none truncate rounded-lg border border-control bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 disabled:cursor-not-allowed disabled:text-ink-muted md:text-sm",
+          "h-12 w-full cursor-pointer appearance-none truncate rounded-lg border border-input bg-field pr-9 pl-3 text-base text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/15 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 disabled:cursor-not-allowed disabled:text-ink-muted md:text-sm",
           className,
         )}
         {...props}

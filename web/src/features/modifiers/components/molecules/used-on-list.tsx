@@ -31,7 +31,7 @@ export default function UsedOnList({ modifier, uses, error, brands }: UsedOnList
         </h3>
         <Link
           href="/dashboard/menu"
-          className="inline-flex min-h-6 items-center gap-0.5 rounded-sm text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex items-center gap-0.5 rounded-sm text-sm font-semibold text-ink underline decoration-hairline underline-offset-4 outline-none hover:decoration-ink focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           Open menu
           <ChevronRight aria-hidden="true" className="size-3.5" strokeWidth={2.25} />

@@ -17,6 +17,8 @@ import { KitchenFulfillmentService } from '../kitchen-fulfillment.service';
 const actorId = '11111111-1111-4111-8111-111111111111';
 const ticketId = '22222222-2222-4222-8222-222222222222';
 const attemptId = '33333333-3333-4333-8333-333333333333';
+const brandId = '44444444-4444-4444-8444-444444444444';
+const orderId = '55555555-5555-4555-8555-555555555555';
 const itemId = '66666666-6666-4666-8666-666666666666';
 
 // Request DTO validation is covered by kitchen-fulfillment.http.spec.ts; this
@@ -34,6 +36,7 @@ describe('Kitchen fulfillment audit logging', () => {
     passQCAttempt: jest.fn(),
     rejectQcAttempt: jest.fn(),
     handOver: jest.fn(),
+    cancel: jest.fn(),
   };
   const auth = {
     validateSession: jest.fn(() =>
@@ -83,7 +86,7 @@ describe('Kitchen fulfillment audit logging', () => {
     });
   }
 
-  it('IT-KFUL-019: Given a kitchen head, When a ticket goes through every fulfillment step, Then audit each step against its ticket or QC attempt', async () => {
+  it('IT-KFUL-019: Given a kitchen head, When a ticket goes through every fulfillment step, Then audit each step against its ticket, QC attempt or order', async () => {
     const steps: Array<[string, unknown, string, string, string]> = [
       [
         `/${ticketId}/acknowledge`,
@@ -134,6 +137,13 @@ describe('Kitchen fulfillment audit logging', () => {
         'kitchen_tickets',
         ticketId,
       ],
+      [
+        `/brands/${brandId}/orders/${orderId}/cancel`,
+        { cancellation_reason: 'Customer left' },
+        'ORDER_CANCELLED',
+        'orders',
+        orderId,
+      ],
     ];
 
     for (const [path, body] of steps) {
@@ -151,6 +161,7 @@ describe('Kitchen fulfillment audit logging', () => {
         }),
       ),
     );
+    expect(JSON.stringify(audit.rows())).not.toContain('Customer left');
   });
 
   it('IT-KFUL-020: Given a ticket in the wrong status and a different preparer, When the ticket is advanced, Then audit FAILED and DENIED rows with the ticket codes', async () => {
@@ -181,17 +192,27 @@ describe('Kitchen fulfillment audit logging', () => {
     ]);
   });
 
-  it('IT-KFUL-021: Given kitchen staff, When they pass a QC attempt, Then audit a DENIED row and run no fulfillment step', async () => {
+  it('IT-KFUL-021: Given kitchen staff, When they pass a QC attempt or cancel a confirmed order, Then audit DENIED rows and run no fulfillment step', async () => {
     role = UserRole.KITCHEN_STAFF;
 
     const pass = await post(`/qc-attempts/${attemptId}/pass`);
+    const cancel = await post(`/brands/${brandId}/orders/${orderId}/cancel`, {
+      cancellation_reason: 'Customer left',
+    });
 
-    expect(pass.status).toBe(403);
+    expect([pass.status, cancel.status]).toEqual([403, 403]);
     expect(fulfillment.passQCAttempt).not.toHaveBeenCalled();
+    expect(fulfillment.cancel).not.toHaveBeenCalled();
     expect(audit.rows()).toEqual([
       expect.objectContaining({
         action: 'KITCHEN_QC_PASSED',
         entity_id: attemptId,
+        outcome: 'DENIED',
+        reason: 'ACCESS_DENIED',
+      }),
+      expect.objectContaining({
+        action: 'ORDER_CANCELLED',
+        entity_id: orderId,
         outcome: 'DENIED',
         reason: 'ACCESS_DENIED',
       }),

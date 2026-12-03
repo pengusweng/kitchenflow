@@ -24,8 +24,6 @@ type DataTableProps = {
   skeletonRows?: number;
   emptyMessage?: ReactNode;
   footer?: ReactNode;
-  /** Accessible name for the table, e.g. "Payments". */
-  label?: string;
 };
 
 export function DataTable({
@@ -39,7 +37,6 @@ export function DataTable({
   skeletonRows = 8,
   emptyMessage = "Nothing here yet.",
   footer,
-  label,
 }: DataTableProps) {
   const rowList = Children.toArray(rows);
   // Identifies what the body shows. When it changes the body remounts and the
@@ -58,7 +55,7 @@ export function DataTable({
           {loadingLabel}
         </p>
       ) : null}
-      <Table className="xl:table-fixed" aria-label={label} aria-busy={loading || refreshing}>
+      <Table className="xl:table-fixed" aria-busy={loading || refreshing}>
         <TableHeader>
           <TableRow className="border-hairline bg-surface-hover hover:bg-surface-hover">{head}</TableRow>
         </TableHeader>

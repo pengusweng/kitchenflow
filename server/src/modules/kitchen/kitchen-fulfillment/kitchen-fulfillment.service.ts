@@ -1,5 +1,14 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { OrderItemsRepository } from '../../orders/order-items/order-items.repository';
+import { OrderItemsService } from '../../orders/order-items/order-items.service';
+import { OrdersRepository } from '../../orders/orders/orders.repository';
 import { OrdersService } from '../../orders/orders/orders.service';
+import { CancelOrderDTO } from '../../orders/orders/dto/order.dto';
+import { assertExists } from '../../../shared/assertions/assert-exists';
 import { UsersRepository } from '../../users/users.repository';
 import { UsersService } from '../../users/users.service';
 import { HandoffRepository } from '../handoff/handoff.repository';
@@ -30,6 +39,9 @@ export class KitchenFulfillmentService {
     private readonly usersService: UsersService,
     private readonly usersRepository: UsersRepository,
     private readonly ordersService: OrdersService,
+    private readonly ordersRepository: OrdersRepository,
+    private readonly orderItemsService: OrderItemsService,
+    private readonly orderItemsRepository: OrderItemsRepository,
   ) {}
 
   async acknowledge(kitchenTicketId: string) {
@@ -179,6 +191,46 @@ export class KitchenFulfillmentService {
         order: { ...order, kitchen_tickets_order: handedOverTicket },
         handedOverTicket,
       };
+    });
+
+    this.kitchenTicketService.notifyChange();
+    return result;
+  }
+
+  async cancel(
+    brandId: string,
+    orderId: string,
+    actorId: string,
+    dto: CancelOrderDTO,
+  ) {
+    const result = await this.ordersRepository.transaction(async (tx) => {
+      const existing = await this.ordersRepository.findByBrand(
+        brandId,
+        orderId,
+        tx,
+      );
+      assertExists(existing, 'Order', orderId);
+
+      if (!existing.kitchen_tickets_order) {
+        throw new ConflictException({
+          code: 'ORDER_HAS_NO_KITCHEN_TICKET',
+          message: 'Cancel draft orders through the orders endpoint.',
+        });
+      }
+
+      const ticket = await this.kitchenTicketService.cancel(
+        existing.kitchen_tickets_order.kitchen_ticket_id,
+        tx,
+      );
+      const order = await this.ordersService.cancel(
+        brandId,
+        orderId,
+        actorId,
+        dto,
+        tx,
+      );
+
+      return { order, ticket };
     });
 
     this.kitchenTicketService.notifyChange();

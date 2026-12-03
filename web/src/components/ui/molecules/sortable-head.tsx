@@ -30,7 +30,7 @@ export default function SortableHead<F extends string>({
       <button
         type="button"
         onClick={() => onSort(field)}
-        className={`group -ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary ${
+        className={`group -ml-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 transition-colors outline-none hover:bg-ink/6 hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/40 ${
           active ? "text-ink" : ""
         }`}
       >
@@ -38,7 +38,7 @@ export default function SortableHead<F extends string>({
         <Icon
           aria-hidden="true"
           strokeWidth={2.25}
-          className={`size-3.5 shrink-0 transition-opacity ${active ? "opacity-100" : "opacity-70 group-hover:opacity-100"}`}
+          className={`size-3.5 shrink-0 transition-opacity ${active ? "opacity-100" : "opacity-40 group-hover:opacity-80"}`}
         />
       </button>
     </DataTableHead>

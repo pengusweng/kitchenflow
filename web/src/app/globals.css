@@ -18,8 +18,6 @@
   --color-field: var(--field);
   --color-surface-hover: var(--surface-hover);
   --color-hairline: var(--hairline);
-  /* Outline of a form control: text boxes, selects, switches. ≥3:1 against field and page (WCAG 1.4.11). */
-  --color-control: var(--control);
   --color-rail: var(--rail);
   --color-rail-line: var(--rail-line);
   --color-rail-muted: var(--rail-muted);
@@ -71,25 +69,17 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-  --animate-rise: rise 0.45s var(--ease-out-expo) both;
-  --animate-page-in: page-in 0.22s var(--ease-out-expo) both;
-  --animate-draw: draw 1.6s var(--ease-out-expo) both;
+  --animate-rise: rise 0.9s var(--ease-out-expo) both;
+  --animate-page-in: rise 0.45s var(--ease-out-expo) both;
+  --animate-draw: draw 2.2s var(--ease-out-expo) both;
   /* The login rail's brand logos, drifting left to right on a seamless loop. */
   --animate-brand-marquee: brand-marquee 36s linear infinite;
 
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translate3d(0, 0.5rem, 0);
-    }
-  }
-
-  /* Subtle compositor-only settle without opacity: 0 so Suspense handoffs never flash
-     and above-the-fold headings remain eligible for immediate LCP on first paint. */
-  @keyframes page-in {
-    from {
-      opacity: 0.92;
-      transform: translate3d(0, 0.375rem, 0);
+      transform: translateY(0.625rem);
+      filter: blur(4px);
     }
   }
 
@@ -125,8 +115,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  /* DESIGN.md › Focus Blue: 2px at full strength, 5.6:1 on the cream surface. */
-  --ring: #1f66c9;
+  --ring: oklch(0.708 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -156,7 +145,6 @@
   --field: #ffffff;
   --surface-hover: #f6efe8;
   --hairline: #e3d8cc;
-  --control: #76849a;
   /* The navy rail is the same in both themes; only the page moves around it. */
   --rail: rgb(25, 41, 62);
   --rail-line: #30445a;
@@ -186,8 +174,7 @@
   --destructive: oklch(0.68 0.19 24);
   --border: oklch(1 0 0 / 0.1);
   --input: oklch(1 0 0 / 0.16);
-  /* DESIGN.md › pale gold on the navy shell. */
-  --ring: #ffc18e;
+  --ring: oklch(0.62 0.03 255);
 
   --ink: oklch(0.95 0.012 80);
   --ink-muted: oklch(0.76 0.025 250);
@@ -201,7 +188,6 @@
   --field: oklch(0.23 0.03 255);
   --surface-hover: oklch(1 0 0 / 0.07);
   --hairline: oklch(1 0 0 / 0.1);
-  --control: oklch(0.6 0.03 255);
   --rail-pill: oklch(0.9 0.022 75);
   --rail-pill-ink: oklch(0.22 0.035 255);
 }
@@ -493,7 +479,7 @@ html.theme-animating body *::after {
 
 @layer base {
   * {
-    @apply border-border outline-ring;
+    @apply border-border outline-ring/50;
   }
   /* Cream, not white: route transitions snapshot the body under the moving
      rail, and a white body flashes beside it. Every page paints its own surface.

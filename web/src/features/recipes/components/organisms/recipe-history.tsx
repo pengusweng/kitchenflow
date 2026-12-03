@@ -25,7 +25,7 @@ export default function RecipeHistory({ versions, notice }: { versions: RecipeVe
           {rows.map(({ version, changes }, index) => (
             <li key={version.version} className="border-t border-hairline first:border-t-0">
               <details className="group">
-                <summary className="-mx-2 my-1 grid cursor-pointer list-none grid-cols-[2.25rem_minmax(0,1fr)_1rem] items-start gap-x-2 rounded-md px-2 py-2 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                <summary className="-mx-2 my-1 grid cursor-pointer list-none grid-cols-[2.25rem_minmax(0,1fr)_1rem] items-start gap-x-2 rounded-md px-2 py-2 outline-none hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
                   <span className="pt-px text-sm font-semibold text-ink tabular-nums">
                     <span className="sr-only">Version </span>v{version.version}
                   </span>

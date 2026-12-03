@@ -30,7 +30,6 @@ describe('KitchenQcService', () => {
     ready_at: null,
     handed_over_at: null,
     cancelled_at: null,
-    voided_at: null,
     notes: null,
     created_at: now,
     modified_at: now,

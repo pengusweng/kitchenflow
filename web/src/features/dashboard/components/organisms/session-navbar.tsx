@@ -1,10 +1,16 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireViewer } from "@/src/features/auth/services/viewer";
+import { validateCookie } from "@/src/features/auth/services/auth.service";
 import { WEB_ROLES } from "@/src/features/auth/utils/webRoles";
 import Navbar from "./navbar";
 
+
 export default async function SessionNavbar() {
-  const user = await requireViewer();
+  const token = (await cookies()).get("kkfc_session")?.value;
+  if (!token) redirect("/login");
+
+  const user = await validateCookie(token);
+  if (!user) redirect("/login");
   if (!WEB_ROLES.has(user.role)) redirect("/unauthorized");
 
   return (

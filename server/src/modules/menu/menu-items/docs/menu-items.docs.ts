@@ -64,7 +64,7 @@ export function UpdateMenuItemAvailabilityDocs() {
     ApiOperation({
       summary: 'Set menu item availability.',
       description:
-        'Available to SUPERADMIN, MANAGER, RECIPE_MANAGER, SUPERVISOR, KITCHEN_HEAD, and KITCHEN_STAFF; CASHIER_STAFF cannot change availability. All allowed roles can operate across brands. Supply an active menu item UUID and a JSON object with a required boolean availability. Sets is_available without changing is_active or channel overrides. The item brand must be active. An unavailable item cannot be used for new orders, even when its channel override is available. Setting the current value returns 409.',
+        'Available to SUPERADMIN, MANAGER, RECIPE_MANAGER, SUPERVISOR, KITCHEN_HEAD, KITCHEN_STAFF, and INVENTORY_STAFF; CASHIER_STAFF cannot change availability. All allowed roles can operate across brands. Supply an active menu item UUID and a JSON object with a required boolean availability. Sets is_available without changing is_active or channel overrides. The item brand must be active. An unavailable item cannot be used for new orders, even when its channel override is available. Setting the current value returns 409.',
     }),
     ApiParam({
       name: 'id',
