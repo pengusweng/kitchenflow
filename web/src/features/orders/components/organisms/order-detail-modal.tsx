@@ -32,6 +32,7 @@ type OrderDetailModalProps = {
   payment?: OrderPayment | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
   onOpenTicket?: (ticket: KitchenTicket, order: OrderDetail) => void;
 };
 
@@ -59,6 +60,7 @@ export default function OrderDetailModal({
   payment = null,
   open,
   onOpenChange,
+  onOpenChangeComplete,
   onOpenTicket,
 }: OrderDetailModalProps) {
   // The detail response is the fresher copy of the same order.
@@ -66,7 +68,7 @@ export default function OrderDetailModal({
   const placed = shown ? formatPlacedAt(shown.placedAt) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-xl ${SURFACE}`}

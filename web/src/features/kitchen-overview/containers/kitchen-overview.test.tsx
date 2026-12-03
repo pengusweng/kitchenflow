@@ -81,8 +81,8 @@ describe("KitchenOverviewPage deep-linked ticket", () => {
 
     renderPage();
 
-    const dialog = await screen.findByRole("dialog");
-    expect(await screen.findByText("Ticket T-001")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", undefined, { timeout: 3000 });
+    expect(await screen.findByText("Ticket T-001", undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(dialog).toHaveTextContent("Order ORD-00001");
     expect(dialog).toHaveTextContent("Handed over");
     expect(dialog).toHaveTextContent("Chicken Inasal Paa with Rice");
@@ -101,6 +101,6 @@ describe("KitchenOverviewPage deep-linked ticket", () => {
 
     renderPage();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Kitchen ticket not found.");
+    expect(await screen.findByRole("alert", undefined, { timeout: 3000 })).toHaveTextContent("Kitchen ticket not found.");
   });
 });

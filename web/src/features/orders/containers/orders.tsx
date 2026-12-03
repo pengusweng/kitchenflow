@@ -182,6 +182,9 @@ export default function OrdersPage() {
           payment={viewingPayment.data ?? null}
           open={modalOpen}
           onOpenChange={setModalOpen}
+          onOpenChangeComplete={(open) => {
+            if (!open) setViewing(null);
+          }}
           onOpenTicket={(ticket, orderDetail) => {
             flushSync(() => {
               setViewing(null);
