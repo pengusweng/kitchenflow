@@ -71,7 +71,9 @@ export default function MenuPage({ canManage }: MenuPageProps) {
     availabilityParam === "available" || availabilityParam === "unavailable" ? availabilityParam : "all";
 
   const [query, setQuery] = useUrlSearch();
-  const [active, setActive] = useState<ActiveFilter | undefined>("active");
+  const statusParam = searchParams.get("status")?.toLowerCase();
+  const active: ActiveFilter | undefined =
+    statusParam === "all" ? undefined : statusParam === "inactive" ? "inactive" : "active";
   const search = useDebouncedValue(query.trim());
 
   // Any filter change returns to page 1.
@@ -123,7 +125,13 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   }
   const setDetailOpen = (open: boolean) => {
     setModalOpen(open);
-    if (!open && itemParam) replaceSearchParams(searchParams, (params) => params.delete("item"));
+    if (!open) {
+      setOpenedLink(null);
+      const inUrl =
+        Boolean(itemParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("item"));
+      if (inUrl) replaceSearchParams(searchParams, (params) => params.delete("item"));
+    }
   };
 
   const createItem = useCreateMenuItem();
@@ -131,6 +139,14 @@ export default function MenuPage({ canManage }: MenuPageProps) {
   const setItemActive = useSetMenuItemActive();
   const setAvailabilityOf = useSetMenuItemAvailability();
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
+
+  function setActive(next: ActiveFilter | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next === undefined) params.set("status", "all");
+      else if (next === "inactive") params.set("status", "inactive");
+      else params.delete("status");
+    });
+  }
 
   function setBrand(code: string | undefined) {
     replaceSearchParams(searchParams, (params) => {
@@ -150,8 +166,12 @@ export default function MenuPage({ canManage }: MenuPageProps) {
     setRowNotice(null);
     setItemActive.reset();
     setAvailabilityError(null);
+    setOpenedLink(item.code);
     setViewing(item);
     setModalOpen(true);
+    replaceSearchParams(searchParams, (params) => {
+      params.set("item", item.code);
+    });
   }
 
   function setItemAvailability(target: MenuItem, available: boolean) {
@@ -226,9 +246,9 @@ export default function MenuPage({ canManage }: MenuPageProps) {
           filtered
             ? () => {
                 setQuery("");
-                setBrand(undefined);
-                setAvailability("all");
-                setActive("active");
+                replaceSearchParams(searchParams, (params) => {
+                  for (const key of ["q", "brand", "availability", "status"]) params.delete(key);
+                });
               }
             : undefined
         }

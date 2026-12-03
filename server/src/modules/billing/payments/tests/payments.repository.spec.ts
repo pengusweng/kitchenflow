@@ -12,12 +12,17 @@ describe('PaymentsRepository reads', () => {
   };
 
   // A saved payment as Prisma returns it with the receiver and order included.
-  function saved(paymentId: string, orderDiscount: typeof discount | null) {
+  function saved(
+    paymentId: string,
+    orderDiscount: typeof discount | null,
+    refundedBy: { first_name: string; last_name: string } | null = null,
+  ) {
     return {
       payment_id: paymentId,
       order_id: `order-${paymentId}`,
       amount: new Prisma.Decimal('178.57'),
       received_by: { first_name: 'Maria', last_name: 'Clara' },
+      refunded_by: refundedBy,
       order: {
         order_code: `ORD-${paymentId}`,
         order_channel: 'DINE_IN',
@@ -42,6 +47,7 @@ describe('PaymentsRepository reads', () => {
       findUnique,
       findMany,
       count,
+      groupBy,
       update,
       repository: new PaymentsRepository(prisma as unknown as PrismaService),
     };
@@ -63,6 +69,7 @@ describe('PaymentsRepository reads', () => {
         order_id: 'order-payment',
         amount: new Prisma.Decimal('178.57'),
         received_by_name: 'Maria Clara',
+        refunded_by_name: null,
         order_code: 'ORD-payment',
         order_channel: 'DINE_IN',
         discount: orderDiscount,
@@ -71,6 +78,9 @@ describe('PaymentsRepository reads', () => {
         where: { order_id: 'order-payment' },
         include: {
           received_by: {
+            select: { first_name: true, last_name: true },
+          },
+          refunded_by: {
             select: { first_name: true, last_name: true },
           },
           order: {
@@ -94,8 +104,11 @@ describe('PaymentsRepository reads', () => {
   );
 
   it('UT-PAY-026: lists payments with each order discount or null, without the raw order or receiver', async () => {
-    const { findMany, count, repository } = setup();
-    findMany.mockResolvedValue([saved('a', discount), saved('b', null)]);
+    const { findMany, count, groupBy, repository } = setup();
+    findMany.mockResolvedValue([
+      saved('a', discount),
+      saved('b', null, { first_name: 'Jose', last_name: 'Rizal' }),
+    ]);
     count.mockResolvedValue(2);
 
     const { payments, total } = await repository.findAll({
@@ -108,11 +121,51 @@ describe('PaymentsRepository reads', () => {
       discount,
       null,
     ]);
+    expect(payments.map((payment) => payment.refunded_by_name)).toEqual([
+      null,
+      'Jose Rizal',
+    ]);
     for (const payment of payments) {
       expect(payment).not.toHaveProperty('order');
       expect(payment).not.toHaveProperty('received_by');
+      expect(payment).not.toHaveProperty('refunded_by');
     }
+    expect(groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [expect.any(Object), { refunded_at: null }] },
+      }),
+    );
   });
+
+  it.each([
+    ['PAID', { refunded_at: null }],
+    ['REFUNDED', { refunded_at: { not: null } }],
+  ] as const)(
+    'UT-PAY-031: filters by status=%s while excluding refunded payments from summary totals',
+    async (status, expectedStatusWhere) => {
+      const { findMany, count, groupBy, repository } = setup();
+      findMany.mockResolvedValue([]);
+      count.mockResolvedValue(0);
+
+      await repository.findAll({ page: 1, limit: 10, status });
+
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining(expectedStatusWhere) as unknown,
+        }),
+      );
+      expect(groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            AND: [
+              expect.objectContaining(expectedStatusWhere),
+              { refunded_at: null },
+            ],
+          },
+        }),
+      );
+    },
+  );
 
   it('UT-PAY-027: records a refund only while refunded_at and refunded_by_id are null', async () => {
     const { update, repository } = setup();

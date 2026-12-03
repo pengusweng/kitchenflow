@@ -14,7 +14,7 @@ import TicketsTable from "../components/organisms/tickets-table";
 const TicketDetailModal = dynamic(() => import("../components/organisms/ticket-detail-modal"), { ssr: false });
 import { useCoarseNow } from "../hooks/useNow";
 import { useDayTickets } from "../hooks/useDayTickets";
-import { useHandoffPhotos, useQcHistory } from "../hooks/useTicketDetail";
+import { useHandoffPhotos, useQcHistory, useTicketById } from "../hooks/useTicketDetail";
 import { toKitchenTickets } from "../utils/ticket-records";
 import { countFlagged, filterTickets, TICKET_STAGES, TICKETS_PAGE_SIZE, type TicketStage } from "../utils/tickets";
 import LoadError from "@/src/components/ui/molecules/load-error";
@@ -50,9 +50,22 @@ export default function KitchenOverviewPage() {
   const [manualViewingId, setManualViewingId] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
 
-  const deepLinkedTicket = ticketParam
+  const listedDeepLinkedTicket = ticketParam
     ? tickets.find((ticket) => ticket.id === ticketParam || ticket.number === ticketParam) ?? null
     : null;
+  const fallbackTicketId =
+    ticketParam && !listedDeepLinkedTicket && !dayTickets.isPending ? ticketParam : null;
+  const fallbackTicket = useTicketById(fallbackTicketId);
+  const deepLinkedTicket = listedDeepLinkedTicket ?? fallbackTicket.data ?? null;
+  const ticketLoading =
+    Boolean(ticketParam) &&
+    !deepLinkedTicket &&
+    (dayTickets.isPending || fallbackTicket.isLoading);
+  const ticketError =
+    ticketParam && !deepLinkedTicket && !ticketLoading
+      ? fallbackTicket.error?.message ??
+        (fallbackTicket.data === null ? "This kitchen ticket was cancelled or voided." : null)
+      : null;
   const modalOpen = Boolean(ticketParam) || manualOpen;
   const viewing =
     (ticketParam ? deepLinkedTicket : null) ??
@@ -77,11 +90,16 @@ export default function KitchenOverviewPage() {
 
   function handleModalOpenChange(open: boolean) {
     setManualOpen(open);
-    if (!open && ticketParam) {
+    if (!open) {
       setManualViewingId(null);
-      replaceSearchParams(searchParams, (params) => {
-        params.delete("ticket");
-      });
+      const inUrl =
+        Boolean(ticketParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("ticket"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("ticket");
+        });
+      }
     }
   }
 
@@ -149,6 +167,9 @@ export default function KitchenOverviewPage() {
         onView={(ticket) => {
           setManualViewingId(ticket.id);
           setManualOpen(true);
+          replaceSearchParams(searchParams, (params) => {
+            params.set("ticket", ticket.id);
+          });
         }}
         emptyMessage={emptyMessage}
         footer={
@@ -170,6 +191,8 @@ export default function KitchenOverviewPage() {
           now={now}
           open={modalOpen}
           onOpenChange={handleModalOpenChange}
+          loading={ticketLoading}
+          error={ticketError}
           qc={{ data: qc.data, loading: qc.isPending, error: qc.error?.message }}
           photos={{ data: photos.data, loading: photos.isPending, error: photos.error?.message }}
         />

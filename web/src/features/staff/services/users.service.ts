@@ -44,6 +44,26 @@ export async function getUsers({ page, limit, status, search, role, sort }: GetU
   return result.data;
 }
 
+/** One account by ID (active or inactive), for deep-linking ?staff=<uuid>. */
+export async function getUser(userId: string): Promise<User> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/users/${encodeURIComponent(userId)}?activeOnly=false`, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw ApiError.network();
+  }
+
+  if (!response.ok) throw await ApiError.fromResponse(response, "Unable to load the account. Please try again.");
+
+  const result = userSchema.safeParse(await response.json().catch(() => null));
+  if (!result.success) throw new ApiError(response.status, undefined, "The server returned an invalid account.");
+  return result.data;
+}
+
 export async function createUser(input: CreateStaffInput, pin: string): Promise<User> {
   let response: Response;
   try {

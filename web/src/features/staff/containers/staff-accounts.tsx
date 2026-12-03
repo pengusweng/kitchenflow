@@ -1,11 +1,13 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import ActionNotice from "@/src/components/ui/molecules/action-notice";
 import { Button } from "@/components/ui/button";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
+import { replaceSearchParams } from "@/src/lib/search-params";
 import StaffFilterBar from "../components/organisms/staff-filter-bar";
 
 const CreateStaffModal = dynamic(() => import("../components/organisms/create-staff-modal"), { ssr: false });
@@ -16,25 +18,48 @@ import Pagination from "@/src/components/ui/molecules/pagination";
 import StaffTable from "../components/organisms/staff-table";
 import { useDeactivateStaff } from "../hooks/useDeactivateStaff";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import { USERS_PAGE_SIZE, useUsers } from "../hooks/useUsers";
-import type { UserRole } from "../schemas/userSchema";
-import { nextSort, toStaffMember, type StaffMember, type StaffSort, type StaffStatusFilter } from "../utils/staff";
+import { USERS_PAGE_SIZE, useUser, useUsers } from "../hooks/useUsers";
+import { userRoleSchema, type UserRole } from "../schemas/userSchema";
+import {
+  nextSort,
+  toStaffMember,
+  type StaffMember,
+  type StaffSort,
+  type StaffSortField,
+  type StaffStatusFilter,
+} from "../utils/staff";
 import LoadError from "@/src/components/ui/molecules/load-error";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
 
+const VALID_ROLE = new Set<string>(userRoleSchema.options);
+const VALID_SORT = new Set<string>(["name", "username", "role", "status"]);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseSort(raw: string | null): StaffSort {
+  const [by, order] = raw?.split(":") ?? [];
+  if (!by || !VALID_SORT.has(by) || (order !== "asc" && order !== "desc")) return null;
+  return { by: by as StaffSortField, order };
+}
+
 /** `currentUserId` hides Deactivate on your own row, so you can't lock yourself out by accident. */
 export default function StaffAccounts({ currentUserId }: { currentUserId?: string }) {
+  const searchParams = useSearchParams();
   const [query, setQuery] = useUrlSearch();
-  const [status, setStatus] = useState<StaffStatusFilter>("all");
-  const [role, setRole] = useState<UserRole | undefined>();
-  const [sort, setSort] = useState<StaffSort>(null);
+  const statusParam = searchParams.get("status")?.toLowerCase();
+  const status: StaffStatusFilter =
+    statusParam === "active" || statusParam === "inactive" ? statusParam : "all";
+  const rawRole = searchParams.get("role")?.toUpperCase();
+  const role: UserRole | undefined = rawRole && VALID_ROLE.has(rawRole) ? (rawRole as UserRole) : undefined;
+  const sort = parseSort(searchParams.get("sort"));
+  const staffParam = searchParams.get("staff");
+  const validStaffParam = staffParam && UUID_RE.test(staffParam) ? staffParam : null;
   const search = useDebouncedValue(query.trim());
   const [creating, setCreating] = useState(false);
   const [createMounted, setCreateMounted] = useState(false);
   if (creating && !createMounted) setCreateMounted(true);
 
   const [viewing, setViewing] = useState<StaffMember | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   // Edit opened from a table row closes back to the table, not into the profile.
@@ -45,15 +70,25 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
   // Confirms the last PIN reset on the profile it was made from.
   const [notice, setNotice] = useState<string | null>(null);
 
-  const { deactivate, error: deactivateError, resetError } = useDeactivateStaff((member) => {
-    setViewing(member); // the modal now shows "Inactive" and hides the Deactivate button
-    if (!modalOpen) setRowNotice(`${member.name} was deactivated and can no longer sign in.`);
-  });
+  function setStatus(next: StaffStatusFilter) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next === "all") params.delete("status");
+      else params.set("status", next);
+    });
+  }
 
-  function clearMessages() {
-    resetError();
-    setNotice(null);
-    setRowNotice(null);
+  function setRole(next: UserRole | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("role", next);
+      else params.delete("role");
+    });
+  }
+
+  function setSort(next: StaffSort) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("sort", `${next.by}:${next.order}`);
+      else params.delete("sort");
+    });
   }
 
   const filterKey = `${status}|${role ?? ""}|${search}|${sort ? `${sort.by}:${sort.order}` : ""}`;
@@ -66,6 +101,59 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
   const staff = data?.data.map(toStaffMember) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
+
+  const detailModalOpen = (Boolean(staffParam) && !editOpen && !resetPinOpen) || manualOpen;
+  const linkedRow = staffParam ? (staff.find((member) => member.id === staffParam) ?? null) : null;
+  const fallbackUserId = validStaffParam && !linkedRow && viewing?.id !== validStaffParam ? validStaffParam : null;
+  const detail = useUser(fallbackUserId);
+  const shown =
+    viewing && (!validStaffParam || editOpen || resetPinOpen || viewing.id === validStaffParam)
+      ? viewing
+      : linkedRow ?? (detail.data && detail.data.user_id === validStaffParam ? toStaffMember(detail.data) : null);
+  const detailLoading = Boolean(validStaffParam) && !shown && detail.isLoading;
+  const detailError =
+    staffParam && !shown && !detailLoading
+      ? validStaffParam
+        ? (detail.error?.message ?? "Staff account not found.")
+        : "Staff account not found."
+      : undefined;
+
+  const { deactivate, error: deactivateError, resetError } = useDeactivateStaff((member) => {
+    setViewing(member); // the modal now shows "Inactive" and hides the Deactivate button
+    if (!detailModalOpen) setRowNotice(`${member.name} was deactivated and can no longer sign in.`);
+  });
+
+  function clearMessages() {
+    resetError();
+    setNotice(null);
+    setRowNotice(null);
+  }
+
+  function view(member: StaffMember) {
+    clearMessages();
+    setViewing(member);
+    setManualOpen(true);
+    replaceSearchParams(searchParams, (params) => {
+      params.set("staff", member.id);
+    });
+  }
+
+  function handleDetailOpenChange(open: boolean) {
+    if (!open && shown) setViewing(shown);
+    setManualOpen(open);
+    if (!open) {
+      resetError();
+      setNotice(null);
+      const inUrl =
+        Boolean(staffParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("staff"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("staff");
+        });
+      }
+    }
+  }
 
   let emptyMessage: React.ReactNode = "No accounts match these filters.";
   if (error) emptyMessage = <LoadError message={error.message} onRetry={() => refetch()} retrying={isRefetching} />;
@@ -93,18 +181,14 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
       />
 
       {/* Row actions report here; the profile dialog reports its own. */}
-      {modalOpen ? null : <ActionNotice error={deactivateError} message={rowNotice} onDismiss={clearMessages} />}
+      {detailModalOpen ? null : <ActionNotice error={deactivateError} message={rowNotice} onDismiss={clearMessages} />}
 
       <StaffTable
         staff={staff}
         currentUserId={currentUserId}
         sort={sort}
-        onSort={(by) => setSort((current) => nextSort(current, by))}
-        onView={(member) => {
-          clearMessages();
-          setViewing(member);
-          setModalOpen(true);
-        }}
+        onSort={(by) => setSort(nextSort(sort, by))}
+        onView={view}
         onEdit={(member) => {
           clearMessages();
           setViewing(member);
@@ -133,36 +217,37 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
         }
       />
 
-      {viewing || modalOpen ? (
+      {shown || detailModalOpen ? (
         <StaffDetailModal
-          member={viewing}
-          open={modalOpen}
-          onOpenChange={(open) => {
-            setModalOpen(open);
-            if (!open) {
-              resetError();
-              setNotice(null);
-            }
+          member={shown}
+          open={detailModalOpen}
+          onOpenChange={handleDetailOpenChange}
+          onOpenChangeComplete={(open) => {
+            if (!open && !editOpen && !resetPinOpen) setViewing(null);
           }}
+          loading={detailLoading}
+          loadError={detailError}
           onDeactivate={
-            viewing && viewing.id === currentUserId
+            shown && shown.id === currentUserId
               ? undefined
               : (member) => {
                   setNotice(null);
                   deactivate(member);
                 }
           }
-          onEdit={() => {
+          onEdit={(target) => {
             resetError();
             setNotice(null);
-            setModalOpen(false);
+            setViewing(target);
+            setManualOpen(false);
             setEditFromRow(false);
             setEditOpen(true);
           }}
-          onResetPin={() => {
+          onResetPin={(target) => {
             resetError();
             setNotice(null);
-            setModalOpen(false);
+            setViewing(target);
+            setManualOpen(false);
             setResetPinOpen(true);
           }}
           error={deactivateError}
@@ -170,36 +255,36 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
         />
       ) : null}
 
-      {viewing || resetPinOpen ? (
+      {shown || resetPinOpen ? (
         <ResetPinModal
-          member={viewing}
+          member={shown}
           open={resetPinOpen}
           onOpenChange={(open) => {
             setResetPinOpen(open);
-            if (!open) setModalOpen(true); // cancel goes back to the profile
+            if (!open) setManualOpen(true); // cancel goes back to the profile
           }}
           onReset={(member) => {
             setNotice(`${member.firstName}'s PIN has been reset. Share the new PIN with them in person.`);
             setResetPinOpen(false);
-            setModalOpen(true);
+            setManualOpen(true);
           }}
         />
       ) : null}
 
-      {viewing || editOpen ? (
+      {shown || editOpen ? (
         <EditStaffModal
-          member={viewing}
+          member={shown}
           open={editOpen}
           onOpenChange={(open) => {
             setEditOpen(open);
-            if (!open && !editFromRow) setModalOpen(true); // cancel goes back to the profile it came from
+            if (!open && !editFromRow) setManualOpen(true); // cancel goes back to the profile it came from
           }}
           onSaved={(user) => {
             const saved = toStaffMember(user);
             setViewing(saved);
             setEditOpen(false);
             if (editFromRow) setRowNotice(`${saved.name}'s account was updated.`);
-            else setModalOpen(true);
+            else setManualOpen(true);
           }}
         />
       ) : null}
@@ -211,8 +296,7 @@ export default function StaffAccounts({ currentUserId }: { currentUserId?: strin
           onCreated={(user) => {
             // Confirm by opening the new account's profile.
             setCreating(false);
-            setViewing(toStaffMember(user));
-            setModalOpen(true);
+            view(toStaffMember(user));
           }}
         />
       ) : null}

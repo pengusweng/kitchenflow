@@ -12,6 +12,11 @@ type StaffDetailModalProps = {
   member: StaffMember | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked account is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked account could not be loaded. */
+  loadError?: string;
   onEdit?: (member: StaffMember) => void;
   onDeactivate?: (member: StaffMember) => void;
   /** Offered on superadmin profiles, the only accounts with a PIN. Only superadmins reach this page. */
@@ -31,6 +36,9 @@ export default function StaffDetailModal({
   member,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
   onEdit,
   onDeactivate,
   onResetPin,
@@ -47,13 +55,16 @@ export default function StaffDetailModal({
         if (!next && isPrompting) return;
         onOpenChange(next);
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-lg ${SURFACE}`}
       >
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-hairline py-3 pr-3 pl-6">
-          <DialogTitle className="text-base font-semibold text-ink">Staff account profile</DialogTitle>
+          <DialogTitle className="text-base font-semibold text-ink">
+            {!member && loading ? "Loading account…" : "Staff account profile"}
+          </DialogTitle>
           <DialogClose
             render={<Button variant="ghost" size="icon-lg" className="size-10 text-ink-muted hover:text-ink" />}
           >
@@ -75,7 +86,19 @@ export default function StaffDetailModal({
               </DetailRow>
             </dl>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading account…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Staff account not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {notice && !error ? (
           <p

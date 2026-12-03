@@ -12,6 +12,11 @@ type BrandDetailModalProps = {
   brand: Brand | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked brand is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked brand could not be loaded. */
+  loadError?: string;
   onEdit?: (brand: Brand) => void;
   onDeactivate?: (brand: Brand) => void;
   /** Shown above the footer, e.g. when deactivating fails. */
@@ -27,6 +32,9 @@ export default function BrandDetailModal({
   brand,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
   onEdit,
   onDeactivate,
   error,
@@ -41,13 +49,16 @@ export default function BrandDetailModal({
         if (!next && isPrompting) return;
         onOpenChange(next);
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-lg ${SURFACE}`}
       >
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-hairline py-3 pr-3 pl-6">
-          <DialogTitle className="text-base font-semibold text-ink">Brand details</DialogTitle>
+          <DialogTitle className="text-base font-semibold text-ink">
+            {!brand && loading ? "Loading brand…" : "Brand details"}
+          </DialogTitle>
           <DialogClose
             render={<Button variant="ghost" size="icon-lg" className="size-10 text-ink-muted hover:text-ink" />}
           >
@@ -68,7 +79,19 @@ export default function BrandDetailModal({
               </DetailRow>
             </dl>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading brand…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Brand not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {error ? (
           <p

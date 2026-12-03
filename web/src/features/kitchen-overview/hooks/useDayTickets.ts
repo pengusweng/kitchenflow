@@ -12,6 +12,7 @@ export type KitchenStreamStatus = "idle" | "connecting" | "live" | "reconnecting
 export const kitchenTicketKeys = {
   today: (date: string | undefined) => ["kitchen-tickets", "today", date] as const,
   day: (day: string) => ["kitchen-tickets", "day", day] as const,
+  detail: (ticketId: string) => ["kitchen-tickets", "detail", ticketId] as const,
   qc: (ticketId: string) => ["kitchen-tickets", "qc", ticketId] as const,
   handoff: (ticketId: string) => ["kitchen-tickets", "handoff", ticketId] as const,
 };

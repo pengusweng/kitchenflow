@@ -112,7 +112,7 @@ export function FindAllPaymentsDocs() {
     ApiOperation({
       summary: 'List payments (supervisors and superadmins).',
       description:
-        'Supports page, limit, payment_method, order_channel, received_by_id, from and to (Asia/Manila paid dates), search (reference, order code or receiver), sortBy and sortOrder. Without sortBy the most recent payments come first. meta.summary totals every matching payment, across all pages, overall and by method. ' +
+        'Supports page, limit, payment_method, order_channel, status (PAID or REFUNDED), received_by_id, from and to (Asia/Manila paid dates), search (reference, order code or receiver), sortBy and sortOrder. Without sortBy the most recent payments come first. meta.summary totals every matching non-refunded payment, across all pages, overall and by method (refunded payments are excluded from totals). ' +
         DISCOUNT_NOTE,
     }),
     ApiResponse({

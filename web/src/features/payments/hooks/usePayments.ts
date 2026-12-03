@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getPaidOrder, getPayments, type PaymentListFilters } from "../services/payments.service";
+import { getPaidOrder, getPayment, getPayments, type PaymentListFilters } from "../services/payments.service";
 import { PAYMENTS_PAGE_SIZE, toPaidOrder } from "../utils/payments";
 
 // One request per page. The previous page stays in `data` (isPlaceholderData)
@@ -11,6 +11,16 @@ export function usePayments({ page, enabled = true, ...filters }: PaymentListFil
     queryFn: () => getPayments({ ...filters, page, limit: PAYMENTS_PAGE_SIZE }),
     placeholderData: keepPreviousData,
     enabled,
+    retry: false,
+  });
+}
+
+/** One payment by ID, for deep-linking ?payment=<uuid>. */
+export function usePayment(paymentId: string | null) {
+  return useQuery({
+    queryKey: ["payment", paymentId],
+    queryFn: () => getPayment(paymentId!),
+    enabled: paymentId !== null,
     retry: false,
   });
 }

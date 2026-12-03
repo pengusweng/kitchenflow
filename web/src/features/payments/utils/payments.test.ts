@@ -38,9 +38,27 @@ test.each([
   expect(kindOf(method, channel)).toBe(kind);
 });
 
+test("marks refunded payments and carries refund metadata", () => {
+  expect(toPayment(ROW)).toMatchObject({ status: "PAID", refundedAt: null, refundReason: null, refundedBy: null });
+  expect(
+    toPayment({
+      ...ROW,
+      refunded_at: "2026-11-27T05:00:00.000Z",
+      refund_reason: "Wrong order served.",
+      refunded_by_name: "Maria Clara",
+    }),
+  ).toMatchObject({
+    status: "REFUNDED",
+    refundedAt: "2026-11-27T05:00:00.000Z",
+    refundReason: "Wrong order served.",
+    refundedBy: "Maria Clara",
+  });
+});
+
 test("labels platform totals by the chosen platform, or both when none is chosen", () => {
   const summary = { amount: 300, by_method: [{ payment_method: "PLATFORM_SETTLED" as const, count: 2, amount: 300 }] };
 
+  expect(toSummary(summary, "FOODPANDA")).toMatchObject({ paidCount: 2, amount: 300 });
   expect(toSummary(summary, "FOODPANDA").parts[0].label).toBe("foodpanda");
   expect(toSummary(summary, undefined).parts[0].label).toBe("GrabFood & foodpanda");
 });

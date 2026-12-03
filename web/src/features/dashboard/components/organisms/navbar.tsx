@@ -162,13 +162,13 @@ export default function Navbar({ user }: { user: Pick<NavUserProps, "name" | "ro
           <span className="relative size-5">
             <Menu
               className={cn(
-                "absolute inset-0 size-5 transition duration-300 ease-drawer motion-reduce:transition-none",
+                "absolute inset-0 size-5 transition-[scale,rotate,opacity] duration-300 ease-drawer motion-reduce:transition-opacity motion-reduce:duration-150",
                 open && "max-lg:scale-50 max-lg:rotate-90 max-lg:opacity-0",
               )}
             />
             <X
               className={cn(
-                "absolute inset-0 size-5 transition duration-300 ease-drawer motion-reduce:transition-none lg:hidden",
+                "absolute inset-0 size-5 transition-[scale,rotate,opacity] duration-300 ease-drawer motion-reduce:transition-opacity motion-reduce:duration-150 lg:hidden",
                 !open && "scale-50 -rotate-90 opacity-0",
               )}
             />

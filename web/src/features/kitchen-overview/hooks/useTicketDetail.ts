@@ -1,10 +1,23 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { getHandoffPhotos, getQcHistory } from "../services/kitchen-tickets.service";
-import { toQcAttempts } from "../utils/ticket-records";
+import { getHandoffPhotos, getQcHistory, getTicket } from "../services/kitchen-tickets.service";
+import { toKitchenTicket, toQcAttempts } from "../utils/ticket-records";
 import { hasQcHistory, showsHandoffPhotos, type KitchenTicket } from "../utils/tickets";
 import { kitchenTicketKeys } from "./useDayTickets";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Fallback single-ticket lookup when a deep-linked ticket isn't in the loaded day's list (e.g. from an earlier day). */
+export function useTicketById(ticketId: string | null) {
+  const enabled = ticketId !== null && UUID_RE.test(ticketId);
+  return useQuery({
+    queryKey: kitchenTicketKeys.detail(ticketId ?? ""),
+    queryFn: async ({ signal }) => toKitchenTicket(await getTicket(ticketId ?? "", signal)),
+    enabled,
+    retry: false,
+  });
+}
 
 /** The open ticket's QC history; off when no ticket is open or it hasn't been through QC. */
 export function useQcHistory(ticket: KitchenTicket | null) {

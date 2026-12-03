@@ -168,3 +168,9 @@ Feature: Global brand HTTP contracts and logo uploads
     Given list query the supplied value
     When brands are listed
     Then forward the trimmed search and status filters
+
+  @IT-BRND-036
+  Scenario: Forwards optional activeOnly query flag when reading one brand
+    Given an authenticated session and a brand ID with activeOnly=false or an invalid boolean
+    When the brand is fetched by ID
+    Then forward activeOnly=false to the service and reject invalid booleans with 400

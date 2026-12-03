@@ -59,7 +59,7 @@ function TicketDistribution({ summary }: { summary: KitchenActivitySummary }) {
           data-stage={stage}
           style={{ flexGrow: count }}
           title={`${label}: ${count} (${shareLabel(exactPct)})`}
-          className={cn("min-w-0 basis-0 bg-current motion-safe:transition-[flex-grow] motion-safe:duration-175 motion-safe:ease-out", STAGE_BAR_TONE[stage])}
+          className={cn("min-w-0 basis-0 bg-current motion-safe:transition-[flex-grow] motion-safe:duration-200 motion-safe:ease-out-expo", STAGE_BAR_TONE[stage])}
         />
       ))}
       {/* The unused part of the line, so the coloured part grows with the ticket count. */}
@@ -68,7 +68,7 @@ function TicketDistribution({ summary }: { summary: KitchenActivitySummary }) {
           data-stage="spare"
           style={{ flexGrow: spare }}
           aria-hidden="true"
-          className="min-w-0 basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-175 motion-safe:ease-out"
+          className="min-w-0 basis-0 motion-safe:transition-[flex-grow] motion-safe:duration-200 motion-safe:ease-out-expo"
         />
       ) : null}
     </div>
@@ -109,7 +109,13 @@ export default function KitchenActivityPanel({
           <span role="status" className={cn("inline-flex items-center gap-1.5 text-xs font-medium", connection?.tone)}>
             {connection ? (
               <>
-                <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full bg-current",
+                    streamStatus === "reconnecting" && "motion-safe:animate-pulse",
+                  )}
+                  aria-hidden="true"
+                />
                 {connection.label}
               </>
             ) : null}
@@ -118,7 +124,7 @@ export default function KitchenActivityPanel({
       </div>
 
       {isLoading ? (
-        <div aria-busy="true" aria-label="Loading kitchen activity" className="space-y-2">
+        <div aria-busy="true" aria-label="Loading kitchen activity" className="space-y-2 motion-safe:animate-pulse">
           <SkeletonBar className="h-2.5 w-full rounded-full" />
           <div className="divide-y divide-hairline">
             {Array.from({ length: 7 }, (_, index) => (
@@ -150,7 +156,7 @@ export default function KitchenActivityPanel({
               <li key={stage}>
                 <Link
                   href={kitchenHref({ day, stage })}
-                  className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-1 text-sm transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted lg:pointer-fine:min-h-9"
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 py-1 text-sm transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted lg:pointer-fine:min-h-9"
                 >
                   <span className={cn("flex min-w-0 items-center gap-2.5", count === 0 ? "text-ink-muted" : "font-medium text-ink")}>
                     <span
