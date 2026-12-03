@@ -1,10 +1,10 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AuditRepository } from '../audit.repository';
 import { AuditService } from '../audit.service';
 import { FindAuditLogsDTO } from '../dto/find-audit-logs.dto';
 
 describe('AuditService defensive boundaries', () => {
-  const repository = { findAll: jest.fn() };
+  const repository = { findAll: jest.fn(), findOne: jest.fn() };
   const service = new AuditService(repository as unknown as AuditRepository);
 
   beforeEach(() => {
@@ -13,6 +13,7 @@ describe('AuditService defensive boundaries', () => {
       total: 0,
       counts: { all: 0, SUCCESS: 0, DENIED: 0, FAILED: 0 },
     });
+    repository.findOne.mockReset();
   });
 
   it('UT-AUDIT-001: applies bounded defaults for internal callers', async () => {
@@ -89,5 +90,15 @@ describe('AuditService defensive boundaries', () => {
     const error = new Error('Database unavailable');
     repository.findAll.mockRejectedValue(error);
     await expect(service.findAll()).rejects.toBe(error);
+  });
+
+  it('UT-AUDIT-025: returns a matching audit entry or throws NotFoundException when absent', async () => {
+    const record = { audit_log_id: '00000000-0000-4000-8000-000000000001' };
+    repository.findOne.mockResolvedValueOnce(record).mockResolvedValueOnce(null);
+
+    expect(await service.findOne(record.audit_log_id)).toEqual(record);
+    await expect(service.findOne(record.audit_log_id)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
   });
 });

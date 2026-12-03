@@ -16,7 +16,7 @@ describe('Audit list HTTP API', () => {
   let url: string;
   const auth = { validateSession: jest.fn() };
   const prisma = {
-    auditLog: { findMany: jest.fn(), count: jest.fn() },
+    auditLog: { findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -322,4 +322,21 @@ describe('Audit list HTTP API', () => {
       expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
     },
   );
+
+  it('IT-AUDIT-022: reads one audit entry by UUID, returns 404 when missing, and rejects malformed IDs with 400', async () => {
+    const entryId = '00000000-0000-4000-8000-000000000001';
+    prisma.auditLog.findUnique
+      .mockResolvedValueOnce({ audit_log_id: entryId, action: 'USER_UPDATED' })
+      .mockResolvedValueOnce(null);
+
+    const found = await fetch(`${url}/${entryId}`, { headers });
+    expect(found.status).toBe(200);
+    expect(await found.json()).toEqual({
+      audit_log_id: entryId,
+      action: 'USER_UPDATED',
+    });
+
+    expect((await fetch(`${url}/${entryId}`, { headers })).status).toBe(404);
+    expect((await fetch(`${url}/not-a-uuid`, { headers })).status).toBe(400);
+  });
 });

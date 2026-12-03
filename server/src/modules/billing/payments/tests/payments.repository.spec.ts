@@ -141,7 +141,7 @@ describe('PaymentsRepository reads', () => {
     ['PAID', { refunded_at: null }],
     ['REFUNDED', { refunded_at: { not: null } }],
   ] as const)(
-    'UT-PAY-029: filters by status=%s while excluding refunded payments from summary totals',
+    'UT-PAY-031: filters by status=%s while excluding refunded payments from summary totals',
     async (status, expectedStatusWhere) => {
       const { findMany, count, groupBy, repository } = setup();
       findMany.mockResolvedValue([]);

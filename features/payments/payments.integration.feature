@@ -44,7 +44,7 @@ Feature: Payment HTTP contracts
 
   @IT-PAY-007
   Scenario: Lists payments with parsed filters
-    Given page, limit, method, order channel, receiver, date, search and sort filters
+    Given page, limit, method, order channel, status, receiver, date, search and sort filters
     When payments are listed
     Then pass the parsed query to the service and return 200
 
