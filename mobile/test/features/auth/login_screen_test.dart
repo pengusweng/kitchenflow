@@ -206,10 +206,19 @@ void main() {
         expect(titleWidget.style?.fontWeight, KkfcFontWeights.bold);
         expect(titleWidget.style?.fontSize, KkfcTextSizes.textMd);
 
-        // Brands are rendered with bullet separators
-        expect(find.text('Gamcheon'), findsOneWidget);
-        expect(find.text("Aurelia's Inasal"), findsOneWidget);
-        expect(find.text('King Kungs Kafé'), findsOneWidget);
+        // Brands are rendered as white monochrome logos with bullet separators
+        expect(
+          find.byKey(const ValueKey('brand-panel-logo-Gamcheon')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey("brand-panel-logo-Aurelia's Inasal")),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('brand-panel-logo-King Kungs Kafé')),
+          findsOneWidget,
+        );
 
         // On phone, brands are centered horizontally in the middle of the header
         final brandsRect = tester.getRect(brandsFinder);

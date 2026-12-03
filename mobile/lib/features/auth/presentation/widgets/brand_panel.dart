@@ -28,9 +28,9 @@ class BrandPanel extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(
               compact ? KkfcSpace.space4 : KkfcSpace.space6,
-              topPadding + (compact ? KkfcSpace.space3 : KkfcSpace.space4),
+              topPadding + (compact ? KkfcSpace.space2 : KkfcSpace.space3),
               compact ? KkfcSpace.space4 : KkfcSpace.space6,
-              compact ? KkfcSpace.space4 : KkfcSpace.space5,
+              compact ? KkfcSpace.space2 : KkfcSpace.space3,
             ),
             child: compact
                 ? Column(
@@ -38,7 +38,7 @@ class BrandPanel extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       _buildBranding(context),
-                      const SizedBox(height: KkfcSpace.space2),
+                      const SizedBox(height: KkfcSpace.space1),
                       Center(child: _buildBrands(context)),
                     ],
                   )
@@ -99,9 +99,54 @@ class BrandPanel extends StatelessWidget {
     );
   }
 
+  /// Turns the maroon circular badge into a crisp white disc while knocking
+  /// out the "gamcheon" lettering so the navy header shows through.
+  static const ColorFilter _gamcheonWhiteFilter = ColorFilter.matrix(<double>[
+    0, 0, 0, 0, 255,
+    0, 0, 0, 0, 255,
+    0, 0, 0, 0, 255,
+    0, -1.2, 0, 1.2, 0,
+  ]);
+
+  /// Keeps the dark brown monkey/wordmark and gold crown opaque white while
+  /// dropping the cream outer halo and white face fill to transparent.
+  static const ColorFilter _kingKungsWhiteFilter = ColorFilter.matrix(<double>[
+    0, 0, 0, 0, 255,
+    0, 0, 0, 0, 255,
+    0, 0, 0, 0, 255,
+    0, 0, -1.3, 1.3, -30,
+  ]);
+
+  Widget _buildBrandLogo({
+    required String assetPath,
+    required String semanticLabel,
+    required double height,
+    ColorFilter? colorFilter,
+  }) {
+    final image = Image.asset(
+      assetPath,
+      key: ValueKey('brand-panel-logo-$semanticLabel'),
+      height: height,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      color: colorFilter == null ? Colors.white : null,
+      colorBlendMode: colorFilter == null ? BlendMode.srcIn : null,
+      semanticLabel: semanticLabel,
+      errorBuilder: (_, _, _) => Text(
+        semanticLabel,
+        style: KkfcTypography.textXs.copyWith(color: Colors.white),
+      ),
+    );
+
+    if (colorFilter != null) {
+      return ColorFiltered(colorFilter: colorFilter, child: image);
+    }
+    return image;
+  }
+
   Widget _buildBrands(BuildContext context) {
-    final brandStyle = KkfcTypography.textXs.copyWith(
-      color: Colors.white.withValues(alpha: 0.65),
+    final separatorStyle = KkfcTypography.textXs.copyWith(
+      color: Colors.white.withValues(alpha: 0.45),
       fontWeight: KkfcFontWeights.regular,
     );
 
@@ -110,14 +155,28 @@ class BrandPanel extends StatelessWidget {
       child: Wrap(
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: compact ? KkfcSpace.space2 : KkfcSpace.space3,
+        spacing: compact ? KkfcSpace.space1 : KkfcSpace.space2,
         runSpacing: 2,
         children: [
-          Text('Gamcheon', style: brandStyle),
-          Text('·', style: brandStyle),
-          Text("Aurelia's Inasal", style: brandStyle),
-          Text('·', style: brandStyle),
-          Text('King Kungs Kafé', style: brandStyle),
+          _buildBrandLogo(
+            assetPath: 'assets/images/aurelia.png',
+            semanticLabel: "Aurelia's Inasal",
+            height: compact ? 28.0 : 34.0,
+          ),
+          Text('·', style: separatorStyle),
+          _buildBrandLogo(
+            assetPath: 'assets/images/gamcheon.png',
+            semanticLabel: 'Gamcheon',
+            height: compact ? 36.0 : 44.0,
+            colorFilter: _gamcheonWhiteFilter,
+          ),
+          Text('·', style: separatorStyle),
+          _buildBrandLogo(
+            assetPath: 'assets/images/king_kungs.png',
+            semanticLabel: 'King Kungs Kafé',
+            height: compact ? 26.0 : 32.0,
+            colorFilter: _kingKungsWhiteFilter,
+          ),
         ],
       ),
     );
