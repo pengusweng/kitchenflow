@@ -188,7 +188,7 @@ class KitchenBoardTicket {
   }
 
   /// Returns a copy of this ticket with channel, reference, payment status,
-  /// and brand updated from the associated [orderMap].
+  /// notes, and brand updated from the associated [orderMap].
   KitchenBoardTicket applyOrder(Map<String, dynamic> orderMap) {
     final channel = _parseChannel({}, orderMap, fallbackChannel: data.channel);
     final reference = _parseReference({}, orderMap, channel, orderCode);
@@ -203,6 +203,7 @@ class KitchenBoardTicket {
     final brand = brands.isNotEmpty
         ? brands.first
         : _parseBrand({}, orderMap, orderCode);
+    final mergedItems = _mergeOrderNotesIntoItems(data.items, orderMap);
 
     return copyWith(
       hasExplicitPaymentStatus: hasExplicit || hasExplicitPaymentStatus,
@@ -212,8 +213,105 @@ class KitchenBoardTicket {
         paymentStatus: paymentStatus,
         brand: brand,
         brands: brands.isNotEmpty ? brands : data.effectiveBrands,
+        items: mergedItems,
       ),
     );
+  }
+
+  static String _formatNote(String raw) {
+    final trimmed = raw.trim();
+    return trimmed.toLowerCase().startsWith('note:')
+        ? trimmed
+        : 'Note: $trimmed';
+  }
+
+  static List<KitchenTicketItem> _mergeOrderNotesIntoItems(
+    List<KitchenTicketItem> items,
+    Map<String, dynamic> orderMap,
+  ) {
+    if (items.isEmpty) return items;
+
+    final updated = List<KitchenTicketItem>.from(items);
+    final rawItems =
+        orderMap['order_items_order'] ??
+        orderMap['order_items'] ??
+        orderMap['items'];
+
+    if (rawItems is List) {
+      final usedIndices = <int>{};
+      for (final entry in rawItems) {
+        if (entry is! Map) continue;
+        final itemNote = (entry['notes'] as String?)?.trim();
+        if (itemNote == null || itemNote.isEmpty) continue;
+
+        final formattedNote = _formatNote(itemNote);
+        final entryOrderItemId =
+            (entry['order_item_id'] as String?) ?? (entry['id'] as String?);
+        final entryMenuItemId =
+            (entry['menu_item_id'] as String?) ??
+            (entry['menuItemId'] as String?);
+        final entryName =
+            ((entry['item_name'] as String?) ?? (entry['name'] as String?))
+                ?.trim()
+                .toLowerCase();
+
+        int matchIndex = -1;
+        if (entryOrderItemId != null && entryOrderItemId.isNotEmpty) {
+          matchIndex = updated.indexWhere(
+            (item) => item.orderItemId == entryOrderItemId,
+          );
+        }
+        if (matchIndex == -1 &&
+            entryMenuItemId != null &&
+            entryMenuItemId.isNotEmpty) {
+          for (var i = 0; i < updated.length; i++) {
+            if (!usedIndices.contains(i) &&
+                updated[i].menuItemId == entryMenuItemId) {
+              matchIndex = i;
+              break;
+            }
+          }
+        }
+        if (matchIndex == -1 && entryName != null && entryName.isNotEmpty) {
+          for (var i = 0; i < updated.length; i++) {
+            if (!usedIndices.contains(i) &&
+                updated[i].name.trim().toLowerCase() == entryName) {
+              matchIndex = i;
+              break;
+            }
+          }
+        }
+
+        if (matchIndex != -1) {
+          usedIndices.add(matchIndex);
+          final target = updated[matchIndex];
+          final alreadyHas = target.modifiers.any(
+            (m) => m.trim().toLowerCase() == formattedNote.toLowerCase(),
+          );
+          if (!alreadyHas) {
+            updated[matchIndex] = target.copyWith(
+              modifiers: [...target.modifiers, formattedNote],
+            );
+          }
+        }
+      }
+    }
+
+    final rawOrderNote = (orderMap['notes'] as String?)?.trim();
+    if (rawOrderNote != null && rawOrderNote.isNotEmpty) {
+      final formattedOrderNote = _formatNote(rawOrderNote);
+      final first = updated.first;
+      final alreadyHas = first.modifiers.any(
+        (m) => m.trim().toLowerCase() == formattedOrderNote.toLowerCase(),
+      );
+      if (!alreadyHas) {
+        updated[0] = first.copyWith(
+          modifiers: [...first.modifiers, formattedOrderNote],
+        );
+      }
+    }
+
+    return updated;
   }
 
   /// Returns a copy of this ticket with updated brand information.
@@ -803,7 +901,11 @@ class KitchenBoardTicket {
         orderMap?['order_items_order'] ??
         orderMap?['items'];
 
-    final ticketNote = (json['notes'] as String?)?.trim();
+    final rawTicketNote = (json['notes'] as String?)?.trim();
+    final rawOrderNote = (orderMap?['notes'] as String?)?.trim();
+    final ticketNote = (rawTicketNote != null && rawTicketNote.isNotEmpty)
+        ? rawTicketNote
+        : rawOrderNote;
     final parsed = <KitchenTicketItem>[];
 
     if (rawItems is List) {

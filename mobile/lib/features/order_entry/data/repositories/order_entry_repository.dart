@@ -49,10 +49,13 @@ Map<String, dynamic> buildCreateOrderPayload({
       'merchant_store_reference': trimmedStore,
     if (channel.isPlatform && trimmedReference.isNotEmpty)
       'external_order_reference': trimmedReference,
-    if (channel == MenuChannel.takeaway && trimmedReference.isNotEmpty)
-      'notes': trimmedNotes.isEmpty
-          ? trimmedReference
-          : '$trimmedReference · $trimmedNotes',
+    if (channel == MenuChannel.takeaway &&
+        (trimmedReference.isNotEmpty || trimmedNotes.isNotEmpty))
+      'notes': trimmedReference.isEmpty
+          ? trimmedNotes
+          : (trimmedNotes.isEmpty
+                ? trimmedReference
+                : '$trimmedReference · $trimmedNotes'),
     if (channel != MenuChannel.takeaway && trimmedNotes.isNotEmpty)
       'notes': trimmedNotes,
     'lines': [
@@ -62,6 +65,8 @@ Map<String, dynamic> buildCreateOrderPayload({
           'quantity': line.quantity,
           if (line.selectedModifierIds.isNotEmpty)
             'modifier_ids': line.selectedModifierIds,
+          if (line.kitchenNote != null && line.kitchenNote!.trim().isNotEmpty)
+            'notes': line.kitchenNote!.trim(),
         },
     ],
   };
