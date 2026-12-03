@@ -1,24 +1,42 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, debugPrint, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
-/// Shared disk cache manager for POS menu item photos.
+/// Whether the current platform supports `flutter_cache_manager`'s SQLite-backed
+/// disk cache (`sqflite` is available on Android, iOS, and macOS; Web uses the
+/// browser's built-in HTTP disk cache, and Windows/Linux do not bundle sqflite).
+bool get menuItemDiskCacheSupported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+class _MenuImageCacheManager extends CacheManager with ImageCacheManager {
+  _MenuImageCacheManager()
+    : super(
+        Config(
+          MenuItemImageCache.cacheKey,
+          stalePeriod: const Duration(days: 14),
+          maxNrOfCacheObjects: 300,
+        ),
+      );
+}
+
+/// Shared disk cache manager for POS menu item photos on supported platforms.
 ///
-/// Menu photos rarely change during a shift, so caching up to 300 images on
-/// disk for 14 days avoids re-downloading across restarts and brand switches.
+/// Mixes in [ImageCacheManager] so `maxWidthDiskCache` resizing works cleanly
+/// with `cached_network_image`. Menu photos rarely change during a shift, so
+/// caching up to 300 images on disk for 14 days avoids re-downloading across
+/// restarts and brand switches.
 class MenuItemImageCache {
   MenuItemImageCache._();
 
   static const String cacheKey = 'kkfcMenuItemImages';
   static const int maxDiskImageWidth = 720;
 
-  static final CacheManager instance = CacheManager(
-    Config(
-      cacheKey,
-      stalePeriod: const Duration(days: 14),
-      maxNrOfCacheObjects: 300,
-    ),
-  );
+  static final ImageCacheManager instance = _MenuImageCacheManager();
 }
 
 const Set<String> _signedQueryParamNames = {
@@ -74,24 +92,28 @@ int bucketMenuImageWidth(double physicalWidth) {
 }
 
 /// Builds the [ImageProvider] used by [MenuItemImage] and background prefetching
-/// so prefetched images populate both the disk cache and the in-memory cache.
+/// so prefetched images populate both the disk cache (where supported) and the
+/// in-memory cache.
 ImageProvider<Object> buildMenuItemImageProvider(
   String url, {
   int memCacheWidth = 512,
   BaseCacheManager? cacheManager,
 }) {
-  final provider = CachedNetworkImageProvider(
-    url,
-    cacheKey: menuImageCacheKey(url),
-    cacheManager: cacheManager ?? MenuItemImageCache.instance,
-    maxWidth: MenuItemImageCache.maxDiskImageWidth,
-  );
+  final ImageProvider<Object> provider =
+      (cacheManager != null || menuItemDiskCacheSupported)
+      ? CachedNetworkImageProvider(
+          url,
+          cacheKey: menuImageCacheKey(url),
+          cacheManager: cacheManager ?? MenuItemImageCache.instance,
+          maxWidth: MenuItemImageCache.maxDiskImageWidth,
+        )
+      : NetworkImage(url);
   return ResizeImage.resizeIfNeeded(memCacheWidth, null, provider);
 }
 
-/// Displays a menu item's network or asset image with disk + memory caching,
-/// decoded resolution downscaling, and a warm placeholder fallback while
-/// loading, when missing, or when loading fails.
+/// Displays a menu item's network or asset image with disk + memory caching
+/// (browser HTTP cache on Web), decoded resolution downscaling, and a warm
+/// placeholder fallback while loading, when missing, or when loading fails.
 class MenuItemImage extends StatelessWidget {
   const MenuItemImage({
     super.key,
@@ -127,18 +149,42 @@ class MenuItemImage extends StatelessWidget {
     final targetWidth = bucketMenuImageWidth((targetLogicalWidth ?? 220.0) * dpr);
 
     if (url.startsWith('http://') || url.startsWith('https://')) {
-      return CachedNetworkImage(
-        imageUrl: url,
-        cacheKey: menuImageCacheKey(url),
-        cacheManager: cacheManager ?? MenuItemImageCache.instance,
+      if (cacheManager != null || menuItemDiskCacheSupported) {
+        return CachedNetworkImage(
+          imageUrl: url,
+          cacheKey: menuImageCacheKey(url),
+          cacheManager: cacheManager ?? MenuItemImageCache.instance,
+          fit: BoxFit.cover,
+          memCacheWidth: targetWidth,
+          maxWidthDiskCache: MenuItemImageCache.maxDiskImageWidth,
+          fadeInDuration: const Duration(milliseconds: 160),
+          fadeOutDuration: const Duration(milliseconds: 100),
+          useOldImageOnUrlChange: true,
+          placeholder: (_, _) => placeholder,
+          errorWidget: (_, failedUrl, error) {
+            if (kDebugMode) {
+              debugPrint('MenuItemImage failed to load $failedUrl: $error');
+            }
+            return placeholder;
+          },
+        );
+      }
+
+      return Image.network(
+        url,
         fit: BoxFit.cover,
-        memCacheWidth: targetWidth,
-        maxWidthDiskCache: MenuItemImageCache.maxDiskImageWidth,
-        fadeInDuration: const Duration(milliseconds: 160),
-        fadeOutDuration: const Duration(milliseconds: 100),
-        useOldImageOnUrlChange: true,
-        placeholder: (_, _) => placeholder,
-        errorWidget: (_, _, _) => placeholder,
+        cacheWidth: targetWidth,
+        gaplessPlayback: true,
+        errorBuilder: (_, error, _) {
+          if (kDebugMode) {
+            debugPrint('MenuItemImage failed to load $url: $error');
+          }
+          return placeholder;
+        },
+        loadingBuilder: (context, child, progress) {
+          if (progress == null) return child;
+          return placeholder;
+        },
       );
     }
 
