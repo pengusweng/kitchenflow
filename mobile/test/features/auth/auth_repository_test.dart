@@ -288,7 +288,7 @@ void main() {
   });
 
   test(
-    'UT-MOB-AUTH-REPO-007 RECIPE_MANAGER login is blocked with unauthorizedRole and session is not stored',
+    'UT-MOB-AUTH-REPO-011 RECIPE_MANAGER login is blocked with unauthorizedRole and session is not stored',
     () async {
       final store = _FakeTokenStore();
       var callCount = 0;

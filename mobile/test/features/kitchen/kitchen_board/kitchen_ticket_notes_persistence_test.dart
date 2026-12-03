@@ -14,7 +14,7 @@ void main() {
   );
 
   group('Order notes serialization in buildCreateOrderPayload', () {
-    test('includes trimmed per-line kitchenNote in lines payload', () {
+    test('UT-MOB-KITCHEN-NOTES-001 includes trimmed per-line kitchenNote in lines payload', () {
       final payload = buildCreateOrderPayload(
         channel: MenuChannel.dineIn,
         reference: 'T-04',
@@ -43,7 +43,7 @@ void main() {
       expect((lines[1] as Map<String, dynamic>).containsKey('notes'), isFalse);
     });
 
-    test('includes order-level notes for takeaway even without reference', () {
+    test('UT-MOB-KITCHEN-NOTES-002 includes order-level notes for takeaway even without reference', () {
       final payload = buildCreateOrderPayload(
         channel: MenuChannel.takeaway,
         reference: '',
@@ -56,7 +56,7 @@ void main() {
   });
 
   group('KitchenBoardTicket notes parsing and enrichment', () {
-    test('tryFromApiJson parses item notes and order-level notes', () {
+    test('UT-MOB-KITCHEN-NOTES-003 tryFromApiJson parses item notes and order-level notes', () {
       final ticket = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': 'kt-1',
         'order_id': 'ord-1',
@@ -83,7 +83,7 @@ void main() {
       );
     });
 
-    test('applyOrder merges item and order notes without duplicating', () {
+    test('UT-MOB-KITCHEN-NOTES-004 applyOrder merges item and order notes without duplicating', () {
       final initial = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': 'kt-2',
         'order_id': 'ord-2',
@@ -129,7 +129,7 @@ void main() {
       ]);
     });
 
-    test('preserveEnrichedDetails retains notes across status refresh', () {
+    test('UT-MOB-KITCHEN-NOTES-005 preserveEnrichedDetails retains notes across status refresh', () {
       final previous = KitchenBoardTicket.tryFromApiJson({
         'kitchen_ticket_id': 'kt-3',
         'order_id': 'ord-3',

@@ -47,7 +47,7 @@ class _CountingMenuRepository implements MenuRepository {
 
 void main() {
   group('menuImageCacheKey', () {
-    test('preserves static and versioned URLs', () {
+    test('UT-MOB-MENU-IMG-001 preserves static and versioned URLs', () {
       expect(
         menuImageCacheKey('https://cdn.example.com/menu/burger.jpg'),
         'https://cdn.example.com/menu/burger.jpg',
@@ -58,7 +58,7 @@ void main() {
       );
     });
 
-    test('strips expiring signed query parameters for stable caching', () {
+    test('UT-MOB-MENU-IMG-002 strips expiring signed query parameters for stable caching', () {
       const signedA =
           'https://storage.example.com/bucket/dish.webp?token=abc123&expires=1700000000';
       const signedB =
@@ -73,7 +73,7 @@ void main() {
   });
 
   group('bucketMenuImageWidth', () {
-    test('quantizes physical widths into shared cache buckets', () {
+    test('UT-MOB-MENU-IMG-003 quantizes physical widths into shared cache buckets', () {
       expect(bucketMenuImageWidth(180), 256);
       expect(bucketMenuImageWidth(256), 256);
       expect(bucketMenuImageWidth(310), 384);
@@ -85,7 +85,7 @@ void main() {
 
   group('MenuCatalogView progressive rendering', () {
     testWidgets(
-      'renders menu cards immediately without blocking on network image preload',
+      'WT-MOB-MENU-IMG-001 renders menu cards immediately without blocking on network image preload',
       (tester) async {
         tester.view.physicalSize = const Size(1068, 900);
         tester.view.devicePixelRatio = 1;
@@ -151,7 +151,7 @@ void main() {
     );
 
     test(
-      'reuses cached brand catalog across brand switches and refetches on invalidation',
+      'UT-MOB-MENU-IMG-004 reuses cached brand catalog across brand switches and refetches on invalidation',
       () async {
         final brandRepo = _FakeBrandRepository([brandA, brandB]);
         final menuRepo = _CountingMenuRepository();

@@ -535,7 +535,7 @@ void main() {
     });
 
     testWidgets(
-      'WT-MOB-LOGIN-019 recipe manager login shows access denied notice and does not start a session',
+      'WT-MOB-LOGIN-020 recipe manager login shows access denied notice and does not start a session',
       (tester) async {
         final repo = _FakeAuthRepository((_, _) async {
           throw const AuthException(
