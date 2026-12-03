@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 export const orderChannelSchema = z.enum(["DINE_IN", "TAKEAWAY", "GRABFOOD", "FOODPANDA"]);
-export const orderStatusSchema = z.enum(["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED"]);
+export const orderStatusSchema = z.enum(["DRAFT", "CONFIRMED", "PREPARING", "COMPLETED", "CANCELLED", "VOIDED"]);
 export const paymentStatusSchema = z.enum(["UNPAID", "PAID", "REFUNDED"]);
 export const paymentMethodSchema = z.enum(["CASH", "E_WALLET", "CARD", "PLATFORM_SETTLED"]);
+export const discountTypeSchema = z.enum(["SENIOR_CITIZEN", "PWD"]);
 
 // IDs are Postgres uuid columns; z.guid() accepts any UUID shape (seeded IDs aren't always v4).
 const id = z.guid();
@@ -14,31 +15,28 @@ const money = z.coerce.number().refine(Number.isFinite, "Invalid amount.");
 // The order row's own columns, shared by the list and detail responses.
 const orderFields = {
   order_id: id,
-  /** Brand prefix and daily number, e.g. "GC-00001". */
+  /** ORD- plus the daily number shared by every brand, e.g. "ORD-00001". */
   order_code: z.string(),
   /** Manila business date, serialized as midnight UTC. */
   order_date: timestamp,
-  brand_id: id,
   order_channel: orderChannelSchema,
   status: orderStatusSchema,
   payment_status: paymentStatusSchema,
-  payment_method: paymentMethodSchema.nullable(),
-  payment_reference: z.string().nullable(),
   table_reference: z.string().nullable(),
+  /** Amount due after any discount. */
+  total: money,
   external_order_reference: z.string().nullable(),
   notes: z.string().nullable(),
   cancellation_reason: z.string().nullable(),
   confirmed_at: timestamp.nullable(),
   completed_at: timestamp.nullable(),
   cancelled_at: timestamp.nullable(),
+  voided_at: timestamp.nullable(),
   created_at: timestamp,
 };
 
-/** One row of GET /api/orders: the order and its brand, without lines or ticket. */
-export const orderSummarySchema = z.object({
-  ...orderFields,
-  brand: z.object({ brand_id: id, code: z.string(), name: z.string() }),
-});
+/** One row of GET /api/orders: the order without lines or ticket. Orders have no brand; their lines may mix brands. */
+export const orderSummarySchema = z.object(orderFields);
 
 export const ordersPageSchema = z.object({
   data: z.array(orderSummarySchema),
@@ -55,6 +53,7 @@ export const ordersPageSchema = z.object({
       PREPARING: z.number().int(),
       COMPLETED: z.number().int(),
       CANCELLED: z.number().int(),
+      VOIDED: z.number().int(),
     }),
   }),
 });
@@ -80,23 +79,36 @@ const kitchenTicketSchema = z.object({
   handed_over_at: timestamp.nullable(),
 });
 
-/** GET /api/brands/:brandId/orders/:orderId: the row plus its lines and kitchen ticket. */
+/** GET /api/orders/:orderId: the row plus its lines and kitchen ticket. */
 export const orderDetailSchema = z.object({
   ...orderFields,
   order_items_order: z.array(orderItemSchema),
   kitchen_tickets_order: kitchenTicketSchema.nullable(),
 });
 
-/** GET /api/brands: only what the brand filter needs. */
-export const brandsPageSchema = z.object({
-  data: z.array(z.object({ brand_id: id, code: z.string(), name: z.string(), is_active: z.boolean() })),
+/** GET /api/payments/order/:orderId: only what the order detail shows. */
+export const orderPaymentSchema = z.object({
+  payment_method: paymentMethodSchema,
+  payment_reference: z.string().nullable(),
+  /** What the customer paid: the order total, after any discount. */
+  amount: money,
+  /** The order's senior or PWD discount, or null without one. */
+  discount: z
+    .object({
+      discount_type: discountTypeSchema,
+      holder_name: z.string(),
+      vat_exempt_amount: money,
+      discount_amount: money,
+    })
+    .nullable(),
 });
 
 export type OrderChannel = z.infer<typeof orderChannelSchema>;
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 export type PaymentStatus = z.infer<typeof paymentStatusSchema>;
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>;
+export type DiscountType = z.infer<typeof discountTypeSchema>;
+export type OrderPaymentRecord = z.infer<typeof orderPaymentSchema>;
 export type OrderSummaryRecord = z.infer<typeof orderSummarySchema>;
 export type OrdersPage = z.infer<typeof ordersPageSchema>;
 export type OrderDetailRecord = z.infer<typeof orderDetailSchema>;
-export type BrandsPage = z.infer<typeof brandsPageSchema>;

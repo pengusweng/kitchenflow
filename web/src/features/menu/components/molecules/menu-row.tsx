@@ -1,8 +1,8 @@
-import { Ban } from "lucide-react";
+import { Ban, Eye, Pencil } from "lucide-react";
 import { cn } from "cn";
 import { TableCell, TableRow } from "@/components/ui/table";
 import BrandLabel from "@/src/components/ui/atoms/brand-label";
-import ViewButton from "@/src/components/ui/atoms/view-button";
+import IconAction from "@/src/components/ui/atoms/icon-action";
 import { formatPeso, type MenuItem } from "../../utils/menu";
 import AvailabilitySwitch from "../atoms/availability-switch";
 import ChannelTags from "../atoms/channel-tags";
@@ -14,9 +14,11 @@ type MenuRowProps = {
   showBrand: boolean;
   onAvailabilityChange: (item: MenuItem, available: boolean) => void;
   onView?: (item: MenuItem) => void;
+  onEdit?: (item: MenuItem) => void;
+  onDeactivate?: (item: MenuItem) => void;
 };
 
-export default function MenuRow({ item, showBrand, onAvailabilityChange, onView }: MenuRowProps) {
+export default function MenuRow({ item, showBrand, onAvailabilityChange, onView, onEdit, onDeactivate }: MenuRowProps) {
   const off = !item.available;
 
   return (
@@ -70,8 +72,16 @@ export default function MenuRow({ item, showBrand, onAvailabilityChange, onView 
           onChange={(available) => onAvailabilityChange(item, available)}
         />
       </TableCell>
-      <TableCell className="py-2.5 pr-1.5 pl-1 text-right md:pr-2 md:pl-4">
-        <ViewButton label={`View ${item.name}`} onClick={() => onView?.(item)} />
+      <TableCell className="py-2 pr-1.5 pl-1 md:pr-2 md:pl-4">
+        <div className="flex items-center justify-end gap-0.5">
+          <IconAction icon={Eye} tooltip="View" label={`View ${item.name}`} onClick={() => onView?.(item)} />
+          {item.active && onEdit ? (
+            <IconAction icon={Pencil} tooltip="Edit" label={`Edit ${item.name}`} onClick={() => onEdit(item)} />
+          ) : <span aria-hidden="true" className="size-8 shrink-0 pointer-coarse:size-11" />}
+          {item.active && onDeactivate ? (
+            <IconAction icon={Ban} tooltip="Deactivate" label={`Deactivate ${item.name}`} onClick={() => onDeactivate(item)} tone="danger" />
+          ) : <span aria-hidden="true" className="size-8 shrink-0 pointer-coarse:size-11" />}
+        </div>
       </TableCell>
     </TableRow>
   );

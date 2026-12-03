@@ -1,21 +1,19 @@
-import type { MenuBrand } from "@/src/features/menu/utils/menu";
 import type { KitchenTicketRecord, QcAttemptRecord } from "../schemas/kitchenTicketSchema";
 import type { KitchenTicket, QcAttempt } from "./tickets";
 
 /**
- * Today's tickets as the board shows them. Cancelled tickets never reach the
- * line, so they're dropped here.
+ * Today's tickets as the board shows them. Cancelled and voided tickets never
+ * reach the line, so they're dropped here.
  */
-export function toKitchenTickets(records: KitchenTicketRecord[], brandFor: (id: string) => MenuBrand): KitchenTicket[] {
+export function toKitchenTickets(records: KitchenTicketRecord[]): KitchenTicket[] {
   return records.flatMap((record) => {
     const { status } = record;
-    if (status === "CANCELLED") return [];
+    if (status === "CANCELLED" || status === "VOIDED") return [];
     return [
       {
         id: record.kitchen_ticket_id,
         number: record.ticket_number,
         orderCode: record.order_code,
-        brand: brandFor(record.brand_id),
         channel: record.order_channel,
         stage: status,
         // Confirming the order creates its ticket, so the two match; created_at covers any order without one.

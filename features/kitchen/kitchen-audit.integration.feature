@@ -31,9 +31,8 @@ Feature: Kitchen audit logging
   Scenario: Audit every fulfillment step
     Test Case ID: IT-KFUL-019
     Given a kitchen head
-    When a ticket is acknowledged, prepared, sent for checking, checked, rejected and passed in QC, handed over and its order cancelled
-    Then each step writes a SUCCESS row naming its ticket, QC attempt or order
-    And the cancellation reason is not stored
+    When a ticket is acknowledged, prepared, sent for checking, checked, rejected and passed in QC, and handed over
+    Then each step writes a SUCCESS row naming its ticket or QC attempt
 
   # Jest: server/src/modules/kitchen/kitchen-fulfillment/tests/kitchen-fulfillment-audit.http.spec.ts
   # Context: Kitchen fulfillment audit logging
@@ -47,11 +46,11 @@ Feature: Kitchen audit logging
   # Jest: server/src/modules/kitchen/kitchen-fulfillment/tests/kitchen-fulfillment-audit.http.spec.ts
   # Context: Kitchen fulfillment audit logging
   @IT-KFUL-021
-  Scenario: Audit QC and cancellation denials for kitchen staff
+  Scenario: Audit a QC denial for kitchen staff
     Test Case ID: IT-KFUL-021
     Given kitchen staff
-    When they pass a QC attempt and cancel a confirmed order
-    Then both are DENIED with ACCESS_DENIED and no fulfillment step runs
+    When they pass a QC attempt
+    Then it is DENIED with ACCESS_DENIED and no fulfillment step runs
 
   # Jest: server/src/modules/kitchen/kitchen-fulfillment/tests/kitchen-fulfillment-audit.http.spec.ts
   # Context: Kitchen fulfillment audit logging

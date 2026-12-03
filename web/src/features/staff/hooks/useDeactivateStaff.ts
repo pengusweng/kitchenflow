@@ -20,7 +20,7 @@ export function useDeactivateStaff(onDeactivated: (member: StaffMember) => void)
     mutationFn: (member: StaffMember) =>
       withPin((pin) => deactivateUser(member.id, pin), {
         title: "Deactivate account",
-        description: `Enter your PIN to deactivate ${member.name}. They won't be able to sign in.`,
+        description: `Enter your PIN to deactivate ${member.name} (@${member.username}). They won't be able to sign in, and this can't be undone from the web.`,
       }),
     onSuccess: async (user, member) => {
       if (!user) return; // PIN prompt cancelled

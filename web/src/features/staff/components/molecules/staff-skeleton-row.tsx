@@ -30,8 +30,12 @@ export default function StaffSkeletonRow({ index }: { index: number }) {
       <TableCell className="px-3 py-3 md:px-4">
         <span className="block h-6 w-20 rounded-full bg-ink/8" />
       </TableCell>
-      <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
-        <span className="ml-auto block h-8 w-16 rounded-md bg-ink/8" />
+      <TableCell className="py-2 pr-1.5 pl-1 md:pr-2 md:pl-4">
+        <div className="flex justify-end gap-0.5">
+          {[0, 1, 2].map((slot) => (
+            <span key={slot} className="block size-8 rounded-md bg-ink/8 pointer-coarse:size-11" />
+          ))}
+        </div>
       </TableCell>
     </TableRow>
   );

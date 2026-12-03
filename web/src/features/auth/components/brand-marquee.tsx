@@ -50,6 +50,7 @@ export default function BrandMarquee({ className }: { className?: string }) {
                   alt=""
                   height={brand.height}
                   width={Math.round((brand.logo.width * brand.height) / brand.logo.height)}
+                  sizes="(min-width: 1024px) 160px, 112px"
                   className={cn(
                     "w-auto shrink-0 opacity-35 transition-opacity duration-300 select-none hover:opacity-80",
                     brand.className,

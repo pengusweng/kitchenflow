@@ -6,10 +6,13 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import {
   CHANNEL_LABEL,
+  DISCOUNT_TYPE_LABEL,
+  formatPeso,
   formatPlacedAt,
   PAYMENT_METHOD_LABEL,
   type KitchenTicket,
   type OrderDetail,
+  type OrderPayment,
   type OrderSummary,
 } from "../../utils/orders";
 import OrderStatusBadge from "../atoms/order-status-badge";
@@ -25,6 +28,8 @@ type OrderDetailModalProps = {
   detail: OrderDetail | null;
   /** Why the lines couldn't load, if they couldn't. */
   error?: string | null;
+  /** How the order was paid, once loaded; null while unpaid or hidden from this role. */
+  payment?: OrderPayment | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenTicket?: (ticket: KitchenTicket, order: OrderDetail) => void;
@@ -43,6 +48,7 @@ function Code({ children }: { children: string }) {
 // No kitchen ticket exists until an order is confirmed, so say why the button is missing.
 function noTicketReason(order: OrderDetail) {
   if (order.status === "CANCELLED") return "Cancelled before it reached the kitchen.";
+  if (order.status === "VOIDED") return "Voided before it reached the kitchen.";
   return "The kitchen gets a ticket once the order is confirmed.";
 }
 
@@ -50,6 +56,7 @@ export default function OrderDetailModal({
   order,
   detail,
   error = null,
+  payment = null,
   open,
   onOpenChange,
   onOpenTicket,
@@ -84,7 +91,6 @@ export default function OrderDetailModal({
           <div className="overflow-y-auto px-6 pt-2 pb-6" aria-busy={!detail && !error}>
             {/* The header already draws a rule above the first row. */}
             <dl className="[&>div:first-child]:border-t-0">
-              <DetailRow label="Brand">{shown.brand}</DetailRow>
               <DetailRow label="Channel">
                 <span className="flex flex-col gap-0.5">
                   <span>
@@ -103,13 +109,25 @@ export default function OrderDetailModal({
                 <span className="flex flex-col gap-0.5">
                   <span className="flex flex-wrap items-baseline gap-x-1.5">
                     <PaymentStatus payment={shown.payment} />
-                    {shown.paymentMethod ? (
-                      <span className="text-ink-muted">· {PAYMENT_METHOD_LABEL[shown.paymentMethod]}</span>
-                    ) : null}
+                    {payment ? <span className="text-ink-muted">· {PAYMENT_METHOD_LABEL[payment.method]}</span> : null}
                   </span>
-                  {shown.paymentReference ? <Code>{shown.paymentReference}</Code> : null}
+                  {payment?.reference ? <Code>{payment.reference}</Code> : null}
                 </span>
               </DetailRow>
+              {payment?.discount ? (
+                <DetailRow label="Discount">
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      {DISCOUNT_TYPE_LABEL[payment.discount.type]}
+                      <span className="text-ink-muted"> · {payment.discount.holderName}</span>
+                    </span>
+                    <span className="text-ink-muted tabular-nums">
+                      VAT exempt {formatPeso(payment.discount.vatExempt)} · 20% off {formatPeso(payment.discount.amount)} ·
+                      Paid {formatPeso(payment.amount)}
+                    </span>
+                  </span>
+                </DetailRow>
+              ) : null}
               {shown.notes ? <DetailRow label="Order note">{shown.notes}</DetailRow> : null}
             </dl>
 

@@ -295,3 +295,170 @@ describe('User brand removal migration', () => {
     }
   });
 });
+
+describe('Order brand removal migration', () => {
+  it('IT-ORD-057: merges each date into one order sequence, keeps the order codes and drops the brand', async () => {
+    requireTestDatabase();
+    const client = new Client({
+      connectionString: process.env.TEST_DATABASE_URL,
+    });
+    const schema = `order_brand_${randomUUID().replaceAll('-', '')}`;
+    await client.connect();
+    try {
+      await client.query(`CREATE SCHEMA "${schema}"`);
+      await client.query(`SET search_path TO "${schema}"`);
+      await client.query(`
+        CREATE TABLE brands (brand_id INTEGER PRIMARY KEY);
+        CREATE TABLE orders (
+          order_id INTEGER PRIMARY KEY,
+          brand_id INTEGER NOT NULL,
+          order_code VARCHAR(64) NOT NULL,
+          order_date DATE NOT NULL,
+          order_number INTEGER NOT NULL,
+          create_request_hash CHAR(64),
+          created_at TIMESTAMP(6) NOT NULL,
+          CONSTRAINT orders_brand_id_fkey FOREIGN KEY (brand_id) REFERENCES brands(brand_id)
+        );
+        CREATE INDEX orders_brand_id_created_at_idx ON orders(brand_id, created_at);
+        CREATE UNIQUE INDEX orders_brand_id_order_date_order_number_key
+          ON orders(brand_id, order_date, order_number);
+        CREATE TABLE order_daily_counters (
+          brand_id INTEGER NOT NULL,
+          order_date DATE NOT NULL,
+          last_number INTEGER NOT NULL CHECK (last_number > 0),
+          CONSTRAINT order_daily_counters_pkey PRIMARY KEY (brand_id, order_date),
+          CONSTRAINT order_daily_counters_brand_id_fkey FOREIGN KEY (brand_id) REFERENCES brands(brand_id)
+        );
+        INSERT INTO brands VALUES (1), (2);
+        INSERT INTO orders VALUES
+          (1, 1, 'GC-00001', '2026-11-29', 1, NULL, '2026-11-29 02:00:00'),
+          (2, 2, 'KK-00001', '2026-11-29', 1, NULL, '2026-11-29 01:00:00'),
+          (3, 1, 'GC-00002', '2026-11-29', 2, NULL, '2026-11-29 03:00:00'),
+          (4, 2, 'KK-00001', '2026-11-30', 1, NULL, '2026-11-30 01:00:00');
+        INSERT INTO order_daily_counters VALUES
+          (1, '2026-11-29', 2), (2, '2026-11-29', 3), (2, '2026-11-30', 1);
+      `);
+      await client.query(
+        await readFile(
+          join(
+            process.cwd(),
+            'prisma/migrations/20261130000100_drop_order_brand/migration.sql',
+          ),
+          'utf8',
+        ),
+      );
+
+      const orders = await client.query<{
+        order_id: number;
+        order_code: string;
+        order_number: number;
+      }>(
+        'SELECT order_id, order_code, order_number FROM orders ORDER BY order_id',
+      );
+      expect(orders.rows).toEqual([
+        { order_id: 1, order_code: 'GC-00001', order_number: 2 },
+        { order_id: 2, order_code: 'KK-00001', order_number: 1 },
+        { order_id: 3, order_code: 'GC-00002', order_number: 3 },
+        { order_id: 4, order_code: 'KK-00001', order_number: 1 },
+      ]);
+      const counters = await client.query<{
+        order_date: string;
+        last_number: number;
+      }>(
+        'SELECT order_date::text, last_number FROM order_daily_counters ORDER BY order_date',
+      );
+      expect(counters.rows).toEqual([
+        { order_date: '2026-11-29', last_number: 3 },
+        { order_date: '2026-11-30', last_number: 1 },
+      ]);
+      const columns = await client.query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = $1
+           AND column_name IN ('brand_id', 'create_request_hash')
+           AND table_name IN ('orders', 'order_daily_counters')`,
+        [schema],
+      );
+      expect(columns.rows).toEqual([]);
+      await expect(
+        client.query(
+          "UPDATE orders SET order_number = 1 WHERE order_date = '2026-11-29'",
+        ),
+      ).rejects.toMatchObject({ code: '23505' });
+    } finally {
+      await client.query('ROLLBACK');
+      await client.query('SET search_path TO public');
+      await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await client.end();
+    }
+  });
+});
+
+describe('Order status and username migration', () => {
+  it('IT-ORD-058: moves kitchen-stage order statuses to PREPARING, drops them from the enum and limits usernames to 16 characters', async () => {
+    requireTestDatabase();
+    const client = new Client({
+      connectionString: process.env.TEST_DATABASE_URL,
+    });
+    const schema = `order_statuses_${randomUUID().replaceAll('-', '')}`;
+    await client.connect();
+    try {
+      await client.query(`CREATE SCHEMA "${schema}"`);
+      await client.query(`SET search_path TO "${schema}"`);
+      await client.query(`
+        CREATE TYPE order_statuses AS ENUM ('DRAFT', 'CONFIRMED', 'PREPARING',
+          'REWORKING', 'CHECKING', 'READY', 'COMPLETED', 'CANCELLED');
+        CREATE TABLE orders (
+          order_id INTEGER PRIMARY KEY,
+          status order_statuses NOT NULL DEFAULT 'DRAFT'
+        );
+        CREATE TABLE users (username VARCHAR(64) NOT NULL);
+        INSERT INTO orders VALUES
+          (1, 'CONFIRMED'), (2, 'REWORKING'), (3, 'CHECKING'), (4, 'READY'), (5, 'COMPLETED');
+        INSERT INTO users VALUES ('sixteen_chars_ok');
+      `);
+      await client.query(
+        await readFile(
+          join(
+            process.cwd(),
+            'prisma/migrations/20261130000200_sync_order_statuses_and_usernames/migration.sql',
+          ),
+          'utf8',
+        ),
+      );
+
+      const orders = await client.query<{ status: string }>(
+        'SELECT status::text FROM orders ORDER BY order_id',
+      );
+      expect(orders.rows.map((row) => row.status)).toEqual([
+        'CONFIRMED',
+        'PREPARING',
+        'PREPARING',
+        'PREPARING',
+        'COMPLETED',
+      ]);
+      const values = await client.query<{ value: string }>(
+        'SELECT unnest(enum_range(NULL::order_statuses))::text AS value',
+      );
+      expect(values.rows.map((row) => row.value)).toEqual([
+        'DRAFT',
+        'CONFIRMED',
+        'PREPARING',
+        'COMPLETED',
+        'CANCELLED',
+      ]);
+      await client.query('INSERT INTO orders (order_id) VALUES (6)');
+      const created = await client.query<{ status: string }>(
+        'SELECT status::text FROM orders WHERE order_id = 6',
+      );
+      expect(created.rows).toEqual([{ status: 'DRAFT' }]);
+      await expect(
+        client.query("INSERT INTO users VALUES ('seventeen_chars_x')"),
+      ).rejects.toMatchObject({ code: '22001' });
+    } finally {
+      await client.query('ROLLBACK');
+      await client.query('SET search_path TO public');
+      await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      await client.end();
+    }
+  });
+});

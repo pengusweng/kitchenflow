@@ -179,6 +179,10 @@ class KitchenBoardRepository {
   Future<String?> fetchLatestQcAttemptId(String ticketId) =>
       _fulfillment.fetchLatestQcAttemptId(ticketId);
 
+  /// Fetches all QC attempts for [ticketId] from `GET /api/kitchen-qc/ticket/{ticketId}`.
+  Future<List<KitchenQcAttempt>> fetchTicketQcAttempts(String ticketId) =>
+      _fulfillment.fetchTicketQcAttempts(ticketId);
+
   Future<void> passQcAttempt(String attemptId) =>
       _fulfillment.passQcAttempt(attemptId);
 
@@ -230,16 +234,6 @@ class KitchenBoardRepository {
     preparerId: preparerId,
     photos: photos,
     imgKeys: imgKeys,
-  );
-
-  Future<void> cancelTicket({
-    required String brandId,
-    required String orderId,
-    required String reason,
-  }) => _handover.cancelTicket(
-    brandId: brandId,
-    orderId: orderId,
-    reason: reason,
   );
 
   Future<Map<String, dynamic>?> fetchOrder({

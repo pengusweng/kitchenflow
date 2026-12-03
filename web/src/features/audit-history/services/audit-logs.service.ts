@@ -2,8 +2,8 @@ import { auditLogsPageSchema, type AuditLogsPage, type AuditOutcomeFilter } from
 
 export type AuditLogFilters = {
   outcome: AuditOutcomeFilter;
-  /** Exact action code, e.g. USER_UPDATED. */
-  action?: string;
+  /** Exact action codes, e.g. USER_UPDATED; any of them matches. Empty means every action. */
+  actions?: string[];
   /** Actor name or username. */
   search?: string;
   /** Asia/Manila YYYY-MM-DD, inclusive. */
@@ -17,14 +17,14 @@ export async function getAuditLogs({
   page,
   limit,
   outcome,
-  action,
+  actions,
   search,
   from,
   to,
 }: GetAuditLogsParams): Promise<AuditLogsPage> {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (outcome !== "all") params.set("outcome", outcome);
-  if (action) params.set("action", action);
+  if (actions?.length) params.set("action", actions.join(","));
   if (search) params.set("search", search);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
