@@ -17,6 +17,7 @@ export function toKitchenTicket(record: KitchenTicketRecord): KitchenTicket | nu
     // Confirming the order creates its ticket, so the two match; created_at covers any order without one.
     orderSentAt: record.order_confirmed_at ?? record.created_at,
     createdAt: record.created_at,
+    modifiedAt: record.modified_at ?? null,
     acknowledgedAt: record.acknowledged_at,
     preparationStartedAt: record.preparation_started_at,
     readyAt: record.ready_at,

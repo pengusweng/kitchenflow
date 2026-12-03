@@ -29,6 +29,7 @@ export const kitchenTicketRecordSchema = z.object({
   ready_at: z.string().nullable(),
   handed_over_at: z.string().nullable(),
   created_at: z.string(),
+  modified_at: z.string().optional(),
   order_items: z.array(
     z.object({
       order_item_id: z.string(),

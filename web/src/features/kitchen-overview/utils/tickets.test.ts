@@ -12,7 +12,9 @@ import {
   type QcAttempt,
   type QcStatus,
   showsHandoffPhotos,
+  stageStartedAt,
   ticketTimeline,
+  totalElapsedMs,
   type KitchenTicket,
   type TicketStage,
 } from "./tickets";
@@ -75,6 +77,93 @@ describe("flagReason", () => {
 
   test("lateness wins over rework", () => {
     expect(flagReason(ticket("T-4", 20 * MIN, "REWORKING"), NOW)).toBe("late");
+  });
+});
+
+describe("per-stage timer reset", () => {
+  const ago = (ms: number) => new Date(NOW - ms).toISOString();
+
+  test("resets elapsed time and the 15-minute flag on every open stage transition", () => {
+    const acknowledged = ticket("T-10", 20 * MIN, "ACKNOWLEDGED", {
+      acknowledgedAt: ago(2 * MIN),
+      modifiedAt: ago(2 * MIN),
+    });
+    expect(stageStartedAt(acknowledged)).toBe(ago(2 * MIN));
+    expect(elapsedMs(acknowledged, NOW)).toBe(2 * MIN);
+    expect(totalElapsedMs(acknowledged, NOW)).toBe(20 * MIN);
+    expect(flagReason(acknowledged, NOW)).toBeNull();
+
+    const preparing = ticket("T-11", 25 * MIN, "PREPARING", {
+      acknowledgedAt: ago(20 * MIN),
+      preparationStartedAt: ago(4 * MIN),
+      modifiedAt: ago(4 * MIN),
+    });
+    expect(elapsedMs(preparing, NOW)).toBe(4 * MIN);
+    expect(ageTone(elapsedMs(preparing, NOW))).toBe("normal");
+    expect(flagReason(preparing, NOW)).toBeNull();
+
+    const forChecking = ticket("T-12", 25 * MIN, "FOR_CHECKING", {
+      acknowledgedAt: ago(20 * MIN),
+      preparationStartedAt: ago(18 * MIN),
+      modifiedAt: ago(3 * MIN),
+    });
+    expect(elapsedMs(forChecking, NOW)).toBe(3 * MIN);
+    expect(flagReason(forChecking, NOW)).toBeNull();
+
+    const checking = ticket("T-13", 30 * MIN, "CHECKING", {
+      acknowledgedAt: ago(25 * MIN),
+      preparationStartedAt: ago(20 * MIN),
+      modifiedAt: ago(11 * MIN),
+    });
+    expect(elapsedMs(checking, NOW)).toBe(11 * MIN);
+    expect(ageTone(elapsedMs(checking, NOW))).toBe("caution");
+    expect(flagReason(checking, NOW)).toBeNull();
+
+    const ready = ticket("T-14", 35 * MIN, "READY", {
+      acknowledgedAt: ago(30 * MIN),
+      preparationStartedAt: ago(25 * MIN),
+      readyAt: ago(1 * MIN),
+      modifiedAt: ago(1 * MIN),
+    });
+    expect(elapsedMs(ready, NOW)).toBe(1 * MIN);
+    expect(flagReason(ready, NOW)).toBeNull();
+  });
+
+  test("rework stays flagged as rework until 15 minutes pass in rework, then turns late", () => {
+    const freshRework = ticket("T-15", 25 * MIN, "REWORKING", {
+      preparationStartedAt: ago(20 * MIN),
+      modifiedAt: ago(5 * MIN),
+      qcFailureCount: 1,
+    });
+    expect(elapsedMs(freshRework, NOW)).toBe(5 * MIN);
+    expect(flagReason(freshRework, NOW)).toBe("rework");
+
+    const staleRework = ticket("T-16", 35 * MIN, "REWORKING", {
+      preparationStartedAt: ago(30 * MIN),
+      modifiedAt: ago(15 * MIN),
+      qcFailureCount: 1,
+    });
+    expect(elapsedMs(staleRework, NOW)).toBe(15 * MIN);
+    expect(flagReason(staleRework, NOW)).toBe("late");
+  });
+
+  test("turns late again if a ticket stays 15 minutes in the new stage", () => {
+    const stuckInReady = ticket("T-17", 40 * MIN, "READY", {
+      readyAt: ago(15 * MIN),
+      modifiedAt: ago(15 * MIN),
+    });
+    expect(elapsedMs(stuckInReady, NOW)).toBe(15 * MIN);
+    expect(flagReason(stuckInReady, NOW)).toBe("late");
+  });
+
+  test("filterTickets ranks unflagged open tickets by longest time in their current stage", () => {
+    const olderOrderFreshStage = ticket("T-20", 30 * MIN, "READY", { readyAt: ago(2 * MIN) });
+    const newerOrderLongerStage = ticket("T-21", 12 * MIN, "PREPARING", { preparationStartedAt: ago(11 * MIN) });
+    expect(
+      filterTickets([olderOrderFreshStage, newerOrderLongerStage], { search: "", stage: undefined }, NOW).map(
+        (t) => t.number,
+      ),
+    ).toEqual(["T-21", "T-20"]);
   });
 });
 
