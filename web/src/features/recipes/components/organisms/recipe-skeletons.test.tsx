@@ -16,9 +16,12 @@ vi.mock("next/link", () => ({
 }));
 
 describe("Recipes skeleton loading states", () => {
-  test("RecipesPageSkeleton renders an accessible busy shell with the Recipes heading", () => {
+  test("RecipesPageSkeleton renders an accessible busy table shell with real column headers", () => {
     render(<RecipesPageSkeleton />);
     expect(screen.getByRole("heading", { name: "Recipes" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Recipes" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Recipe" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Brand" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading recipes…");
   });
 

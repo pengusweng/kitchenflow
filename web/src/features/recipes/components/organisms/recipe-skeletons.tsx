@@ -1,15 +1,9 @@
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
+import TablePageSkeleton, { DataTableHead } from "@/src/components/ui/organisms/table-page-skeleton";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
+import { COL, columnCount } from "../../utils/table-columns";
 import BackLink from "../atoms/back-link";
-
-const LIST_ROWS = [
-  { name: "w-36", code: "w-28", brand: "w-24" },
-  { name: "w-28", code: "w-24", brand: "w-32" },
-  { name: "w-44", code: "w-32", brand: "w-28" },
-  { name: "w-32", code: "w-20", brand: "w-24" },
-  { name: "w-40", code: "w-28", brand: "w-28" },
-  { name: "w-32", code: "w-24", brand: "w-20" },
-];
+import RecipeSkeletonRow from "../molecules/recipe-skeleton-row";
 
 const INGREDIENT_ROWS = [
   { qty: "w-12", name: "w-36", note: "w-24" },
@@ -39,58 +33,30 @@ const HISTORY_ROWS = [
   { summary: "w-52", date: "w-24" },
 ];
 
-/** Route-level Suspense fallback for /dashboard/recipes matching the real page geometry. */
+/** Route-level Suspense fallback for /dashboard/recipes using the real table headers and skeleton rows. */
 export function RecipesPageSkeleton() {
   return (
-    <section aria-busy="true" aria-label="Loading Recipes">
-      <p className="sr-only" role="status">
-        Loading recipes…
-      </p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>Recipes</PageTitle>
-        <span aria-hidden="true" className="block h-10 w-32 rounded-lg bg-ink/8 motion-safe:animate-pulse" />
-      </div>
-
-      <div
-        aria-hidden="true"
-        className="mt-6 flex flex-col gap-3 rounded-xl border border-hairline bg-card p-3 motion-safe:animate-pulse md:px-4 xl:flex-row xl:items-center xl:gap-x-4"
-      >
-        <span className="block h-10 w-full rounded-lg bg-ink/8 sm:min-w-72 sm:flex-1 md:max-w-sm" />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-x-4">
-          <span className="block h-10 w-full rounded-lg bg-ink/8 sm:w-48" />
-          <span className="block h-10 w-full rounded-lg bg-ink/8 sm:w-48" />
-        </div>
-      </div>
-
-      <div aria-hidden="true" className="mt-4 overflow-hidden rounded-xl border border-hairline bg-card">
-        <div className="h-11 border-b border-hairline bg-surface-hover" />
-        <div className="divide-y divide-hairline motion-safe:animate-pulse">
-          {LIST_ROWS.map((row, index) => (
-            <div key={index} className="flex items-center gap-4 px-3 py-3 md:px-4">
-              <div className="min-w-0 flex-1 space-y-1">
-                <SkeletonBar className={row.name} />
-                <SkeletonBar className={row.code} />
-              </div>
-              <div className="hidden w-36 md:block">
-                <SkeletonBar className={row.brand} />
-              </div>
-              <div className="hidden w-16 md:block">
-                <SkeletonBar className="w-8" />
-              </div>
-              <div className="hidden w-28 lg:block">
-                <SkeletonBar className="w-24" />
-              </div>
-              <span className="block h-6 w-20 shrink-0 rounded-full bg-ink/8" />
-              <div className="flex shrink-0 gap-0.5">
-                {[0, 1, 2].map((slot) => (
-                  <span key={slot} className="size-8 shrink-0 rounded-md bg-ink/8 pointer-coarse:size-11" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
+    <TablePageSkeleton
+      title="Recipes"
+      loadingLabel="Loading recipes…"
+      actionWidth="w-32"
+      filterLayout="selects"
+      selectCount={2}
+      columnCount={columnCount(true)}
+      skeletonRow={(i) => <RecipeSkeletonRow index={i} showBrand />}
+      head={
+        <>
+          <DataTableHead className={COL.recipe}>Recipe</DataTableHead>
+          <DataTableHead className={`hidden md:table-cell ${COL.brand}`}>Brand</DataTableHead>
+          <DataTableHead className={`hidden md:table-cell ${COL.version}`}>Version</DataTableHead>
+          <DataTableHead className={`hidden lg:table-cell ${COL.updated}`}>Updated</DataTableHead>
+          <DataTableHead className={`w-px ${COL.status}`}>Status</DataTableHead>
+          <DataTableHead className={`w-px ${COL.view}`}>
+            <span className="sr-only">Actions</span>
+          </DataTableHead>
+        </>
+      }
+    />
   );
 }
 
@@ -103,7 +69,7 @@ export function IngredientListSkeleton({ label = "Loading ingredients…" }: { l
           {label}
         </p>
       ) : null}
-      <ul aria-hidden="true" className="motion-safe:animate-pulse">
+      <ul aria-hidden="true">
         {INGREDIENT_ROWS.map((row, index) => (
           <li
             key={index}
@@ -112,7 +78,7 @@ export function IngredientListSkeleton({ label = "Loading ingredients…" }: { l
             <SkeletonBar className={`ml-auto ${row.qty}`} />
             <div className="min-w-0 space-y-1">
               <SkeletonBar className={row.name} />
-              {row.note ? <SkeletonBar className={`h-3 bg-ink/6 ${row.note}`} /> : null}
+              {row.note ? <SkeletonBar className={`h-3 opacity-75 ${row.note}`} /> : null}
             </div>
           </li>
         ))}
@@ -130,13 +96,13 @@ export function StepListSkeleton({ label = "Loading steps…" }: { label?: strin
           {label}
         </p>
       ) : null}
-      <ol aria-hidden="true" className="py-1.5 motion-safe:animate-pulse">
+      <ol aria-hidden="true" className="py-1.5">
         {STEP_ROWS.map((row, index) => (
           <li key={index} className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-x-3 py-2.5">
-            <span className="inline-block size-6 rounded-full bg-ink/8" />
+            <span className="inline-block size-6 rounded-full skeleton-shimmer" />
             <div className="max-w-[65ch] space-y-1.5 pt-0.5">
               <SkeletonBar className={row.first} />
-              {row.second ? <SkeletonBar className={`bg-ink/6 ${row.second}`} /> : null}
+              {row.second ? <SkeletonBar className={`opacity-75 ${row.second}`} /> : null}
             </div>
           </li>
         ))}
@@ -149,10 +115,12 @@ export function StepListSkeleton({ label = "Loading steps…" }: { label?: strin
 export function UsedByListSkeleton({ label = "Loading menu items…" }: { label?: string }) {
   return (
     <div aria-busy="true">
-      <p className="sr-only" role="status">
-        {label}
-      </p>
-      <ul aria-hidden="true" className="motion-safe:animate-pulse">
+      {label ? (
+        <p className="sr-only" role="status">
+          {label}
+        </p>
+      ) : null}
+      <ul aria-hidden="true">
         {USED_BY_ROWS.map((row, index) => (
           <li
             key={index}
@@ -160,7 +128,7 @@ export function UsedByListSkeleton({ label = "Loading menu items…" }: { label?
           >
             <div className="min-w-0 space-y-1">
               <SkeletonBar className={row.name} />
-              <SkeletonBar className={`h-3 bg-ink/6 ${row.code}`} />
+              <SkeletonBar className={`h-3 opacity-75 ${row.code}`} />
             </div>
           </li>
         ))}
@@ -173,10 +141,12 @@ export function UsedByListSkeleton({ label = "Loading menu items…" }: { label?
 export function RecipeHistorySkeleton({ label = "Loading history…" }: { label?: string }) {
   return (
     <div aria-busy="true">
-      <p className="sr-only" role="status">
-        {label}
-      </p>
-      <ol aria-hidden="true" className="motion-safe:animate-pulse">
+      {label ? (
+        <p className="sr-only" role="status">
+          {label}
+        </p>
+      ) : null}
+      <ol aria-hidden="true">
         {HISTORY_ROWS.map((row, index) => (
           <li
             key={index}
@@ -185,9 +155,9 @@ export function RecipeHistorySkeleton({ label = "Loading history…" }: { label?
             <SkeletonBar className="w-7" />
             <div className="min-w-0 space-y-1">
               <SkeletonBar className={row.summary} />
-              <SkeletonBar className={`h-3 bg-ink/6 ${row.date}`} />
+              <SkeletonBar className={`h-3 opacity-75 ${row.date}`} />
             </div>
-            <span className="mt-1 size-4 rounded-sm bg-ink/6" />
+            <span className="mt-1 size-4 rounded-sm skeleton-shimmer opacity-75" />
           </li>
         ))}
       </ol>
@@ -210,12 +180,9 @@ export function RecipeDetailSkeleton({
         Loading recipe…
       </p>
 
-      <header
-        aria-hidden="true"
-        className="mt-2 flex flex-col gap-4 motion-safe:animate-pulse sm:flex-row sm:items-end sm:justify-between"
-      >
+      <header aria-hidden="true" className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-2">
-          <span className="block h-8 w-56 rounded-lg bg-ink/8 sm:w-72" />
+          <span className="block h-8 w-56 rounded-lg skeleton-shimmer sm:w-72" />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <SkeletonBar className="w-32" />
             <SkeletonBar className="w-28" />
@@ -225,16 +192,16 @@ export function RecipeDetailSkeleton({
         </div>
         {canManage ? (
           <div className="flex shrink-0 gap-2">
-            <span className="block h-10 w-28 rounded-lg bg-ink/8" />
-            <span className="block h-10 w-24 rounded-lg bg-ink/8" />
+            <span className="block h-10 w-28 rounded-lg skeleton-shimmer" />
+            <span className="block h-10 w-24 rounded-lg skeleton-shimmer" />
           </div>
         ) : null}
       </header>
 
-      <div aria-hidden="true" className="mt-5 flex gap-4 border-b border-hairline pb-2.5 motion-safe:animate-pulse">
+      <div aria-hidden="true" className="mt-5 flex gap-4 border-b border-hairline pb-2.5">
         <SkeletonBar className="w-16" />
-        <SkeletonBar className="w-20 bg-ink/6" />
-        {canManage ? <SkeletonBar className="w-16 bg-ink/6" /> : null}
+        <SkeletonBar className="w-20 opacity-75" />
+        {canManage ? <SkeletonBar className="w-16 opacity-75" /> : null}
       </div>
 
       <div className="mt-5 grid gap-4">
@@ -257,11 +224,11 @@ export function RecipeDetailSkeleton({
           <div aria-hidden="true" className="rounded-xl border border-hairline bg-card">
             <div className="flex items-center justify-between border-b border-hairline px-4 py-3 md:px-5">
               <SkeletonBar className="w-36" />
-              <span className="block h-5 w-24 rounded-full bg-ink/6" />
+              <span className="block h-5 w-24 rounded-full skeleton-shimmer opacity-75" />
             </div>
-            <div className="space-y-2 px-4 py-4 motion-safe:animate-pulse md:px-5">
+            <div className="space-y-2 px-4 py-4 md:px-5">
               <SkeletonBar className="w-full max-w-xl" />
-              <SkeletonBar className="w-2/3 max-w-md bg-ink/6" />
+              <SkeletonBar className="w-2/3 max-w-md opacity-75" />
             </div>
           </div>
         ) : null}
@@ -288,31 +255,28 @@ export function RecipeFormSkeleton({
       </p>
 
       {/* Details card */}
-      <div aria-hidden="true" className="rounded-xl border border-hairline bg-card motion-safe:animate-pulse">
+      <div aria-hidden="true" className="rounded-xl border border-hairline bg-card">
         <div className="border-b border-hairline px-4 py-3 md:px-5">
           <SkeletonBar className="w-20" />
         </div>
         <div className="grid gap-4 px-4 py-4 sm:grid-cols-2 md:px-5">
           <div className="space-y-2 sm:col-span-2">
-            <SkeletonBar className="w-16 bg-ink/6" />
-            <span className="block h-10 w-full max-w-sm rounded-lg bg-ink/8" />
+            <SkeletonBar className="w-16 opacity-75" />
+            <span className="block h-10 w-full max-w-sm rounded-lg skeleton-shimmer" />
           </div>
           <div className="space-y-2">
-            <SkeletonBar className="w-24 bg-ink/6" />
-            <span className="block h-10 w-full rounded-lg bg-ink/8" />
+            <SkeletonBar className="w-24 opacity-75" />
+            <span className="block h-10 w-full rounded-lg skeleton-shimmer" />
           </div>
           <div className="space-y-2">
-            <SkeletonBar className="w-20 bg-ink/6" />
-            <span className="block h-10 w-full rounded-lg bg-ink/8" />
+            <SkeletonBar className="w-20 opacity-75" />
+            <span className="block h-10 w-full rounded-lg skeleton-shimmer" />
           </div>
         </div>
       </div>
 
       {/* Ingredients + Steps cards */}
-      <div
-        aria-hidden="true"
-        className="grid gap-4 motion-safe:animate-pulse lg:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]"
-      >
+      <div aria-hidden="true" className="grid gap-4 lg:grid-cols-[minmax(18rem,26rem)_minmax(0,1fr)]">
         <div className="rounded-xl border border-hairline bg-card">
           <div className="border-b border-hairline px-4 py-3 md:px-5">
             <SkeletonBar className="w-24" />
@@ -320,9 +284,9 @@ export function RecipeFormSkeleton({
           <div className="space-y-3 px-4 py-4 md:px-5">
             {[0, 1, 2].map((i) => (
               <div key={i} className="grid grid-cols-[5rem_5.5rem_minmax(0,1fr)] gap-2">
-                <span className="block h-10 rounded-lg bg-ink/8" />
-                <span className="block h-10 rounded-lg bg-ink/8" />
-                <span className="block h-10 rounded-lg bg-ink/8" />
+                <span className="block h-10 rounded-lg skeleton-shimmer" />
+                <span className="block h-10 rounded-lg skeleton-shimmer" />
+                <span className="block h-10 rounded-lg skeleton-shimmer" />
               </div>
             ))}
           </div>
@@ -335,21 +299,18 @@ export function RecipeFormSkeleton({
           <div className="space-y-3 px-4 py-4 md:px-5">
             {[0, 1, 2].map((i) => (
               <div key={i} className="flex items-start gap-3">
-                <span className="mt-2 size-6 shrink-0 rounded-full bg-ink/8" />
-                <span className="block h-16 flex-1 rounded-lg bg-ink/8" />
+                <span className="mt-2 size-6 shrink-0 rounded-full skeleton-shimmer" />
+                <span className="block h-16 flex-1 rounded-lg skeleton-shimmer" />
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Notes + action footer */}
-      <div
-        aria-hidden="true"
-        className="flex items-center justify-end gap-2 pt-2 motion-safe:animate-pulse"
-      >
-        <span className="block h-10 w-24 rounded-lg bg-ink/6" />
-        <span className="block h-10 w-32 rounded-lg bg-ink/8" />
+      {/* Action footer */}
+      <div aria-hidden="true" className="flex items-center justify-end gap-2 pt-2">
+        <span className="block h-10 w-24 rounded-lg skeleton-shimmer opacity-75" />
+        <span className="block h-10 w-32 rounded-lg skeleton-shimmer" />
       </div>
     </div>
   );

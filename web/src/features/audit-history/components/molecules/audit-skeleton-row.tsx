@@ -13,12 +13,12 @@ const WIDTHS = [
 export default function AuditSkeletonRow({ index }: { index: number }) {
   const w = WIDTHS[index % WIDTHS.length];
   return (
-    <TableRow aria-hidden="true" className="border-hairline hover:bg-transparent motion-safe:animate-pulse">
+    <TableRow aria-hidden="true" className="border-hairline hover:bg-transparent">
       <TableCell className="px-3 py-3 md:px-4">
         <div className="flex flex-col gap-0.5">
           <SkeletonBar className="w-36" />
-          <SkeletonBar className={`${w.actor} md:hidden`} />
-          <SkeletonBar className={`${w.action} md:hidden`} />
+          <SkeletonBar className={`h-3 opacity-75 md:hidden ${w.actor}`} />
+          <SkeletonBar className={`h-3 opacity-75 md:hidden ${w.action}`} />
         </div>
       </TableCell>
       <TableCell className="hidden px-4 py-3 md:table-cell">
@@ -28,10 +28,10 @@ export default function AuditSkeletonRow({ index }: { index: number }) {
         <SkeletonBar className={w.action} />
       </TableCell>
       <TableCell className="px-3 py-3 md:px-4">
-        <span className="block h-6 w-20 rounded-full bg-ink/8" />
+        <span className="block h-6 w-20 rounded-full skeleton-shimmer" />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
-        <span className="ml-auto block size-8 rounded-md bg-ink/8 pointer-coarse:size-11" />
+        <span className="ml-auto block size-8 rounded-md skeleton-shimmer pointer-coarse:size-11" />
       </TableCell>
     </TableRow>
   );

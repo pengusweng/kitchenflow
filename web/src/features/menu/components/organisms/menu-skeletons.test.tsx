@@ -6,9 +6,12 @@ import MenuItemDetailModal from "./menu-item-detail-modal";
 import { MenuPageSkeleton } from "./menu-skeletons";
 
 describe("Menu items skeleton loading states", () => {
-  test("MenuPageSkeleton renders an accessible busy shell with the Menu & availability heading", () => {
+  test("MenuPageSkeleton renders an accessible busy table shell with real column headers", () => {
     render(<MenuPageSkeleton />);
     expect(screen.getByRole("heading", { name: "Menu & availability" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Menu & availability" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Item" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Base price" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Loading menu items…");
   });
 

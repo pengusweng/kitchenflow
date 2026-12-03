@@ -141,11 +141,31 @@ export default function NeedsAttentionPanel({
         </div>
 
         {isLoading ? (
-          <div aria-busy="true" aria-label="Loading flagged tickets" className="space-y-2 motion-safe:animate-pulse">
-            {Array.from({ length: 5 }, (_, index) => (
-              <SkeletonBar key={index} className="h-14 w-full" />
+          <ul aria-busy="true" aria-label="Loading flagged tickets" className="divide-y divide-hairline">
+            {[
+              { code: "w-32", sub: "w-44" },
+              { code: "w-28", sub: "w-36" },
+              { code: "w-36", sub: "w-40" },
+              { code: "w-28", sub: "w-32" },
+              { code: "w-32", sub: "w-40" },
+            ].map((row, index) => (
+              <li
+                key={index}
+                aria-hidden="true"
+                className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(7rem,14rem)_auto]"
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <SkeletonBar className={`my-0 ${row.code}`} />
+                  <SkeletonBar className={`my-0 h-3 opacity-75 ${row.sub}`} />
+                </div>
+                <span className="flex items-center gap-3">
+                  <span className="hidden h-1.5 w-full rounded-full skeleton-shimmer sm:block" />
+                  <SkeletonBar className="my-0 w-10" />
+                </span>
+                <span className="block size-8 rounded-md skeleton-shimmer" />
+              </li>
             ))}
-          </div>
+          </ul>
         ) : error && !hasData ? (
           <KitchenPanelError message={error} onRetry={onRetry} />
         ) : shown.length === 0 && hasData ? (

@@ -96,14 +96,14 @@ function Charges({ order, payment }: { order: PaidOrder; payment: Payment }) {
 
 function OrderSkeleton() {
   return (
-    <div aria-hidden="true" className="motion-safe:animate-pulse">
+    <div aria-hidden="true">
       <p className="mt-6 mb-1 text-sm font-semibold text-ink">Order</p>
       {["w-32", "w-40"].map((width) => (
         <div
           key={width}
           className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 border-t border-hairline py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
         >
-          <SkeletonBar className="w-16" />
+          <SkeletonBar className="w-16 opacity-75" />
           <SkeletonBar className={width} />
         </div>
       ))}

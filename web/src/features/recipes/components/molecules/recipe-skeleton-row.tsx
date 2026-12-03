@@ -14,11 +14,11 @@ type RecipeSkeletonRowProps = { index: number; showBrand: boolean };
 export default function RecipeSkeletonRow({ index, showBrand }: RecipeSkeletonRowProps) {
   const w = WIDTHS[index % WIDTHS.length];
   return (
-    <TableRow aria-hidden="true" className="border-hairline hover:bg-transparent motion-safe:animate-pulse">
+    <TableRow aria-hidden="true" className="border-hairline hover:bg-transparent">
       <TableCell className="px-3 py-3 md:px-4">
         <div className="flex flex-col gap-0.5">
           <SkeletonBar className={w.name} />
-          <SkeletonBar className={w.code} />
+          <SkeletonBar className={`h-3 opacity-75 ${w.code}`} />
         </div>
       </TableCell>
       {showBrand ? (
@@ -33,11 +33,13 @@ export default function RecipeSkeletonRow({ index, showBrand }: RecipeSkeletonRo
         <SkeletonBar className="w-24" />
       </TableCell>
       <TableCell className="px-3 py-3 md:px-4">
-        <span className="block h-6 w-20 rounded-full bg-ink/8" />
+        <span className="block h-6 w-20 rounded-full skeleton-shimmer" />
       </TableCell>
       <TableCell className="py-3 pr-1.5 pl-1 md:pr-2 md:pl-4">
         <div className="flex justify-end gap-0.5">
-          {[0, 1, 2].map((slot) => <span key={slot} className="size-8 shrink-0 rounded-md bg-ink/8 pointer-coarse:size-11" />)}
+          {[0, 1, 2].map((slot) => (
+            <span key={slot} className="size-8 shrink-0 rounded-md skeleton-shimmer pointer-coarse:size-11" />
+          ))}
         </div>
       </TableCell>
     </TableRow>

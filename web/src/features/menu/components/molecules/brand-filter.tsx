@@ -43,7 +43,7 @@ export default function BrandFilter({ brands, value, onChange, counts, loading =
             <span
               key={index}
               aria-hidden="true"
-              className={`block h-9 shrink-0 rounded-full bg-ink/8 motion-safe:animate-pulse ${width}`}
+              className={`block h-9 shrink-0 rounded-full skeleton-shimmer ${width}`}
             />
           ))
         : null}

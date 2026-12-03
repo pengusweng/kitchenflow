@@ -30,7 +30,7 @@ export default function TicketsTable({
       columnCount={COLUMN_COUNT}
       loading={loading || now === undefined}
       loadingLabel="Loading tickets…"
-      skeletonRow={() => <TicketSkeletonRow />}
+      skeletonRow={(i) => <TicketSkeletonRow index={i} />}
       emptyMessage={emptyMessage}
       footer={footer}
       head={
