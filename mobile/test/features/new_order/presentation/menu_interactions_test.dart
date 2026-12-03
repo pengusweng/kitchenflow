@@ -295,7 +295,7 @@ void main() {
   );
 
   testWidgets(
-    'WT-MOB-MENU-028 Keeps skeleton visible while network item images preload then shows cards',
+    'WT-MOB-MENU-028 Renders menu cards immediately without blocking on network image preload',
     (tester) async {
       const networkItem = MenuItem(
         id: 'net-meal',
@@ -310,16 +310,15 @@ void main() {
         ],
       );
       await _pump(tester, container, const MenuScreen());
-      // Pump once so menuItemsProvider resolves, before post-frame preload finishes.
+      // Pump once so menuItemsProvider resolves; cards appear immediately
+      // while each MenuItemImage loads progressively with its placeholder.
       await tester.pump();
-      expect(find.byType(MenuGridSkeleton), findsOneWidget);
-      expect(find.byType(MenuItemGridCard), findsNothing);
-
-      // Once image preloading settles (including error fallback in tests), cards appear.
-      await tester.pumpAndSettle();
       expect(find.byType(MenuGridSkeleton), findsNothing);
       expect(find.byType(MenuItemGridCard), findsOneWidget);
       expect(find.text('Network Image Meal'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemGridCard), findsOneWidget);
     },
   );
 }

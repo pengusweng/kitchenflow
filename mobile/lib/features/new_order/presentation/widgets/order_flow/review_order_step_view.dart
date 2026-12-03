@@ -202,7 +202,7 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
         setState(() => _isSubmitting = false);
         final message = _extractErrorMessage(e);
         if (e is DioException && e.response?.statusCode == 400) {
-          ref.invalidate(menuItemsProvider);
+          invalidateMenuCatalog(ref);
         }
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(

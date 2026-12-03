@@ -90,7 +90,7 @@ class _KitchenAvailabilityScreenState
                 child: RefreshIndicator(
                   onRefresh: () async {
                     try {
-                      ref.invalidate(menuItemsProvider);
+                      invalidateMenuCatalog(ref);
                       await ref.read(menuItemsProvider.future);
                     } catch (_) {}
                   },
@@ -185,7 +185,7 @@ class _KitchenAvailabilityScreenState
                                     const SizedBox(height: KkfcSpace.s8),
                                     TextButton(
                                       onPressed: () =>
-                                          ref.invalidate(menuItemsProvider),
+                                          invalidateMenuCatalog(ref),
                                       child: const Text('Try again'),
                                     ),
                                   ],

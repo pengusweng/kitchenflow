@@ -78,6 +78,21 @@ final _uuidRegex = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 
+/// Per-brand catalog cache kept alive across screen navigations and brand
+/// switches so returning to a brand renders immediately while still allowing
+/// explicit invalidation on pull-to-refresh, app resume, or availability edits.
+final brandMenuCatalogProvider =
+    FutureProvider.family<List<MenuItem>, String>((ref, brandId) {
+      return ref.watch(menuRepositoryProvider).getByBrand(brandId);
+    });
+
+/// Invalidates both the per-brand catalog cache and the active [menuItemsProvider]
+/// so the next read fetches fresh pricing and availability from the backend.
+void invalidateMenuCatalog(WidgetRef ref) {
+  ref.invalidate(brandMenuCatalogProvider);
+  ref.invalidate(menuItemsProvider);
+}
+
 final menuItemsProvider = FutureProvider.autoDispose<List<MenuItem>>((
   ref,
 ) async {
@@ -111,7 +126,7 @@ final menuItemsProvider = FutureProvider.autoDispose<List<MenuItem>>((
     return sampleMenuForBrand(activeBrand.code);
   }
 
-  return ref.watch(menuRepositoryProvider).getByBrand(targetBrandId);
+  return ref.watch(brandMenuCatalogProvider(targetBrandId).future);
 });
 
 /// Channels to show as tabs: those the loaded menu items are sold on, in
