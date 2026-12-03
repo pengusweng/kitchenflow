@@ -10,11 +10,19 @@ import 'package:mobile/features/new_order/providers/menu_providers.dart';
 /// Search input bar with animated focus ring, debounce, clear button,
 /// folded item count, and an availability filter toggle chip.
 class CatalogSearchBar extends ConsumerStatefulWidget {
-  const CatalogSearchBar({super.key, this.equalColumns = false});
+  const CatalogSearchBar({
+    super.key,
+    this.equalColumns = false,
+    this.showUnavailableFilter = true,
+  });
 
   /// When true (phone two-row header), gives the search box and availability
   /// toggle equal 50/50 column widths to align with the row above it.
   final bool equalColumns;
+
+  /// Whether to show the Include unavailable / Available only toggle chip
+  /// beside the search field.
+  final bool showUnavailableFilter;
 
   @override
   ConsumerState<CatalogSearchBar> createState() => _CatalogSearchBarState();
@@ -183,6 +191,10 @@ class _CatalogSearchBarState extends ConsumerState<CatalogSearchBar> {
             );
           },
         );
+
+        if (!widget.showUnavailableFilter) {
+          return searchField;
+        }
 
         final filterButton = AnimatedScale(
           scale: _unavailablePressed ? KkfcMotion.pressScale : 1.0,

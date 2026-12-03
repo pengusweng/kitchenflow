@@ -54,7 +54,9 @@ class _KitchenAvailabilityScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref.read(menuSearchProvider.notifier).clear();
+      ref.read(hideUnavailableProvider.notifier).set(false);
     });
   }
 
@@ -107,42 +109,33 @@ class _KitchenAvailabilityScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // 1. Toolbar mirroring menu_screen.dart layout (Menu Selector, Search, & Back Navigation)
+                            // 1. Single-row toolbar: Brand picker + Search bar
                             LayoutBuilder(
                               builder: (context, constraints) {
-                                final isSingleRow =
-                                    constraints.maxWidth >= 720.0;
+                                final pickerMaxWidth =
+                                    constraints.maxWidth < 480.0
+                                    ? (constraints.maxWidth * 0.42).clamp(
+                                        120.0,
+                                        180.0,
+                                      )
+                                    : 220.0;
 
-                                final menuSelector = ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 140.0,
-                                    maxWidth: 240.0,
-                                  ),
-                                  child: const KkfcBrandPicker(),
-                                );
-
-                                if (isSingleRow) {
-                                  return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      menuSelector,
-                                      const SizedBox(width: 8.0),
-                                      const Expanded(child: CatalogSearchBar()),
-                                    ],
-                                  );
-                                }
-
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: menuSelector,
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minWidth: 112.0,
+                                        maxWidth: pickerMaxWidth,
+                                      ),
+                                      child: const KkfcBrandPicker(),
                                     ),
-                                    const SizedBox(height: 8.0),
-                                    const CatalogSearchBar(),
+                                    const SizedBox(width: 8.0),
+                                    const Expanded(
+                                      child: CatalogSearchBar(
+                                        showUnavailableFilter: false,
+                                      ),
+                                    ),
                                   ],
                                 );
                               },
