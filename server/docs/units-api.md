@@ -5,7 +5,7 @@ units recipe ingredients are quantified in (for example `g`, `kg`, `ml`, `pc`).
 
 | Action                 | Allowed roles                                                                        |
 | ---------------------- | ------------------------------------------------------------------------------------ |
-| Read                   | SUPERADMIN, RECIPE_MANAGER, SUPERVISOR, KITCHEN_HEAD, INVENTORY_STAFF, KITCHEN_STAFF |
+| Read                   | SUPERADMIN, RECIPE_MANAGER, SUPERVISOR, KITCHEN_HEAD, KITCHEN_STAFF |
 | Create, update, delete | SUPERADMIN, RECIPE_MANAGER                                                           |
 
 Any other role gets `403 ACCESS_DENIED`. CASHIER_STAFF cannot read units.

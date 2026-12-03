@@ -22,7 +22,7 @@ Every request to these 22 operations requires the signed-in user's four-digit
 
 GET endpoints, order operations, asset uploads, menu availability changes, and
 PIN setup/reset do not require an action PIN. Availability retains its existing
-kitchen/inventory staff access. Users without a PIN can configure one through
+kitchen staff access. Users without a PIN can configure one through
 `POST /api/pin` before using protected operations. Failed attempts share the
 same per-user counter across all protected routes.
 

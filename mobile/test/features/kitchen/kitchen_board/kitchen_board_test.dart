@@ -1384,7 +1384,6 @@ void main() {
       expect(UserRole.kitchenStaff.canPassQc, isFalse);
       expect(UserRole.cashierStaff.canPassQc, isFalse);
       expect(UserRole.recipeManager.canPassQc, isFalse);
-      expect(UserRole.inventoryStaff.canPassQc, isFalse);
     });
 
     test('UT-MOB-KITCHEN-021 UserRole supervisor read-only and ticket transition authorization rules', () {

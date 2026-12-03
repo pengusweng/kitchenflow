@@ -5,7 +5,6 @@ export const userRoleSchema = z.enum([
   "RECIPE_MANAGER",
   "SUPERVISOR",
   "KITCHEN_HEAD",
-  "INVENTORY_STAFF",
   "KITCHEN_STAFF",
   "CASHIER_STAFF",
 ]);
