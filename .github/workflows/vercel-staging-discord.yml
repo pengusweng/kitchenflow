@@ -1,9 +1,11 @@
 name: Notify Discord on Vercel staging builds
 
 # Reports completed Vercel builds for the staging branch/environment to Discord.
+# Vercel reports build outcomes via GitHub commit status ("Vercel") on this repo,
+# and optionally via deployment_status. Both events trigger from the default branch (main).
 # Requires repository Actions secret: DISCORD_WEBHOOK_URL.
-# Note: GitHub triggers deployment_status workflows from the repository's default branch.
 on:
+  status:
   deployment_status:
 
 permissions:
@@ -14,12 +16,18 @@ jobs:
   notify-discord:
     name: Report Vercel staging build to Discord
     if: >-
-      (github.event.deployment_status.state == 'success' ||
-       github.event.deployment_status.state == 'failure' ||
-       github.event.deployment_status.state == 'error') &&
-      (github.event.deployment.ref == 'staging' ||
-       github.event.deployment.ref == 'refs/heads/staging' ||
-       contains(format('{0}', github.event.deployment.environment), 'staging'))
+      (github.event_name == 'status' &&
+       (github.event.context == 'Vercel' || startsWith(github.event.context, 'Vercel')) &&
+       (github.event.state == 'success' ||
+        github.event.state == 'failure' ||
+        github.event.state == 'error')) ||
+      (github.event_name == 'deployment_status' &&
+       (github.event.deployment_status.state == 'success' ||
+        github.event.deployment_status.state == 'failure' ||
+        github.event.deployment_status.state == 'error') &&
+       (github.event.deployment.ref == 'staging' ||
+        github.event.deployment.ref == 'refs/heads/staging' ||
+        contains(format('{0}', github.event.deployment.environment), 'staging')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
