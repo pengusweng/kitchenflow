@@ -1,338 +1,240 @@
-# KKFC Mobile — Accela POS
+<div align="center">
+  <img src="mobile/assets/images/app_icon_navy.png" alt="KitchenFlow application icon" width="88" />
+  <h1>KitchenFlow</h1>
+  <p><strong>Multi-Brand Point-of-Sale &amp; Kitchen Management System</strong></p>
+  <p>One platform for counter operations, kitchen fulfillment, and restaurant management.</p>
+  <p>
+    <a href="#features">Features</a> ·
+    <a href="#architecture">Architecture</a> ·
+    <a href="#getting-started">Getting started</a> ·
+    <a href="#quality-and-delivery">Quality &amp; delivery</a> ·
+    <a href="#documentation">Documentation</a>
+  </p>
+</div>
 
-Flutter mobile application for the KKFC multi-brand POS system, backed by a Node.js API, PostgreSQL database, and private AWS S3 file storage.
+## Overview
 
-The app uses a light theme for counter screens and a dark theme for the kitchen display.
+KitchenFlow is a multi-brand point-of-sale (POS) and kitchen management system developed by the PenguSweng team for the KKFC project. It connects counter staff, kitchen personnel, and management through an Android staff application and a browser-based management workspace, backed by a shared API and database.
 
-## Prerequisites
+The platform is designed for a shared kitchen serving **Gamcheon**, **Aurelia's Inasal**, and **King Kungs Kafe**. It brings brand-specific menus, channel-based pricing, order processing, kitchen tickets, quality control, and operational oversight into a common workflow.
 
-Install the following tools before setting up the project:
+## Features
 
-- **Docker Desktop** with Docker Compose
-- **Node.js 22+** for local API development
-- **Flutter SDK** (stable channel)
-- **Android Studio** with the Android SDK, platform tools, emulator, and **NDK `28.2.13676358`** (pinned; do not use another version)
-- **Google Chrome** for Flutter web development
+| Staff application | Management web |
+| --- | --- |
+| Multi-brand menu browsing and order entry | Operational dashboard and kitchen overview |
+| Channel-specific pricing, cart, and item modifiers | Brand, menu, and modifier management |
+| Order confirmation, checkout, and payment recording | Recipe authoring, ingredients, steps, and history |
+| Recent orders and authorized cancellation, void, and refund workflows | Order and payment monitoring |
+| Kitchen Display System (KDS), preparation, QC, rework, and handover | Staff account administration and audit history |
+| Manual menu-item availability management | Role-based access and authorized management actions |
 
-Additional setup:
+Access depends on the user's role and server-side authorization. The application supports superadmin, recipe manager, supervisor, kitchen head, kitchen staff, and cashier staff roles. Recipe managers use the web workspace; cashiers use the staff application. Superadmins and supervisors can switch between POS and kitchen workspaces on mobile.
 
-- Keep the Android SDK in a path without spaces, such as `C:\Android\Sdk\`.
-- Windows desktop is not a target. Disable it with:
+KitchenFlow supports manual entry of orders from delivery channels; it does not require direct integration with delivery-platform APIs. The current scope does not include automated inventory or stock deduction, production-batch management, demand forecasting, full accounting, or an account-request approval pipeline.
 
-  ```sh
-  flutter config --no-enable-windows-desktop
-  ```
+## Architecture
 
-- Check your Flutter environment with:
-
-  ```sh
-  flutter doctor
-  ```
-
-## Project Setup
-
-### 1. Configure environment variables
-
-Copy the root `.env.example` to `.env` and set a long, random `DB_PASSWORD`.
-
-The backend uses environment variables for its database connection and, when file storage is enabled, its AWS configuration.
-
-For local development without the API container, copy `.env.example` to `server/.env` and configure the database connection there.
-
-Never commit `.env` files, database passwords, or AWS credentials.
-
-### 2. Start PostgreSQL and the API
-
-From the repository root, run:
-
-```sh
-docker compose up --build -d
+```mermaid
+flowchart TD
+    M["Staff application · Flutter / Android"] --> A["NestJS REST API"]
+    W["Management web · Next.js"] --> A
+    A --> P["Prisma · PostgreSQL"]
+    A --> S["Private AWS S3 storage"]
+    S -. "Optional signed delivery" .-> C["CloudFront"]
 ```
 
-The default local services are:
+Both clients use the same backend for business rules, authentication, role-based authorization, order processing, and operational data. The API manages database persistence and private image assets.
 
-| Service | Address | Purpose |
-|---|---|---|
-| API | `http://localhost:3000` | Backend API |
-| PostgreSQL | `localhost:5432` | Local database access |
+### Technology stack
 
-The PostgreSQL port is bound to localhost only. Database data persists in the `postgres_data` Docker volume.
+| Area | Technology |
+| --- | --- |
+| Staff application | Flutter, Dart, Riverpod, GoRouter, Dio |
+| Management web | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend | Node.js 22, NestJS 11, REST, Swagger/OpenAPI |
+| Database | PostgreSQL 17, Prisma 7.8 |
+| Storage | AWS S3, optional CloudFront signed URLs |
+| Testing | Flutter Test, Alchemist, Jest, Supertest, Robot Framework, Vitest, Playwright |
+| Delivery | GitHub Actions, Docker, Render API deployment and Vercel web configuration |
 
-To stop the services:
+### Repository structure
 
-```sh
-docker compose down
+```text
+kitchenflow/
+├── mobile/           # Flutter staff application (POS and KDS)
+├── web/              # Next.js management workspace
+├── server/           # NestJS API, Prisma schema and migrations
+├── features/         # Feature specifications and test scenarios
+├── robot/            # Robot Framework end-to-end tests
+├── docs/             # Supporting technical documentation
+├── .github/          # CI, APK release and automation workflows
+├── docker-compose.yml
+├── docker-compose.mobile-test.yml
+└── README.md
 ```
 
-To stop the services and delete the database volume:
+## Getting started
 
-```sh
-docker compose down -v
+### Prerequisites
+
+- Git, Docker Desktop with Docker Compose, and Node.js 22 with npm.
+- Flutter SDK (3.47.7 to match the documented CI setup), Android Studio, Java 17, Android SDK, and NDK `28.2.13676358` for Android development.
+- Google Chrome for browser-based development; Python 3.12+ for Robot Framework testing.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/pengusweng/kitchenflow.git
+cd kitchenflow
+git switch development
 ```
 
-**Warning:** `docker compose down -v` deletes the persisted PostgreSQL data.
+Use the approved release branch instead if reproducing a particular deployed revision.
 
-### 3. Configure the Flutter app
+### 2. Start the database and API
 
-From the mobile project directory, install dependencies:
+Copy the root `.env.example` to `.env`. Set a strong local `DB_PASSWORD` and retain the default local ports unless you need to change them. Make sure no existing server-level environment file points at a shared or production database.
 
-```sh
-flutter pub get
+Start PostgreSQL from the repository root:
+
+```bash
+docker compose up -d --wait db
 ```
 
-The API base URL is supplied through the `API_URL` compile-time define. Its default is `http://localhost:3001`.
+In a separate terminal, from the repository root:
 
-Make sure the configured URL matches the actual API port and that the backend is running before testing API-dependent features.
-
-#### Run in Chrome
-
-```sh
-flutter run -d chrome --dart-define-from-file=env/dev-chrome.json
-```
-
-#### Run on an Android emulator
-
-```sh
-flutter run -d emulator-5554 --dart-define-from-file=env/dev-emulator.json
-```
-
-The Android emulator reaches services running on the host machine through `10.0.2.2`. Configure `env/dev-emulator.json` accordingly.
-
-During development:
-
-- `r` — Hot reload
-- `R` — Full restart; required after changes to themes, fonts, or app-level code
-- `q` — Quit
-
-## Local API Development
-
-To run the API outside Docker while keeping PostgreSQL in Docker, start the database only:
-
-```sh
-docker compose up -d db
-```
-
-Then, from the `server` directory:
-
-```sh
+```bash
+cd server
 npm ci
+npm run prisma:generate
+npx prisma migrate deploy
 npm run start:dev
 ```
 
-Set `DB_HOST=localhost` and configure the remaining database variables in `server/.env` using the same values as the root environment configuration.
+For local execution, use `DB_HOST=localhost` and the same database credentials as the root `.env`. If using `DATABASE_URL`, ensure it points to this local database; it takes precedence over the individual database variables. Apply migrations only to the intended database.
 
-**Database migrations:** TypeORM schema synchronization is disabled. Add and review migrations under `server/src/database/migrations` before introducing application entities. Do not rely on automatic schema synchronization to modify the database.
+For a fresh local demo database, `npm run db:seed` from `server/` creates the configured seed data. Run it separately before starting the API if you need sample accounts and menu data. See the [server guide](server/README.md) and [seed data guide](server/prisma/seed-data/README.md). Do not reuse demo credentials or run demo seeding against a live database.
 
-## Private File Storage on AWS S3
+The API is available at `http://localhost:3000/api`. Open [Swagger UI](http://localhost:3000/api/docs) to explore the endpoints or [the health endpoint](http://localhost:3000/api/health) to check database connectivity.
 
-The asset API validates and stores JPG/PNG uploads in private S3 storage. Downloads use five-minute CloudFront signed URLs when `S3_PUBLIC_BASE_URL` is set, otherwise S3 signed URLs. It does not expose AWS credentials and does not require a public bucket.
+The alternative `docker compose up --build -d` runs both the database and API in containers. Apply the committed Prisma migrations to the local database first using the server CLI; the normal API Dockerfile starts the API without applying migrations automatically.
 
-### 1. Create and configure the S3 bucket
+### 3. Run the management web
 
-In AWS:
+Copy `web/.env.example` to `web/.env` and confirm the backend origin:
 
-- Create a **private S3 bucket** in your chosen region. The default region is `ap-southeast-1`.
-- Keep S3 Block Public Access enabled.
-- Enable default server-side encryption.
-- Enable bucket versioning.
-- Configure bucket CORS with only your actual frontend origins, `PUT` and `GET` methods, and the `Content-Type` request header.
-
-### 2. Configure AWS permissions
-
-Use an application role with least-privilege permissions:
-
-- `s3:PutObject`
-- `s3:GetObject`
-- `s3:DeleteObject`, if needed
-
-Restrict permissions to the intended bucket and the `uploads/*` prefix.
-The asset API uses `s3:PutObject` to upload and `s3:GetObject` for the `HeadObject` existence check when refreshing URLs. CloudFront's OAC permission is separate from the backend's permissions. An S3 `AccessDenied` on the existence check returns `503`; without bucket listing permission, S3 may also return `403` for nonexistent keys.
-
-Prefer an instance or task role in production. For local development, configure an AWS CLI profile and let the AWS SDK use its default credential chain.
-
-Never commit AWS access keys or copy host credentials into the application image.
-
-### 3. Configure environment variables
-
-Set the following in the runtime environment:
-
-```env
-AWS_REGION=ap-southeast-1
-S3_BUCKET=your-private-bucket-name
+```dotenv
+API_URL=http://localhost:3000
 ```
 
-Replace the bucket name with your actual bucket.
+In another terminal, from the repository root:
 
-### 4. Upload image assets
-
-`POST /api/assets` accepts `multipart/form-data` with exactly one `file` field and the existing bearer session token. All authenticated users can upload their own assets.
-
-```powershell
-curl.exe -X POST http://localhost:3000/api/assets `
-  -H "Authorization: Bearer YOUR_SESSION_TOKEN" `
-  -F "file=@C:/images/photo.png;type=image/png"
+```bash
+cd web
+npm ci
+npm run dev
 ```
 
-For JPG/JPEG, use `type=image/jpeg`. The API accepts `.jpg`, `.jpeg`, and `.png` only, with matching MIME type and decoded image format. The limit is 5 MiB and 20 megapixels; empty, corrupt, animated, mismatched and unsupported images are rejected. Images are decoded and re-encoded with orientation applied and metadata removed before upload. Processed output is also limited to 5 MiB.
+Open [http://localhost:3001](http://localhost:3001). The web application expects the backend origin **without** `/api` and proxies API requests itself.
 
-A successful `201` response contains `key`, `contentType`, `size` (stored bytes), `width`, `height`, `downloadUrl`, and `expiresIn: 300`. Keys are generated as `uploads/<authenticated-user-id>/<random-uuid>.jpg` (or `.png`); clients cannot choose keys or overwrite assets.
+### 4. Run the staff application
 
-To refresh an expired URL, call `GET /api/assets/download-url?key=<URL-encoded-key>` with the same user's bearer token. The API checks ownership and object existence before returning `{ key, downloadUrl, expiresIn: 300 }`. Other users' assets return `404`. Responses containing signed URLs have `Cache-Control: no-store`.
+Start an Android emulator. In another terminal, from the repository root:
 
-The S3 object key carries the owner scope, so this standalone asset API does not need a database migration. When associating an asset with a brand, menu item, or another record, persist its key in PostgreSQL and add the appropriate sharing/authorization rules. **Do not persist signed URLs**, because they expire. Assets are owner-only for now; the endpoint does not automatically attach images to business records.
-
-Upload errors: `400` missing file/malformed multipart, `401` missing/invalid session, `413` oversized image, `415` invalid image type/content, `503` storage/signing failure. Swagger documentation is available at `/api/docs`.
-
-The older `createUploadUrl` helper remains internal and is not exposed by this API: uploads pass through backend validation before reaching S3.
-
-## Optional Custom File Domain
-
-For branded file delivery through `files.accela.moe`, configure CloudFront in front of the private S3 bucket.
-
-1. Configure CloudFront Origin Access Control (OAC) to access the private S3 bucket.
-2. Keep S3 website hosting disabled and do not enable public bucket access.
-3. Add `files.accela.moe` as a CloudFront alternate domain.
-4. Attach an ACM certificate issued in `us-east-1`.
-5. Create the DNS record required by your DNS provider, typically a CNAME pointing to the CloudFront distribution.
-
-6. Create a CloudFront signing key pair. Add the public key to a CloudFront key group, then select that trusted key group under the distribution behavior's **Restrict viewer access** setting. OAC controls origin access; requiring signed URLs also controls viewer access.
-7. Keep the matching private PEM key outside the repository, available only to the backend.
-
-Set the following in `server/.env.development` for local development (or the backend's runtime environment in production):
-
-```env
-AWS_REGION=ap-southeast-1
-S3_BUCKET=kkfc-db-file-storage
-S3_PUBLIC_BASE_URL=https://files.accela.moe
-CLOUDFRONT_KEY_PAIR_ID=your-cloudfront-public-key-id
-CLOUDFRONT_PRIVATE_KEY_FILE=C:/secure/cloudfront-private.pem
+```bash
+cd mobile
+flutter doctor
+flutter pub get
+flutter devices
+flutter run -d emulator-5554 --dart-define-from-file=env/dev-emulator.json
 ```
 
-You can use `https://YOUR-DISTRIBUTION.cloudfront.net` instead of a custom domain. Use an HTTPS origin without a path or query string, and leave the CloudFront S3 origin path empty so stored object keys map directly to S3. `CLOUDFRONT_KEY_PAIR_ID` is the CloudFront **public key ID**, not the distribution ID, key group ID, or IAM access key ID. The signing key is separate from your AWS CLI credentials.
+Replace `emulator-5554` with the actual device ID. The checked-in emulator configuration uses `http://10.0.2.2:3000/api` to reach the host API. For browser development instead:
 
-Alternatively, supply PEM content through `CLOUDFRONT_PRIVATE_KEY` in your deployment's secret environment; literal `\n` sequences are accepted. This takes precedence over the file setting. Restart the backend after changing configuration. Docker deployments must pass these variables into the container and mount the PEM file read-only at the configured container path.
-
-With `S3_PUBLIC_BASE_URL` set, `createDownloadUrl(key)` returns a five-minute CloudFront signed URL. Missing or invalid signing configuration returns an error and never falls back to S3. The asset API uploads validated images to S3 using backend AWS credentials. Without a CloudFront URL, the existing S3 download behavior is retained.
-
-The storage service is available through `StorageModule` and used by `AssetsModule`. Verify a signed URL downloads an uploaded object, and that removing its signing parameters produces a CloudFront 403. Local signing tests do not verify your distribution's OAC, bucket policy, or trusted key group.
-
-If `files.accela.moe` does not resolve, create its DNS record pointing to your distribution domain and ensure the alternate domain and certificate are configured in CloudFront. Until then, use the distribution's `https://...cloudfront.net` origin. Inline PEM text belongs in `CLOUDFRONT_PRIVATE_KEY`; `CLOUDFRONT_PRIVATE_KEY_FILE` accepts a filesystem path only.
-
-Keep files private unless a deliberate product requirement calls for public access.
-
-## Flutter Quality Checks
-
-Before opening a pull request, run:
-
-```sh
-flutter analyze
-flutter test
+```bash
+flutter run -d chrome --dart-define-from-file=env/dev-chrome.json
 ```
 
-Both commands must pass.
+The mobile API URL must include `/api`. On a physical Android device, localhost and `10.0.2.2` are not substitutes for an accessible backend; configure an approved reachable API endpoint. See [mobile setup](mobile/README.md) and [Android builds and updates](mobile/UPDATES.md).
 
-Golden tests use [Alchemist](https://pub.dev/packages/alchemist). Commit only `mobile/test/**/goldens/ci/*.png`. Update the CI baselines on Ubuntu 24.04 with `CI=true flutter test --update-goldens` from `mobile/`; generate local platform-specific goldens with `flutter test --update-goldens`. Platform goldens are local-only and gitignored.
+### Local services
 
-After changing a model or enum that uses `freezed` or `json_serializable`, regenerate and commit the generated output:
+| Service | Default address |
+| --- | --- |
+| Management web | `http://localhost:3001` |
+| API | `http://localhost:3000/api` |
+| API documentation | `http://localhost:3000/api/docs` |
+| PostgreSQL | `localhost:5432` |
 
-```sh
-dart run build_runner build --delete-conflicting-outputs
+Run `docker compose down` from the repository root to stop the local containers. The `postgres_data` volume persists. **Do not use `docker compose down -v` unless you intentionally want to delete the local database volume.**
+
+## Quality and delivery
+
+### Local quality checks
+
+Run these from the corresponding application directories before submitting changes:
+
+| Component | Commands |
+| --- | --- |
+| Mobile | `flutter analyze`, `flutter test` |
+| Web | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
+| Backend | `npm run lint:check`, `npm run format:check`, `npm run test:unit`, `npm run build` |
+
+Integration and end-to-end tests require the isolated test database, migrated schema, prepared fixtures, and—in the mobile device suites—an emulator. Follow [TESTING.md](TESTING.md) and [web/TESTING.md](web/TESTING.md) for the complete setup and test reports. Never run test fixture preparation against a shared or production database.
+
+GitHub Actions selects the relevant backend, Flutter, and web CI pipelines based on changed files, reports failures, and aggregates the final CI result. Android release automation builds signed APKs for qualifying changes, with an optional update feed configured through repository variables.
+
+### Branch and release workflow
+
+```mermaid
+flowchart LR
+    F["Feature / fix branch"] -->|"Reviewed PR"| D[development]
+    D -->|"Promotion PR"| S[staging]
+    S -->|"Acceptance + promotion PR"| P[main]
 ```
 
-## Project Structure
+The documented promotion branches are `development`, `staging`, and `main`. Review pull requests, check applicable CI results, validate the deployed build, and promote accepted changes according to [STAGING.md](STAGING.md).
 
-### Mobile application
+These branches are promotion stages, not proof of separate hosted environments. The documented configuration uses a shared API URL and database; switching the deployed Render branch changes the backend used by connected clients. A merge to `main` alone does not necessarily deploy production. The release guide describes the required hosting, migration, and update-feed checks.
 
-```text
-lib/
-  main.dart
-  app/
-    app.dart
-    router.dart
-    routes.dart
-    theme/
-      tokens.dart
-      color_schemes.dart
-      semantic_colors.dart
-      status_colors.dart
-      brand_colors.dart
-      typography.dart
-      status_icons.dart
-      ticket_age.dart
-      theme_context.dart
-      theme.dart
-  core/
-    config/
-    models/
-  features/
-    auth/
-    orders/
-  shared/
-    widgets/
+- [GitHub Actions](https://github.com/pengusweng/kitchenflow/actions) — workflow runs and build artifacts.
+- [GitHub Releases](https://github.com/pengusweng/kitchenflow/releases) — APK downloads when published.
 
-test/
-assets/
-  fonts/
-android/
-ios/
-pubspec.yaml
-pubspec.lock
-analysis_options.yaml
-.metadata
-```
+## Configuration and security
 
-### Mobile application responsibilities
+- Use `.env.example`, `server/.env.example`, and `web/.env.example` as configuration references. Never commit real credentials, session tokens, signing keys, or database URLs containing passwords.
+- Keep PostgreSQL private and use HTTPS for hosted API traffic. Apply reviewed Prisma migrations as part of deployment; avoid automatic schema pushes against production.
+- Protected API endpoints enforce role permissions; sensitive operations use additional action-PIN checks where required. See [PIN protection](server/docs/pin-guard/README.md) and [recipe access](server/docs/recipe-access.md).
+- Configure private S3 storage for image assets. Persist object keys, not temporary signed URLs. Use least-privilege storage permissions and authorized access.
 
-| Path | Purpose |
-|---|---|
-| `lib/main.dart` | Startup, system UI mode, `ProviderScope`, and `runApp` |
-| `lib/app/` | Application shell, routing, and themes |
-| `lib/app/theme/` | Design tokens, color schemes, typography, brand colors, and order status styling |
-| `lib/core/config/` | Compile-time configuration, including `API_URL` and `ENV` |
-| `lib/core/models/` | Shared domain types, including `OrderStatus` |
-| `lib/features/auth/` | Session provider and temporary login screen |
-| `lib/features/orders/` | POS order UI scaffolding |
-| `lib/shared/widgets/` | Reusable widgets such as `KkfcScaffold` and `PlaceholderScreen` |
-| `test/` | Automated tests; mirror the `lib/` structure |
-| `assets/fonts/` | Bundled font files and OFL license files |
-| `android/` | Android host project, build settings, permissions, and native integrations |
-| `ios/` | iOS host project, build settings, permissions, and native integrations |
-| `pubspec.yaml` | Package metadata, dependencies, assets, and font declarations |
-| `pubspec.lock` | Resolved dependency versions; commit for reproducible builds |
-| `analysis_options.yaml` | Analyzer and lint configuration |
-| `.dart_tool/`, `build/` | Generated output; do not edit manually |
-| `.idea/`, `mobile.iml` | IDE configuration |
+<details>
+<summary>Private image storage and optional CloudFront configuration</summary>
 
-### Backend and infrastructure
+Create a private S3 bucket (default region `ap-southeast-1`) with Block Public Access, encryption, and versioning. Grant the backend only the required object permissions for the intended bucket and `uploads/*` prefix. Configure `AWS_REGION` and `S3_BUCKET` in the backend runtime environment. Use an authorized AWS profile for local development or an appropriate runtime role; never commit credentials.
 
-```text
-server/
-  src/
-    database/
-      migrations/
+The asset endpoint accepts authenticated JPG/PNG multipart uploads, validates type and decoded content, and returns a generated object key and short-lived download URL. The existing asset guide documents a 5 MiB and 20 megapixel limit. Use Swagger for the current request and response contract. `GET /api/assets/download-url` refreshes a signed URL after checking ownership and existence.
 
-.env.example
-docker-compose.yml
-```
+Without `S3_PUBLIC_BASE_URL`, the service uses S3 signed download URLs. To use CloudFront, configure Origin Access Control, a trusted key group for signed viewer access, and an HTTPS distribution origin (no path or query). Supply `S3_PUBLIC_BASE_URL`, `CLOUDFRONT_KEY_PAIR_ID`, and either `CLOUDFRONT_PRIVATE_KEY_FILE` or `CLOUDFRONT_PRIVATE_KEY` securely to the backend. The key ID identifies the CloudFront public key, not the distribution. Keep PEM files outside Git and mount them read-only if used in a container. Invalid CloudFront signing configuration must not be treated as permission to serve private assets publicly.
 
-The backend uses Node.js, TypeORM, and PostgreSQL. `StorageService` provides private S3 upload and download URL generation.
+Verify that a signed URL works and unsigned access is denied. For the previous detailed configuration procedure, see the [storage section of the prior README](https://github.com/pengusweng/kitchenflow/blob/40ac10158680b38cd8d96a97fbec12c1fc3431a3/README.md#private-file-storage-on-aws-s3).
 
-The structure above shows the key paths documented here, not necessarily every file in the repository.
+</details>
 
-## Production Deployment and Security
+## Documentation
 
-For the `development` -> `staging` -> `main` promotion flow, GitHub Actions
-variables, and Render Docker settings, follow [STAGING.md](STAGING.md).
+| Guide | Purpose |
+| --- | --- |
+| [Mobile](mobile/README.md) | Flutter setup and device tests |
+| [Management web](web/README.md) | Web configuration and development |
+| [Backend](server/README.md) | API setup and database operations |
+| [Database schema](server/prisma/schema.prisma) · [ERD](server/docs/erd.dbml) | Data model and relationships |
+| [Orders API](server/docs/orders-api.md) · [Audit API](server/docs/audit-api.md) | API contracts and audit records |
+| [Testing](TESTING.md) · [Web testing](web/TESTING.md) | Test setup, scenarios, and reporting |
+| [Staging and deployment](STAGING.md) | Release promotion and hosting configuration |
+| [Android updates](mobile/UPDATES.md) | Signed APK builds, installation, and update feed |
+| [CI failure reporting](.github/CI_FAILURE_ISSUES.md) | Automated failure issue handling |
 
-Before deploying:
+## Project team
 
-- Provision the required AWS resources and DNS records in the appropriate accounts.
-- Configure production environment variables and secrets securely.
-- Use HTTPS behind a reverse proxy or load balancer for the API.
-- Do not expose PostgreSQL publicly.
-- Keep S3 private and restrict access through IAM and authorization checks.
-- Apply reviewed database migrations before introducing or changing application entities.
-- Configure the Flutter app with the correct production API URL.
-- Ensure upload endpoints validate file size, content type, ownership, and authorization.
-
-The current repository has no deployed application host or AWS/DNS credentials. AWS resources, application hosting, certificates, and DNS records must be provisioned before the production services and custom file hostname will work.
+Developed by **PenguSweng — STSWENG Group 02** as a software engineering project. Use [GitHub Issues](https://github.com/pengusweng/kitchenflow/issues) for defects and change requests and [the project board](https://github.com/orgs/pengusweng/projects/1) for work tracking. Contribute through reviewed pull requests targeting `development`.
