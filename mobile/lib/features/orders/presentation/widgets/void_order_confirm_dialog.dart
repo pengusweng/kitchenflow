@@ -15,11 +15,13 @@ class VoidOrderConfirmDialog extends StatefulWidget {
     required this.order,
     required this.onConfirm,
     this.onCancel,
+    this.description,
   });
 
   final RecentOrder order;
   final Future<String?> Function() onConfirm;
   final VoidCallback? onCancel;
+  final String? description;
 
   static const double maxDialogWidth = 440.0;
 
@@ -143,9 +145,10 @@ class _VoidOrderConfirmDialogState extends State<VoidOrderConfirmDialog> {
                   const SizedBox(height: KkfcSpace.s16),
 
                   // Description
-                  const Text(
-                    'This will permanently void this order and remove its kitchen ticket from the queue. This action cannot be undone.',
-                    style: TextStyle(
+                  Text(
+                    widget.description ??
+                        'This will permanently void this order and remove its kitchen ticket from the queue. This action cannot be undone.',
+                    style: const TextStyle(
                       fontFamily: KkfcFonts.ibmPlexSans,
                       fontSize: KkfcTextSizes.textSm,
                       fontWeight: KkfcFontWeights.regular,
@@ -340,6 +343,7 @@ Future<bool?> showVoidOrderConfirmDialog(
   BuildContext context, {
   required RecentOrder order,
   required Future<String?> Function() onConfirm,
+  String? description,
 }) {
   return showDialog<bool>(
     context: context,
@@ -349,6 +353,7 @@ Future<bool?> showVoidOrderConfirmDialog(
       return VoidOrderConfirmDialog(
         order: order,
         onConfirm: onConfirm,
+        description: description,
         onCancel: () => Navigator.of(dialogContext).pop(false),
       );
     },

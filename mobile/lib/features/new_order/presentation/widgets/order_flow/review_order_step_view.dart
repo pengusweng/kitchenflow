@@ -16,7 +16,9 @@ import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 import 'package:mobile/features/new_order/providers/order_draft_provider.dart';
 import 'package:mobile/features/order_entry/data/repositories/order_entry_repository.dart';
-import 'package:mobile/features/orders/cancel/presentation/pages/cancel_order_screen.dart';
+import 'package:mobile/features/orders/data/models/recent_order.dart';
+import 'package:mobile/features/orders/presentation/widgets/void_order_confirm_dialog.dart';
+import 'package:mobile/shared/widgets/toast/kkfc_toaster.dart';
 
 export 'review_order_brand_group.dart';
 export 'review_order_items_card.dart';
@@ -69,47 +71,98 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
       widget.cooldownDuration > Duration.zero &&
       !_cooldownController.isCompleted;
 
-  void _navigateToCancelOrder(BuildContext context) {
+  Future<void> _onVoidOrder(
+    BuildContext context, {
+    required MenuChannel channel,
+    required String effectiveReference,
+    required int totalCentavos,
+  }) async {
+    if (_isSubmitting) return;
+
     final draft = ref.read(activeOrderDraftProvider);
-    final displayTicketNumber = draft?.ticketNumber ?? 'T-017';
+    final displayTicketNumber = draft?.ticketNumber ?? 'Draft';
     final displayOrderCode = (draft != null && draft.orderCode.isNotEmpty)
         ? draft.orderCode
-        : 'ORD-2026-1105-017';
+        : 'Draft Order';
     final realOrderId = draft?.orderId;
+    final userRole = ref.read(userRoleProvider);
 
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      final queryParams = <String, String>{
-        'orderCode': displayOrderCode,
-        'ticketNumber': displayTicketNumber,
-      };
-      if (realOrderId != null) {
-        queryParams['orderId'] = realOrderId;
+    final summaryOrder = RecentOrder(
+      id: realOrderId ?? '',
+      orderCode: displayOrderCode,
+      ticketNumber: displayTicketNumber,
+      channel: channel.label,
+      tableOrPickup: effectiveReference,
+      tab: RecentOrderTab.open,
+      statusLabel: 'Draft',
+      totalCentavos: totalCentavos,
+      orderStatus: 'DRAFT',
+      paymentStatus: 'UNPAID',
+      createdAt: DateTime.now(),
+      items: const [],
+    );
+
+    final voided = await showVoidOrderConfirmDialog(
+      context,
+      order: summaryOrder,
+      description:
+          'This will permanently void this draft order and return to the menu. This action cannot be undone.',
+      onConfirm: () async {
+        if (realOrderId != null && realOrderId.isNotEmpty) {
+          final repo = ref.read(orderEntryRepositoryProvider);
+          try {
+            await repo.voidDraftOrder(orderId: realOrderId);
+          } on DioException catch (e) {
+            final data = e.response?.data;
+            final code = data is Map ? data['code'] : null;
+            if (e.response?.statusCode == 400 &&
+                code == 'VOID_NOT_ALLOWED_FOR_PLATFORM' &&
+                (userRole == null || userRole.canCancelOrder)) {
+              try {
+                await repo.cancelDraftOrder(orderId: realOrderId);
+              } catch (cancelErr) {
+                return _extractErrorMessage(
+                  cancelErr,
+                  fallback: 'Could not void order. Please try again.',
+                );
+              }
+            } else {
+              return _extractErrorMessage(
+                e,
+                fallback: 'Could not void order. Please try again.',
+              );
+            }
+          } catch (e) {
+            return _extractErrorMessage(
+              e,
+              fallback: 'Could not void order. Please try again.',
+            );
+          }
+        }
+        return null;
+      },
+    );
+
+    if (voided == true && mounted) {
+      ref.read(cartProvider.notifier).clear();
+      ref.read(orderReferenceProvider.notifier).clear();
+      ref.read(activeOrderDraftProvider.notifier).clear();
+      ref.read(clientOrderIdProvider.notifier).regenerate();
+
+      if (context.mounted && Overlay.maybeOf(context, rootOverlay: true) != null) {
+        KkfcToaster.success(context, message: 'Order voided.');
       }
-      final uri = Uri(
-        path: AppRoutes.cancelOrder,
-        queryParameters: queryParams,
-      );
-      router.push(uri.toString());
-    } else {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (ctx) => CancelOrderScreen(
-            orderId: realOrderId,
-            orderCode: displayOrderCode,
-            ticketNumber: displayTicketNumber,
-            onKeepOrder: () => Navigator.of(ctx).pop(),
-            onBackToMenu: () {
-              ref.read(cartProvider.notifier).clear();
-              ref.read(orderReferenceProvider.notifier).clear();
-              ref.read(activeOrderDraftProvider.notifier).clear();
-              ref.read(clientOrderIdProvider.notifier).regenerate();
-              widget.onCancelOrder?.call();
-              Navigator.of(ctx).pop();
-            },
-          ),
-        ),
-      );
+
+      if (widget.onCancelOrder != null) {
+        widget.onCancelOrder!();
+      } else if (context.mounted) {
+        final router = GoRouter.maybeOf(context);
+        if (router != null) {
+          router.go(AppRoutes.menu);
+        } else {
+          Navigator.of(context).maybePop();
+        }
+      }
     }
   }
 
@@ -161,7 +214,10 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
     }
   }
 
-  String _extractErrorMessage(Object error) {
+  String _extractErrorMessage(
+    Object error, {
+    String fallback = 'Could not confirm order. Please try again.',
+  }) {
     if (error is DioException) {
       final data = error.response?.data;
       if (data is Map<String, dynamic>) {
@@ -175,7 +231,7 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
         return 'Server returned error ($statusCode). Please try again.';
       }
     }
-    return 'Could not confirm order. Please try again.';
+    return fallback;
   }
 
   @override
@@ -190,9 +246,8 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
     final activeBrand = ref.watch(activeBrandProvider);
     final userRole = ref.watch(userRoleProvider);
 
-    // Only supervisors and superadmins may cancel. Cashiers now get a 403,
-    // so hide or disable the action for them.
-    final canCancel = userRole?.canCancelOrder ?? (userRole == null);
+    // Cashiers, supervisors, and superadmins may void an unpaid draft order.
+    final canVoid = userRole?.canVoidOrder ?? (userRole == null);
 
     final lineCount = cart.length;
     final effectiveReference = reference.isNotEmpty
@@ -318,15 +373,20 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
                         ),
                       ),
                     ),
-                    if (canCancel) ...[
+                    if (canVoid) ...[
                       const SizedBox(height: 8.0),
                       TextButton(
-                        key: const ValueKey('cancel-order-button'),
+                        key: const ValueKey('void-order-button'),
                         onPressed: _isSubmitting
                             ? null
-                            : () => _navigateToCancelOrder(context),
+                            : () => _onVoidOrder(
+                                context,
+                                channel: channel,
+                                effectiveReference: effectiveReference,
+                                totalCentavos: total,
+                              ),
                         child: const Text(
-                          'Cancel order',
+                          'Void order',
                           style: TextStyle(
                             fontFamily: KkfcFonts.ibmPlexSans,
                             fontSize: 15.0,

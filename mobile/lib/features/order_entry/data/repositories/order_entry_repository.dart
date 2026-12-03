@@ -172,6 +172,30 @@ class OrderEntryRepository {
     }
     return body;
   }
+
+  /// Voids an unpaid draft order at `POST /orders/:orderId/void`.
+  ///
+  /// No reason is required. If the order is already voided (409
+  /// `ORDER_ALREADY_VOIDED`), returns the existing order via `GET /orders/:id`.
+  Future<Map<String, dynamic>> voidDraftOrder({required String orderId}) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/orders/$orderId/void',
+      );
+      final body = response.data;
+      if (body == null) {
+        throw const FormatException('Invalid void order response.');
+      }
+      return body;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final code = data is Map ? data['code'] : null;
+      if (e.response?.statusCode == 409 && code == 'ORDER_ALREADY_VOIDED') {
+        return getOrder(orderId);
+      }
+      rethrow;
+    }
+  }
 }
 
 final orderEntryRepositoryProvider = Provider<OrderEntryRepository>(
