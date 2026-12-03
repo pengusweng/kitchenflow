@@ -2,7 +2,7 @@
 
 All routes use `/api/recipes` and a bearer session.
 Allowed roles: SUPERADMIN, RECIPE_MANAGER, SUPERVISOR, KITCHEN_HEAD,
-INVENTORY_STAFF, KITCHEN_STAFF. CASHIER_STAFF is denied with `403 ACCESS_DENIED`.
+KITCHEN_STAFF. CASHIER_STAFF is denied with `403 ACCESS_DENIED`.
 Both routes are read-only. Recipes are created and activated or deactivated
 through the service layer only; there is no HTTP route to update a recipe.
 

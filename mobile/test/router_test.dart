@@ -21,7 +21,6 @@ void main() {
     expect(UserRole.manager.isKitchen, isFalse);
     expect(UserRole.superadmin.isKitchen, isFalse);
     expect(UserRole.recipeManager.isKitchen, isFalse);
-    expect(UserRole.inventoryStaff.isKitchen, isFalse);
   });
 
   testWidgets('WT-MOB-WIDG-003 logged-out users start on the login screen', (

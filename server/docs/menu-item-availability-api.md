@@ -13,7 +13,7 @@ a JSON boolean. Strings, numbers, null, and extra fields are rejected. The
 response is the updated menu item, with the new value in `is_available`.
 
 Allowed roles are `SUPERADMIN`, `MANAGER`, `RECIPE_MANAGER`, `SUPERVISOR`,
-`KITCHEN_HEAD`, `KITCHEN_STAFF`, and `INVENTORY_STAFF`. All allowed roles can operate on any brand. Cashiers cannot change availability. The item and its brand must
+`KITCHEN_HEAD`, and `KITCHEN_STAFF`. All allowed roles can operate on any brand. Cashiers cannot change availability. The item and its brand must
 both be active.
 
 | Status | Meaning                                                             |

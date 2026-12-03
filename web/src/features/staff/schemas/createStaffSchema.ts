@@ -7,7 +7,6 @@ export const CREATABLE_ROLES = [
   "RECIPE_MANAGER",
   "SUPERVISOR",
   "KITCHEN_HEAD",
-  "INVENTORY_STAFF",
   "KITCHEN_STAFF",
   "CASHIER_STAFF",
 ] as const satisfies readonly UserRole[];
