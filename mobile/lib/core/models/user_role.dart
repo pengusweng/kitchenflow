@@ -1,7 +1,6 @@
 /// User roles matching the backend Prisma UserRole enum.
 enum UserRole {
   superadmin('SUPERADMIN'),
-  manager('MANAGER'),
   recipeManager('RECIPE_MANAGER'),
   supervisor('SUPERVISOR'),
   kitchenHead('KITCHEN_HEAD'),
@@ -25,7 +24,6 @@ enum UserRole {
   /// User-friendly display label (e.g. 'Cashier Staff', 'Supervisor').
   String get displayName => switch (this) {
     UserRole.superadmin => 'Superadmin',
-    UserRole.manager => 'Manager',
     UserRole.recipeManager => 'Recipe Manager',
     UserRole.supervisor => 'Supervisor',
     UserRole.kitchenHead => 'Kitchen Head',
@@ -43,7 +41,6 @@ enum UserRole {
   /// Whether this role is authorized to pass QC checks on the kitchen board.
   bool get canPassQc =>
       this == UserRole.superadmin ||
-      this == UserRole.manager ||
       this == UserRole.supervisor ||
       this == UserRole.kitchenHead;
 
@@ -95,7 +92,6 @@ enum UserRole {
   /// Whether this role is authorized to hand over tickets on the kitchen board.
   bool get canHandover =>
       this == UserRole.superadmin ||
-      this == UserRole.manager ||
       this == UserRole.supervisor ||
       this == UserRole.kitchenHead ||
       this == UserRole.kitchenStaff;

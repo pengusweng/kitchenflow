@@ -39,7 +39,6 @@ class KitchenAvailabilityScreen extends ConsumerStatefulWidget {
     UserRole.kitchenStaff => 'Kitchen Staff',
     UserRole.kitchenHead => 'Kitchen Head',
     UserRole.supervisor => 'Supervisor',
-    UserRole.manager => 'Manager',
     UserRole.superadmin => 'Superadmin',
     _ => 'Kitchen Head',
   };

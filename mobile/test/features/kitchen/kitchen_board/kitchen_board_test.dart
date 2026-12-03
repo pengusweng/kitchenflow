@@ -1377,7 +1377,6 @@ void main() {
 
     test('UT-MOB-KITCHEN-020 UserRole.canPassQc authorization rules', () {
       expect(UserRole.superadmin.canPassQc, isTrue);
-      expect(UserRole.manager.canPassQc, isTrue);
       expect(UserRole.supervisor.canPassQc, isTrue);
       expect(UserRole.kitchenHead.canPassQc, isTrue);
 
@@ -1392,7 +1391,6 @@ void main() {
       expect(UserRole.supervisor.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.kitchenHead.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.kitchenStaff.isKitchenReadOnlyExceptQc, isFalse);
-      expect(UserRole.manager.isKitchenReadOnlyExceptQc, isFalse);
       expect(UserRole.superadmin.isKitchenReadOnlyExceptQc, isFalse);
 
       // Supervisor can change ticket status across all lanes (prep, QC, handover)
@@ -1420,7 +1418,7 @@ void main() {
       );
       expect(UserRole.supervisor.canHandover, isTrue);
 
-      // Kitchen Head and Manager can change status across all lanes
+      // Kitchen Head can change status across all lanes
       expect(
         UserRole.kitchenHead.canChangeTicketStatus(isQcCheck: true),
         isTrue,
@@ -1429,8 +1427,6 @@ void main() {
         UserRole.kitchenHead.canChangeTicketStatus(isQcCheck: false),
         isTrue,
       );
-      expect(UserRole.manager.canChangeTicketStatus(isQcCheck: true), isTrue);
-      expect(UserRole.manager.canChangeTicketStatus(isQcCheck: false), isTrue);
 
       // Kitchen Staff can change non-QC lanes but cannot pass QC
       expect(

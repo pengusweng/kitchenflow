@@ -18,7 +18,6 @@ void main() {
     expect(UserRole.kitchenStaff.isKitchen, isTrue);
 
     expect(UserRole.cashierStaff.isKitchen, isFalse);
-    expect(UserRole.manager.isKitchen, isFalse);
     expect(UserRole.superadmin.isKitchen, isFalse);
     expect(UserRole.recipeManager.isKitchen, isFalse);
     expect(UserRole.inventoryStaff.isKitchen, isFalse);
