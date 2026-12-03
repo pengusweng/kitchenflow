@@ -7,6 +7,7 @@ import 'package:mobile/app/theme/tokens.dart';
 import 'package:mobile/app/theme/typography.dart';
 import 'package:mobile/features/new_order/data/models/menu_models.dart';
 import 'package:mobile/features/new_order/presentation/widgets/item_customization_dialog.dart';
+import 'package:mobile/features/new_order/presentation/widgets/menu_item_image.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 
 class MenuItemCard extends ConsumerStatefulWidget {
@@ -109,203 +110,286 @@ class _MenuItemCardState extends ConsumerState<MenuItemCard> {
                 ),
               ],
             ),
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Item name and availability badge
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            item.name,
-                            maxLines: widget.compact ? 1 : 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: KkfcFonts.ibmPlexSans,
-                              fontSize: 16.0,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF19293E),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final imageWidth = constraints.hasBoundedWidth
+                    ? (widget.compact
+                          ? (constraints.maxWidth * 0.34).clamp(104.0, 148.0)
+                          : (constraints.maxWidth * 0.36).clamp(104.0, 196.0))
+                    : (widget.compact ? 112.0 : 168.0);
+
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Full-bleed item image on the left side
+                      Opacity(
+                        opacity: orderable ? 1.0 : 0.70,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.horizontal(
+                            left: Radius.circular(11.0),
+                          ),
+                          child: SizedBox(
+                            width: imageWidth,
+                            child: MenuItemImage(
+                              imageUrl: item.imageUrl,
+                              placeholderBadgeSize: widget.compact
+                                  ? 32.0
+                                  : 36.0,
+                              placeholderIconSize: widget.compact ? 16.0 : 18.0,
                             ),
                           ),
                         ),
-                        if (!orderable) ...[
-                          const SizedBox(width: 8),
-                          _AvailabilityBadge(availability),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-
-                    // Item description
-                    if (item.description.isNotEmpty)
-                      Text(
-                        item.description,
-                        maxLines: widget.compact ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13.0,
-                          height: 1.35,
-                          color: Color(0xFF586579),
-                        ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
 
-                // Bottom row: Price and Add button
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Animated Price for channel changes
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      transitionBuilder: (child, animation) {
-                        return SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.2),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: Text(
-                        price,
-                        key: ValueKey('price-${widget.item.id}-$price'),
-                        style: const TextStyle(
-                          fontFamily: KkfcFonts.ibmPlexSans,
-                          fontSize: 18.0,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF19293E),
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-
-                    // Tactile Add Button with quick confirmation pop
-                    AnimatedScale(
-                      scale: _buttonPressed ? 0.92 : (_justAdded ? 1.05 : 1.0),
-                      duration: const Duration(milliseconds: 120),
-                      curve: Curves.easeOutCubic,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8.0),
-                          onTapDown: (_) => setState(() {
-                            _cardPressed = true;
-                            _buttonPressed = true;
-                          }),
-                          onTapCancel: () => setState(() {
-                            _cardPressed = false;
-                            _buttonPressed = false;
-                          }),
-                          onTapUp: (_) => setState(() {
-                            _cardPressed = false;
-                          }),
-                          onTap: orderable ? () => _onAdd(item) : null,
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutCubic,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _justAdded
-                                  ? const Color(
-                                      0xFFA8562A,
-                                    ) // Burnished copper flash
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(8.0),
-                              border: Border.all(
-                                color: _justAdded
-                                    ? const Color(0xFFA8562A)
-                                    : const Color(0xFF43536A),
-                                width: 1.0,
-                              ),
-                              boxShadow: _justAdded
-                                  ? [
-                                      BoxShadow(
-                                        color: const Color(0xFFA8562A)
-                                            .withValues(alpha: 0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 150),
-                              transitionBuilder: (child, animation) {
-                                return ScaleTransition(
-                                  scale: animation,
-                                  child: FadeTransition(
-                                    opacity: animation,
-                                    child: child,
-                                  ),
-                                );
-                              },
-                              child: _justAdded
-                                  ? const Row(
-                                      key: ValueKey('added'),
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.check,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Added',
-                                          style: TextStyle(
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.all(widget.compact ? 12.0 : 14.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Item name and availability badge
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.name,
+                                          maxLines: widget.compact ? 1 : 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
                                             fontFamily: KkfcFonts.ibmPlexSans,
-                                            fontSize: 14.0,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : const Row(
-                                      key: ValueKey('add'),
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.add,
-                                          size: 16,
-                                          color: Color(0xFF19293E),
-                                        ),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Add',
-                                          style: TextStyle(
-                                            fontFamily: KkfcFonts.ibmPlexSans,
-                                            fontSize: 14.0,
+                                            fontSize: 16.0,
                                             fontWeight: FontWeight.w700,
                                             color: Color(0xFF19293E),
                                           ),
                                         ),
+                                      ),
+                                      if (!orderable) ...[
+                                        const SizedBox(width: 8),
+                                        _AvailabilityBadge(availability),
                                       ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+
+                                  // Item description
+                                  if (item.description.isNotEmpty)
+                                    Text(
+                                      item.description,
+                                      maxLines: widget.compact ? 1 : 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.0,
+                                        height: 1.35,
+                                        color: Color(0xFF586579),
+                                      ),
                                     ),
-                            ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+
+                              // Bottom row: Price and Add button
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  // Animated Price for channel changes
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        transitionBuilder: (child, animation) {
+                                          return SlideTransition(
+                                            position: Tween<Offset>(
+                                              begin: const Offset(0, 0.2),
+                                              end: Offset.zero,
+                                            ).animate(animation),
+                                            child: FadeTransition(
+                                              opacity: animation,
+                                              child: child,
+                                            ),
+                                          );
+                                        },
+                                        child: Text(
+                                          price,
+                                          key: ValueKey(
+                                            'price-${widget.item.id}-$price',
+                                          ),
+                                          style: const TextStyle(
+                                            fontFamily: KkfcFonts.ibmPlexSans,
+                                            fontSize: 18.0,
+                                            fontWeight: FontWeight.w700,
+                                            color: Color(0xFF19293E),
+                                            fontFeatures: [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+
+                                  // Tactile Add Button with quick confirmation pop
+                                  AnimatedScale(
+                                    scale: _buttonPressed
+                                        ? 0.92
+                                        : (_justAdded ? 1.05 : 1.0),
+                                    duration: const Duration(milliseconds: 120),
+                                    curve: Curves.easeOutCubic,
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(
+                                          8.0,
+                                        ),
+                                        onTapDown: (_) => setState(() {
+                                          _cardPressed = true;
+                                          _buttonPressed = true;
+                                        }),
+                                        onTapCancel: () => setState(() {
+                                          _cardPressed = false;
+                                          _buttonPressed = false;
+                                        }),
+                                        onTapUp: (_) => setState(() {
+                                          _cardPressed = false;
+                                        }),
+                                        onTap: orderable
+                                            ? () => _onAdd(item)
+                                            : null,
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 180,
+                                          ),
+                                          curve: Curves.easeOutCubic,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _justAdded
+                                                ? const Color(
+                                                    0xFFA8562A,
+                                                  ) // Burnished copper flash
+                                                : Colors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              8.0,
+                                            ),
+                                            border: Border.all(
+                                              color: _justAdded
+                                                  ? const Color(0xFFA8562A)
+                                                  : const Color(0xFF43536A),
+                                              width: 1.0,
+                                            ),
+                                            boxShadow: _justAdded
+                                                ? [
+                                                    BoxShadow(
+                                                      color: const Color(
+                                                        0xFFA8562A,
+                                                      ).withValues(alpha: 0.3),
+                                                      blurRadius: 8,
+                                                      offset: const Offset(
+                                                        0,
+                                                        2,
+                                                      ),
+                                                    ),
+                                                  ]
+                                                : null,
+                                          ),
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 150,
+                                            ),
+                                            transitionBuilder:
+                                                (child, animation) {
+                                                  return ScaleTransition(
+                                                    scale: animation,
+                                                    child: FadeTransition(
+                                                      opacity: animation,
+                                                      child: child,
+                                                    ),
+                                                  );
+                                                },
+                                            child: _justAdded
+                                                ? const Row(
+                                                    key: ValueKey('added'),
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.check,
+                                                        size: 16,
+                                                        color: Colors.white,
+                                                      ),
+                                                      SizedBox(width: 4),
+                                                      Text(
+                                                        'Added',
+                                                        style: TextStyle(
+                                                          fontFamily: KkfcFonts
+                                                              .ibmPlexSans,
+                                                          fontSize: 14.0,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  )
+                                                : const Row(
+                                                    key: ValueKey('add'),
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.add,
+                                                        size: 16,
+                                                        color: Color(
+                                                          0xFF19293E,
+                                                        ),
+                                                      ),
+                                                      SizedBox(width: 4),
+                                                      Text(
+                                                        'Add',
+                                                        style: TextStyle(
+                                                          fontFamily: KkfcFonts
+                                                              .ibmPlexSans,
+                                                          fontSize: 14.0,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                          color: Color(
+                                                            0xFF19293E,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         ),

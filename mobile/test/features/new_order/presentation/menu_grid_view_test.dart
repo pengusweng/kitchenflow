@@ -7,6 +7,7 @@ import 'package:mobile/features/new_order/presentation/pages/menu_screen.dart';
 import 'package:mobile/features/new_order/presentation/widgets/item_customization_dialog.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
+import 'package:mobile/features/new_order/presentation/widgets/menu_item_image.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
 
 const _sampleItems = [
@@ -351,6 +352,44 @@ void main() {
         expect(y2, equals(y1));
         expect(y3, equals(y1));
         expect(y4, equals(y1));
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-GRID-010 List view renders menu item images on narrow phone without overflow',
+      (tester) async {
+        await _pumpMenu(
+          tester,
+          size: const Size(320, 640),
+          initialMode: MenuViewMode.list,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(MenuItemCard), findsNWidgets(2));
+        expect(find.byType(MenuItemImage), findsNWidgets(2));
+
+        final firstImage = tester.widget<MenuItemImage>(
+          find.byType(MenuItemImage).first,
+        );
+        expect(firstImage.imageUrl, 'assets/images/gamcheon.png');
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-GRID-011 List view renders menu item images on wide screen without overflow',
+      (tester) async {
+        await _pumpMenu(
+          tester,
+          size: const Size(1280, 800),
+          initialMode: MenuViewMode.list,
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(MenuItemCard), findsNWidgets(2));
+        expect(find.byType(MenuItemImage), findsNWidgets(2));
+
+        final firstImage = tester.widget<MenuItemImage>(
+          find.byType(MenuItemImage).first,
+        );
+        expect(firstImage.imageUrl, 'assets/images/gamcheon.png');
       },
     );
   });

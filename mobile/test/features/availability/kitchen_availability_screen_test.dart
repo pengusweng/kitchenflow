@@ -164,15 +164,18 @@ void main() {
         expect(find.text('Rice bowls · Gamcheon'), findsOneWidget);
         expect(find.text('Available'), findsWidgets);
 
-        // 5. Change button is static
+        // 5. Availability toggle button reflects current state ('Mark unavailable')
         final changeButton = find.byKey(
           const ValueKey('availability-change-button-gamcheon-samgyupsal'),
         );
         expect(changeButton, findsOneWidget);
-        expect(find.text('Change'), findsWidgets);
-        await tester.tap(changeButton);
-        await tester.pumpAndSettle();
-        expect(find.text('Available'), findsWidgets);
+        expect(
+          find.descendant(
+            of: changeButton,
+            matching: find.text('Mark unavailable'),
+          ),
+          findsOneWidget,
+        );
 
         // 6. Back to Kitchen Board button is removed (navigation is via shared drawer)
         expect(
@@ -254,33 +257,70 @@ void main() {
     );
 
     testWidgets(
-      'WT-MOB-AVAIL-024 tapping Change on item card opens ChangeAvailabilityDialog',
+      'WT-MOB-AVAIL-024 action button label reflects item availability state and toggles without opening dialog',
       (tester) async {
-        await tester.pumpWidget(buildAvailabilityTestWidget());
-        await tester.pumpAndSettle();
+        const items = [
+          MenuItem(
+            id: 'item-avail',
+            name: 'Available Bowl',
+            description: 'Ready',
+            pricesCentavos: {MenuChannel.dineIn: 15000},
+            availability: {MenuChannel.dineIn: MenuAvailability.available},
+          ),
+          MenuItem(
+            id: 'item-unavail',
+            name: 'Unavailable Bowl',
+            description: 'Paused',
+            pricesCentavos: {MenuChannel.dineIn: 15000},
+            availability: {MenuChannel.dineIn: MenuAvailability.manualOff},
+          ),
+        ];
 
-        final changeButton = find.byKey(
-          const ValueKey('availability-change-button-gamcheon-samgyupsal'),
+        final toggledValues = <bool>[];
+        await tester.pumpWidget(
+          buildAvailabilityTestWidget(
+            menuItems: items,
+            onUpdateAvailability: (avail) async => toggledValues.add(avail),
+          ),
         );
-        expect(changeButton, findsOneWidget);
-
-        await tester.tap(changeButton);
         await tester.pumpAndSettle();
 
-        expect(find.byType(ChangeAvailabilityDialog), findsOneWidget);
-        expect(find.text('Make item unavailable?'), findsOneWidget);
+        final availButton = find.byKey(
+          const ValueKey('availability-change-button-item-avail'),
+        );
+        final unavailButton = find.byKey(
+          const ValueKey('availability-change-button-item-unavail'),
+        );
+
         expect(
           find.descendant(
-            of: find.byType(ChangeAvailabilityDialog),
-            matching: find.text('Gamcheon Samgyupsal Rice Bowl'),
+            of: availButton,
+            matching: find.text('Mark unavailable'),
           ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: unavailButton,
+            matching: find.text('Mark available'),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(unavailButton);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ChangeAvailabilityDialog), findsNothing);
+        expect(toggledValues, [true]);
+        expect(
+          find.text('Unavailable Bowl marked as available'),
           findsOneWidget,
         );
       },
     );
 
     testWidgets(
-      'WT-MOB-AVAIL-025 confirming ChangeAvailabilityDialog triggers onUpdateAvailability and displays success toast',
+      'WT-MOB-AVAIL-025 tapping action button directly triggers onUpdateAvailability and displays success toast without dialog',
       (tester) async {
         bool? updatedTo;
         await tester.pumpWidget(
@@ -296,12 +336,6 @@ void main() {
           const ValueKey('availability-change-button-gamcheon-samgyupsal'),
         );
         await tester.tap(changeButton);
-        await tester.pumpAndSettle();
-
-        final submitButton = find.byKey(
-          const ValueKey('change-availability-submit-button'),
-        );
-        await tester.tap(submitButton);
         await tester.pumpAndSettle();
 
         expect(updatedTo, isFalse);

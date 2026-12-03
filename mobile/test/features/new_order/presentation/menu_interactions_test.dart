@@ -293,4 +293,33 @@ void main() {
       expect(find.text('Include unavailable'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'WT-MOB-MENU-028 Keeps skeleton visible while network item images preload then shows cards',
+    (tester) async {
+      const networkItem = MenuItem(
+        id: 'net-meal',
+        name: 'Network Image Meal',
+        description: 'Loaded from backend',
+        imageUrl: 'https://cdn.example.com/uploads/meal.jpg',
+        pricesCentavos: {MenuChannel.dineIn: 15000},
+      );
+      final container = ProviderContainer(
+        overrides: [
+          menuItemsProvider.overrideWith((ref) async => [networkItem]),
+        ],
+      );
+      await _pump(tester, container, const MenuScreen());
+      // Pump once so menuItemsProvider resolves, before post-frame preload finishes.
+      await tester.pump();
+      expect(find.byType(MenuGridSkeleton), findsOneWidget);
+      expect(find.byType(MenuItemGridCard), findsNothing);
+
+      // Once image preloading settles (including error fallback in tests), cards appear.
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuGridSkeleton), findsNothing);
+      expect(find.byType(MenuItemGridCard), findsOneWidget);
+      expect(find.text('Network Image Meal'), findsOneWidget);
+    },
+  );
 }
