@@ -40,7 +40,6 @@ test.each([
   "RECIPE_MANAGER",
   "SUPERVISOR",
   "KITCHEN_HEAD",
-  "INVENTORY_STAFF",
   "KITCHEN_STAFF",
   "CASHIER_STAFF",
 ] as const)("hides Reset PIN on a %s profile, which has no PIN", async (role) => {

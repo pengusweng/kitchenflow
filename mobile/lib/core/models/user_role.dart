@@ -5,7 +5,6 @@ enum UserRole {
   recipeManager('RECIPE_MANAGER'),
   supervisor('SUPERVISOR'),
   kitchenHead('KITCHEN_HEAD'),
-  inventoryStaff('INVENTORY_STAFF'),
   kitchenStaff('KITCHEN_STAFF'),
   cashierStaff('CASHIER_STAFF');
 
@@ -29,7 +28,6 @@ enum UserRole {
     UserRole.recipeManager => 'Recipe Manager',
     UserRole.supervisor => 'Supervisor',
     UserRole.kitchenHead => 'Kitchen Head',
-    UserRole.inventoryStaff => 'Inventory Staff',
     UserRole.kitchenStaff => 'Kitchen Staff',
     UserRole.cashierStaff => 'Cashier Staff',
   };

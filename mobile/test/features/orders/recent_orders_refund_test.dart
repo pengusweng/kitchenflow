@@ -117,7 +117,6 @@ void main() {
       expect(UserRole.superadmin.canVoidOrder, isTrue);
       expect(UserRole.manager.canVoidOrder, isFalse);
       expect(UserRole.recipeManager.canVoidOrder, isFalse);
-      expect(UserRole.inventoryStaff.canVoidOrder, isFalse);
     });
   });
 

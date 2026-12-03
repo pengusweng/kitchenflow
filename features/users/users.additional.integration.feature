@@ -115,7 +115,7 @@ Feature: Additional users integration coverage
   @IT-USER-027
   Scenario: Forbid every other role from resetting a PIN
     Test Case ID: IT-USER-027
-    Given a supervisor, kitchen head, recipe manager, cashier, kitchen staff or inventory staff caller
+    Given a supervisor, kitchen head, recipe manager, cashier or kitchen staff caller
     When they reset a user's PIN
     Then the response is 403 and the PIN service is never called
 
