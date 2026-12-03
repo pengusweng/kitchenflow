@@ -117,7 +117,7 @@ class _ResponsiveMenuLayoutState extends ConsumerState<_ResponsiveMenuLayout>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(brandsListProvider);
-      ref.invalidate(menuItemsProvider);
+      invalidateMenuCatalog(ref);
     }
   }
 

@@ -81,6 +81,11 @@ class MockOrderEntryRepository implements OrderEntryRepository {
   }
 
   @override
+  Future<Map<String, dynamic>> voidDraftOrder({required String orderId}) async {
+    return {'order_id': orderId, 'status': 'VOIDED'};
+  }
+
+  @override
   Future<Map<String, dynamic>> confirmOrder({
     required String orderId,
     String? paymentMethod,

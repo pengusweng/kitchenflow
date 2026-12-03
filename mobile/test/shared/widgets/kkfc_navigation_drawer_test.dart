@@ -224,5 +224,179 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'WT-MOB-NAV-005 Returning to Menu via drawer right after dismissing a dialog does not trigger Navigator/GoRouter race',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        CustomTransitionPage<void> buildAnimatedPage(
+          LocalKey key,
+          Widget child,
+        ) {
+          return CustomTransitionPage<void>(
+            key: key,
+            child: child,
+            transitionDuration: const Duration(milliseconds: 260),
+            reverseTransitionDuration: const Duration(milliseconds: 220),
+            transitionsBuilder: (context, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+          );
+        }
+
+        final router = GoRouter(
+          initialLocation: AppRoutes.kitchenTickets,
+          routes: [
+            GoRoute(
+              path: AppRoutes.kitchenTickets,
+              pageBuilder: (_, state) => buildAnimatedPage(
+                state.pageKey,
+                Scaffold(
+                  appBar: AppBar(title: const Text('Kitchen')),
+                  drawer: const KkfcNavigationDrawer(),
+                  body: Builder(
+                    builder: (context) => Center(
+                      child: FilledButton(
+                        key: const ValueKey('open-handover-dialog'),
+                        onPressed: () => showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Handed over'),
+                            actions: [
+                              FilledButton(
+                                key: const ValueKey('back-to-board'),
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(),
+                                child: const Text('Back to board'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        child: const Text('Handover'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.menu,
+              pageBuilder: (_, state) =>
+                  buildAnimatedPage(state.pageKey, const MenuScreen()),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            initialRoleProvider.overrideWithValue(UserRole.superadmin),
+            menuItemsProvider.overrideWith((ref) async => sampleMenu),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              theme: counterTheme,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Simulate completing handover dialog and immediately opening drawer
+        // while the dialog exit animation is still in flight.
+        await tester.tap(find.byKey(const ValueKey('open-handover-dialog')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('back-to-board')));
+        await tester.pump(const Duration(milliseconds: 16));
+
+        // Open the Scaffold drawer and tap Menu as soon as it slides in
+        final scaffoldState = tester.state<ScaffoldState>(
+          find.byType(Scaffold).first,
+        );
+        scaffoldState.openDrawer();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-menu')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MenuScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'WT-MOB-NAV-006 Modal overlay drawer via KkfcNavigationDrawer.show closes and navigates cleanly',
+      (tester) async {
+        final router = GoRouter(
+          initialLocation: AppRoutes.orders,
+          routes: [
+            GoRoute(
+              path: AppRoutes.orders,
+              builder: (_, _) => Scaffold(
+                body: Builder(
+                  builder: (context) => Center(
+                    child: FilledButton(
+                      key: const ValueKey('open-modal-drawer'),
+                      onPressed: () => KkfcNavigationDrawer.show(context),
+                      child: const Text('Open Drawer'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            GoRoute(
+              path: AppRoutes.menu,
+              builder: (_, _) =>
+                  const Scaffold(body: Center(child: Text('Menu Target'))),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            initialRoleProvider.overrideWithValue(UserRole.superadmin),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp.router(
+              theme: counterTheme,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const ValueKey('open-modal-drawer')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('kkfc-navigation-drawer')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('kkfc-nav-item-menu')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Menu Target'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('kkfc-navigation-drawer')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

@@ -133,6 +133,7 @@ class _MenuItemCardState extends ConsumerState<MenuItemCard> {
                             width: imageWidth,
                             child: MenuItemImage(
                               imageUrl: item.imageUrl,
+                              targetLogicalWidth: imageWidth,
                               placeholderBadgeSize: widget.compact
                                   ? 32.0
                                   : 36.0,

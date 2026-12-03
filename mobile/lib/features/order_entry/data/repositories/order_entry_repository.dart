@@ -49,10 +49,13 @@ Map<String, dynamic> buildCreateOrderPayload({
       'merchant_store_reference': trimmedStore,
     if (channel.isPlatform && trimmedReference.isNotEmpty)
       'external_order_reference': trimmedReference,
-    if (channel == MenuChannel.takeaway && trimmedReference.isNotEmpty)
-      'notes': trimmedNotes.isEmpty
-          ? trimmedReference
-          : '$trimmedReference · $trimmedNotes',
+    if (channel == MenuChannel.takeaway &&
+        (trimmedReference.isNotEmpty || trimmedNotes.isNotEmpty))
+      'notes': trimmedReference.isEmpty
+          ? trimmedNotes
+          : (trimmedNotes.isEmpty
+                ? trimmedReference
+                : '$trimmedReference · $trimmedNotes'),
     if (channel != MenuChannel.takeaway && trimmedNotes.isNotEmpty)
       'notes': trimmedNotes,
     'lines': [
@@ -62,6 +65,8 @@ Map<String, dynamic> buildCreateOrderPayload({
           'quantity': line.quantity,
           if (line.selectedModifierIds.isNotEmpty)
             'modifier_ids': line.selectedModifierIds,
+          if (line.kitchenNote != null && line.kitchenNote!.trim().isNotEmpty)
+            'notes': line.kitchenNote!.trim(),
         },
     ],
   };
@@ -166,6 +171,30 @@ class OrderEntryRepository {
       throw const FormatException('Invalid cancel draft order response.');
     }
     return body;
+  }
+
+  /// Voids an unpaid draft order at `POST /orders/:orderId/void`.
+  ///
+  /// No reason is required. If the order is already voided (409
+  /// `ORDER_ALREADY_VOIDED`), returns the existing order via `GET /orders/:id`.
+  Future<Map<String, dynamic>> voidDraftOrder({required String orderId}) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/orders/$orderId/void',
+      );
+      final body = response.data;
+      if (body == null) {
+        throw const FormatException('Invalid void order response.');
+      }
+      return body;
+    } on DioException catch (e) {
+      final data = e.response?.data;
+      final code = data is Map ? data['code'] : null;
+      if (e.response?.statusCode == 409 && code == 'ORDER_ALREADY_VOIDED') {
+        return getOrder(orderId);
+      }
+      rethrow;
+    }
   }
 }
 

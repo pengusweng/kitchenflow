@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mobile/core/models/user_role.dart';
 import 'package:mobile/features/auth/providers/session_provider.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/models/kitchen_board_lane.dart';
 import 'package:mobile/features/kitchen/kitchen_board/data/repositories/kitchen_board_repository.dart';
@@ -14,7 +13,9 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
 
   Future<bool> acknowledgeTicket(String kitchenTicketId) async {
     final userRole = ref.read(userRoleProvider);
-    if (userRole == UserRole.supervisor) return false;
+    if (userRole != null && !userRole.canChangeTicketStatus(isQcCheck: false)) {
+      return false;
+    }
 
     if (state.loadingTicketIds.contains(kitchenTicketId)) return false;
 
@@ -71,7 +72,9 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
 
   Future<bool> prepareTicket(String kitchenTicketId) async {
     final userRole = ref.read(userRoleProvider);
-    if (userRole == UserRole.supervisor) return false;
+    if (userRole != null && !userRole.canChangeTicketStatus(isQcCheck: false)) {
+      return false;
+    }
 
     if (state.loadingTicketIds.contains(kitchenTicketId)) return false;
 
@@ -128,7 +131,9 @@ mixin KitchenBoardPreparationActions on Notifier<KitchenBoardState> {
 
   Future<bool> sendToQc(String kitchenTicketId) async {
     final userRole = ref.read(userRoleProvider);
-    if (userRole == UserRole.supervisor) return false;
+    if (userRole != null && !userRole.canChangeTicketStatus(isQcCheck: false)) {
+      return false;
+    }
 
     if (state.loadingTicketIds.contains(kitchenTicketId)) return false;
 

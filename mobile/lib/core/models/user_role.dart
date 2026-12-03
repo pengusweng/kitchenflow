@@ -1,7 +1,6 @@
 /// User roles matching the backend Prisma UserRole enum.
 enum UserRole {
   superadmin('SUPERADMIN'),
-  manager('MANAGER'),
   recipeManager('RECIPE_MANAGER'),
   supervisor('SUPERVISOR'),
   kitchenHead('KITCHEN_HEAD'),
@@ -24,7 +23,6 @@ enum UserRole {
   /// User-friendly display label (e.g. 'Cashier Staff', 'Supervisor').
   String get displayName => switch (this) {
     UserRole.superadmin => 'Superadmin',
-    UserRole.manager => 'Manager',
     UserRole.recipeManager => 'Recipe Manager',
     UserRole.supervisor => 'Supervisor',
     UserRole.kitchenHead => 'Kitchen Head',
@@ -41,7 +39,6 @@ enum UserRole {
   /// Whether this role is authorized to pass QC checks on the kitchen board.
   bool get canPassQc =>
       this == UserRole.superadmin ||
-      this == UserRole.manager ||
       this == UserRole.supervisor ||
       this == UserRole.kitchenHead;
 
@@ -50,15 +47,22 @@ enum UserRole {
   bool get canSwitchWorkspace =>
       this == UserRole.superadmin || this == UserRole.supervisor;
 
+  /// Whether this role is allowed to sign in and use the POS mobile app.
+  /// Recipe managers work exclusively on the web dashboard and have no POS permissions.
+  bool get canAccessApp => this != UserRole.recipeManager;
+
   /// Whether this role is allowed to open the kitchen board page.
-  bool get canAccessKitchenBoard => isKitchen || this == UserRole.superadmin;
+  bool get canAccessKitchenBoard =>
+      canAccessApp && (isKitchen || this == UserRole.superadmin);
 
   /// Whether this role is allowed to open the availability screen.
-  /// Cashier staff cannot access availability management.
-  bool get canAccessAvailability => this != UserRole.cashierStaff;
+  /// Cashier staff and roles without POS app access cannot access availability management.
+  bool get canAccessAvailability =>
+      canAccessApp && this != UserRole.cashierStaff;
 
   /// Whether this role is allowed to open POS pages (menu, orders, etc.).
-  bool get canAccessPos => !isKitchen || this == UserRole.supervisor;
+  bool get canAccessPos =>
+      canAccessApp && (!isKitchen || this == UserRole.supervisor);
 
   /// Whether this role is authorized to cancel tickets.
   /// Only supervisors and superadmins may cancel. KITCHEN_HEAD and KITCHEN_STAFF cannot.
@@ -84,27 +88,28 @@ enum UserRole {
 
   /// Whether this role operates in read-only mode on the kitchen board,
   /// with the exception of quality control (QC) checks and handover.
-  bool get isKitchenReadOnlyExceptQc => this == UserRole.supervisor;
+  ///
+  /// Matches backend `KitchenFulfillmentController` and `KitchenTicketController`,
+  /// where SUPERVISOR, KITCHEN_HEAD, KITCHEN_STAFF, and SUPERADMIN can all
+  /// perform ticket preparation, QC (except KITCHEN_STAFF), and handover.
+  bool get isKitchenReadOnlyExceptQc => false;
 
   /// Whether this role is authorized to hand over tickets on the kitchen board.
   bool get canHandover =>
       this == UserRole.superadmin ||
-      this == UserRole.manager ||
       this == UserRole.supervisor ||
       this == UserRole.kitchenHead ||
       this == UserRole.kitchenStaff;
 
   /// Whether this role can change or advance ticket status on the kitchen board.
   ///
-  /// Supervisors can perform QC checks and hand over tickets.
-  /// Kitchen staff cannot pass QC checks.
+  /// Matches backend `KitchenFulfillmentController`:
+  /// - SUPERADMIN, SUPERVISOR, KITCHEN_HEAD: all lanes (prep, QC, handover).
+  /// - KITCHEN_STAFF: prep and handover lanes, but cannot perform QC checks.
   bool canChangeTicketStatus({
     required bool isQcCheck,
     bool isHandover = false,
   }) {
-    if (this == UserRole.supervisor) {
-      return isQcCheck || isHandover;
-    }
     if (isQcCheck) {
       return canPassQc;
     }
