@@ -17,17 +17,20 @@ import PaymentsTable from "../components/organisms/payments-table";
 const PaymentDetailModal = dynamic(() => import("../components/organisms/payment-detail-modal"), { ssr: false });
 import { usePaidOrder, usePayments } from "../hooks/usePayments";
 import {
+  PAYMENT_FILTER_STATUSES,
   PAYMENT_KINDS,
   PAYMENTS_PAGE_SIZE,
   toPayment,
   toSummary,
   type Payment,
+  type PaymentFilterStatus,
   type PaymentKind,
   type PaymentSort,
   type PaymentSortField,
 } from "../utils/payments";
 
 const VALID_KIND = new Set<string>(PAYMENT_KINDS);
+const VALID_STATUS = new Set<string>(PAYMENT_FILTER_STATUSES);
 const VALID_SORT = new Set<string>(["paid_at", "amount", "payment_method"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -61,6 +64,8 @@ export default function PaymentsPage() {
 
   const rawKind = searchParams.get("method")?.toUpperCase();
   const kind = rawKind && VALID_KIND.has(rawKind) ? (rawKind as PaymentKind) : undefined;
+  const rawStatus = searchParams.get("status")?.toUpperCase();
+  const status = rawStatus && VALID_STATUS.has(rawStatus) ? (rawStatus as PaymentFilterStatus) : undefined;
   const sort = parseSort(searchParams.get("sort"));
 
   // Reconciling is a today job, so no dates in the URL means today;
@@ -83,6 +88,13 @@ export default function PaymentsPage() {
     replaceSearchParams(searchParams, (params) => {
       if (next) params.set("method", next.toLowerCase());
       else params.delete("method");
+    });
+  }
+
+  function setStatus(next: PaymentFilterStatus | undefined) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("status", next.toLowerCase());
+      else params.delete("status");
     });
   }
 
@@ -109,7 +121,7 @@ export default function PaymentsPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   // Any filter or sort change returns to page 1.
-  const filterKey = `${kind ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}|${sort ? `${sort.by}:${sort.order}` : ""}`;
+  const filterKey = `${kind ?? ""}|${status ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}|${sort ? `${sort.by}:${sort.order}` : ""}`;
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
@@ -118,6 +130,7 @@ export default function PaymentsPage() {
     page,
     search,
     kind,
+    status,
     from: dates.from,
     to: dates.to,
     sort,
@@ -128,8 +141,8 @@ export default function PaymentsPage() {
   const payments = data?.data.map(toPayment) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
-  const changed = Boolean(query.trim() || kind || sort || !datesAreDefault);
-  const filtered = Boolean(query.trim() || kind);
+  const changed = Boolean(query.trim() || kind || status || sort || !datesAreDefault);
+  const filtered = Boolean(query.trim() || kind || status);
 
   let emptyMessage: React.ReactNode = filtered
     ? "No payments match these filters."
@@ -165,6 +178,8 @@ export default function PaymentsPage() {
         onQueryChange={setQuery}
         kind={kind}
         onKindChange={setKind}
+        status={status}
+        onStatusChange={setStatus}
         dates={dates}
         onDatesChange={setDates}
         maxDate={today}
@@ -176,7 +191,7 @@ export default function PaymentsPage() {
             ? () => {
                 setQuery("");
                 replaceSearchParams(searchParams, (params) => {
-                  for (const key of ["q", "method", "sort", "from", "to", "dates"]) params.delete(key);
+                  for (const key of ["q", "method", "status", "sort", "from", "to", "dates"]) params.delete(key);
                 });
               }
             : undefined

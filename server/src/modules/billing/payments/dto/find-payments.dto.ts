@@ -24,6 +24,9 @@ export const PAYMENT_SORT_FIELDS = [
 ] as const;
 export type PaymentSortField = (typeof PAYMENT_SORT_FIELDS)[number];
 
+export const PAYMENT_LIST_STATUSES = ['PAID', 'REFUNDED'] as const;
+export type PaymentListStatus = (typeof PAYMENT_LIST_STATUSES)[number];
+
 export class FindPaymentsDTO extends PaginationDTO {
   // Blank or whitespace-only searches are treated as no search.
   @Transform(({ value }: { value: unknown }) =>
@@ -60,6 +63,17 @@ export class FindPaymentsDTO extends PaginationDTO {
       'Only return payments for orders placed on this channel, e.g. GRABFOOD to separate GrabFood from foodpanda settlements.',
   })
   order_channel?: OrderChannel;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsIn(PAYMENT_LIST_STATUSES, {
+    message: `status must be one of: ${PAYMENT_LIST_STATUSES.join(', ')}.`,
+  })
+  @ApiPropertyOptional({
+    enum: PAYMENT_LIST_STATUSES,
+    description:
+      'Only return paid (non-refunded) or refunded payments. Omit for both.',
+  })
+  status?: PaymentListStatus;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsUUID('all', { message: 'received_by_id must be a valid UUID.' })

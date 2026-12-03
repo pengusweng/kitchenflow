@@ -56,6 +56,7 @@ export default function PaymentsTable({
             onSort={onSort}
             className={`hidden md:table-cell ${COL.method}`}
           />
+          <DataTableHead className={`hidden md:table-cell ${COL.status}`}>Status</DataTableHead>
           <DataTableHead className={`hidden md:table-cell ${COL.receivedBy}`}>Received by</DataTableHead>
           {/* The sort icon leads here, so the label's last digit lines up with the amounts below. */}
           <SortableHead

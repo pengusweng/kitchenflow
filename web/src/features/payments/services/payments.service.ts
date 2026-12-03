@@ -12,11 +12,13 @@ export type PaymentSortField = "paid_at" | "amount" | "payment_method";
  * payments split by platform, because GrabFood and foodpanda pay out separately.
  */
 export type PaymentKind = "CASH" | "CARD" | "E_WALLET" | "GRABFOOD" | "FOODPANDA";
+export type PaymentFilterStatus = "PAID" | "REFUNDED";
 
 export type PaymentListFilters = {
   /** Order code, reference number, or the receiver's name or username. */
   search?: string;
   kind?: PaymentKind;
+  status?: PaymentFilterStatus;
   /** Manila paid dates (YYYY-MM-DD), inclusive. */
   from?: string;
   to?: string;
@@ -55,6 +57,7 @@ export async function getPayments({
   limit,
   search,
   kind,
+  status,
   from,
   to,
   sort,
@@ -62,6 +65,7 @@ export async function getPayments({
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (search) params.set("search", search);
   if (kind) setKind(params, kind);
+  if (status) params.set("status", status);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   if (sort) {

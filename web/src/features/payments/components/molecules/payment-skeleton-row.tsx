@@ -22,6 +22,9 @@ export default function PaymentSkeletonRow({ index }: { index: number }) {
         <SkeletonBar className="w-16" />
       </TableCell>
       <TableCell className="hidden px-4 py-3 md:table-cell">
+        <SkeletonBar className="w-16" />
+      </TableCell>
+      <TableCell className="hidden px-4 py-3 md:table-cell">
         <SkeletonBar className={name} />
       </TableCell>
       <TableCell className="px-3 py-3 md:px-4">

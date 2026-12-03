@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from "@
 import SkeletonBar from "@/src/components/ui/atoms/skeleton-bar";
 import DetailRow from "@/src/components/ui/molecules/detail-row";
 import OrderStatusBadge from "@/src/features/orders/components/atoms/order-status-badge";
+import PaymentStatus from "@/src/features/orders/components/atoms/payment-status";
 import OrderItems from "@/src/features/orders/components/molecules/order-items";
 import { CHANNEL_LABEL, formatPeso } from "@/src/features/orders/utils/orders";
 import {
@@ -122,6 +123,7 @@ export default function PaymentDetailModal({
   onOpenChange,
 }: PaymentDetailModalProps) {
   const paid = payment ? formatMoment(payment.paidAt) : null;
+  const refunded = payment?.refundedAt ? formatMoment(payment.refundedAt) : null;
   const delay = payment ? recordedDelay(payment.paidAt, payment.recordedAt) : null;
   const placed = order ? formatMoment(order.placedAt) : null;
 
@@ -160,6 +162,9 @@ export default function PaymentDetailModal({
           <div className="overflow-y-auto px-6 pt-2 pb-5" aria-busy={!order && !error}>
             {/* The header already draws a rule above the first row. */}
             <dl className="[&>div:first-child]:border-t-0">
+              <DetailRow label="Status">
+                <PaymentStatus payment={payment.status} />
+              </DetailRow>
               <DetailRow label="Method">
                 <span className="flex flex-col gap-0.5">
                   {KIND_LABEL[payment.kind]}
@@ -182,6 +187,19 @@ export default function PaymentDetailModal({
                   {delay ? <span className="text-ink-muted">Entered {delay} later</span> : null}
                 </span>
               </DetailRow>
+              {payment.refundedAt && refunded ? (
+                <DetailRow label="Refunded">
+                  <span className="flex flex-col gap-0.5">
+                    <span>
+                      <time dateTime={payment.refundedAt}>
+                        {refunded.date}, <span className="whitespace-nowrap">{refunded.time}</span>
+                      </time>
+                      {payment.refundedBy ? <span className="text-ink-muted"> · by {payment.refundedBy}</span> : null}
+                    </span>
+                    {payment.refundReason ? <span className="text-ink-muted">{payment.refundReason}</span> : null}
+                  </span>
+                </DetailRow>
+              ) : null}
             </dl>
 
             {order ? (
