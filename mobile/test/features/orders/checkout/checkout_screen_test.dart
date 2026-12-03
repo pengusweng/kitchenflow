@@ -343,10 +343,7 @@ void main() {
           const ValueKey('order-detail-checkout-button'),
         );
         expect(buttonFinder, findsOneWidget);
-        expect(
-          find.text('Proceed to Payment (${formatPeso(order.totalCentavos)})'),
-          findsOneWidget,
-        );
+        expect(find.text('Payment'), findsOneWidget);
       },
     );
   });

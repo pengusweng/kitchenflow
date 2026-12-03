@@ -312,12 +312,12 @@ class RecentOrderDetailPane extends StatelessWidget {
           elevation: 2.0,
         ),
         icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
-        label: FittedBox(
+        label: const FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+            'Payment',
             maxLines: 1,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: KkfcTextSizes.textBase,
               fontWeight: FontWeight.w700,
