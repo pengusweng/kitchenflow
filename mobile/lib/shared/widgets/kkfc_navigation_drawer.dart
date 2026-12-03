@@ -122,7 +122,12 @@ class KkfcNavigationDrawer extends ConsumerWidget {
     super.key,
     this.currentPath,
     this.onDestinationSelected,
-  });
+  }) : _isModalOverlay = false;
+
+  const KkfcNavigationDrawer._modalOverlay({
+    this.currentPath,
+    this.onDestinationSelected,
+  }) : _isModalOverlay = true;
 
   /// Optional explicit route path override (useful in tests without GoRouter).
   final String? currentPath;
@@ -130,6 +135,8 @@ class KkfcNavigationDrawer extends ConsumerWidget {
   /// Optional callback invoked when a destination is tapped.
   /// Defaults to closing the drawer and navigating with `GoRouter.go`.
   final ValueChanged<KkfcNavDestination>? onDestinationSelected;
+
+  final bool _isModalOverlay;
 
   static const double drawerWidth = 268.0;
 
@@ -148,7 +155,7 @@ class KkfcNavigationDrawer extends ConsumerWidget {
       transitionDuration: KkfcMotion.durLayout,
       pageBuilder: (dialogContext, _, _) => Align(
         alignment: Alignment.centerLeft,
-        child: KkfcNavigationDrawer(
+        child: KkfcNavigationDrawer._modalOverlay(
           currentPath: currentPath,
           onDestinationSelected: onDestinationSelected,
         ),
@@ -187,6 +194,19 @@ class KkfcNavigationDrawer extends ConsumerWidget {
     return 'Point of Sale';
   }
 
+  void _closeDrawer(BuildContext context) {
+    if (_isModalOverlay) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final scaffold = Scaffold.maybeOf(context);
+    if (scaffold?.isDrawerOpen ?? false) {
+      scaffold!.closeDrawer();
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   void _handleSelect(
     BuildContext context,
     WidgetRef ref,
@@ -194,16 +214,25 @@ class KkfcNavigationDrawer extends ConsumerWidget {
     String? activePath,
   ) {
     HapticFeedback.selectionClick();
-    Navigator.of(context).maybePop();
     if (onDestinationSelected != null) {
+      _closeDrawer(context);
       onDestinationSelected!(destination);
       return;
     }
     if (destination.route == AppRoutes.orders) {
       ref.read(recentOrdersProvider.notifier).refresh();
     }
-    if (activePath == destination.route) return;
-    GoRouter.maybeOf(context)?.go(destination.route);
+    if (activePath == destination.route) {
+      _closeDrawer(context);
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (_isModalOverlay) {
+      Navigator.of(context).pop();
+    } else if (router == null) {
+      _closeDrawer(context);
+    }
+    router?.go(destination.route);
   }
 
   @override
@@ -270,7 +299,7 @@ class KkfcNavigationDrawer extends ConsumerWidget {
                         tooltip: 'Close navigation',
                         onPressed: () {
                           HapticFeedback.selectionClick();
-                          Navigator.of(context).maybePop();
+                          _closeDrawer(context);
                         },
                         style: IconButton.styleFrom(
                           foregroundColor: Colors.white,
