@@ -26,10 +26,10 @@ export class BrandsService {
     return brand;
   }
 
-  async findOne(brandId: string) {
+  async findOne(brandId: string, activeOnly = true) {
     this.logger.debug(`Finding brand with brandId ${brandId}`);
 
-    const brand = await this.brandsRepository.findOneBrand(brandId);
+    const brand = await this.brandsRepository.findOneBrand(brandId, activeOnly);
 
     assertExists(brand, 'Brand', brandId, this.logger);
 

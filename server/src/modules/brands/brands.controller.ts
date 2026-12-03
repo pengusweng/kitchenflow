@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseBoolPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -85,8 +86,14 @@ export class BrandsController {
 
   @Get(':brandId')
   @FindOneBrandDocs()
-  async findOne(@Param('brandId', ParseUUIDPipe) brandId: string) {
-    return this.brandsService.findOne(brandId);
+  async findOne(
+    @Param('brandId', ParseUUIDPipe) brandId: string,
+    @Query('activeOnly', new ParseBoolPipe({ optional: true }))
+    activeOnly?: boolean,
+  ) {
+    return activeOnly === undefined
+      ? this.brandsService.findOne(brandId)
+      : this.brandsService.findOne(brandId, activeOnly);
   }
 
   @Get()

@@ -38,6 +38,7 @@ const VALID_STATUS = new Set<OrderStatusFilter>([
 ]);
 const VALID_PAYMENT = new Set<PaymentStatus>(["PAID", "UNPAID", "REFUNDED"]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -88,9 +89,12 @@ export default function OrdersPage() {
     });
   }
 
+  const orderParam = searchParams.get("order");
+  const validOrderParam = orderParam && UUID_RE.test(orderParam) ? orderParam : null;
+
   // Kept after closing so the dialog's content doesn't blank out mid-exit.
   const [viewing, setViewing] = useState<OrderSummary | null>(null);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   // Any filter change returns to page 1.
   const filterKey = `${status}|${payment ?? ""}|${search}|${dates.from ?? ""}|${dates.to ?? ""}`;
@@ -107,12 +111,54 @@ export default function OrdersPage() {
     to: dates.to,
     enabled: datesReady,
   });
-  const detail = useOrder(viewing, modalOpen);
-  const viewingPayment = useOrderPayment(viewing, modalOpen);
 
   const orders = data?.data.map(toOrderSummary) ?? [];
   const meta = data?.meta;
   const total = meta?.total ?? 0;
+
+  const detailModalOpen = Boolean(orderParam) || manualOpen;
+  const targetOrderId = validOrderParam ?? viewing?.id ?? null;
+  const detail = useOrder(targetOrderId ? { id: targetOrderId } : null, detailModalOpen);
+  const linkedRow = orderParam ? (orders.find((order) => order.id === orderParam) ?? null) : null;
+  const shownSummary =
+    viewing && (!validOrderParam || viewing.id === validOrderParam)
+      ? viewing
+      : linkedRow ?? (detail.data && detail.data.order_id === validOrderParam ? toOrderSummary(detail.data) : null);
+  const shownDetail =
+    shownSummary && detail.data && detail.data.order_id === shownSummary.id
+      ? toOrderDetail(shownSummary, detail.data)
+      : null;
+  const viewingPayment = useOrderPayment(shownSummary, detailModalOpen);
+  const detailLoading = Boolean(validOrderParam) && !shownSummary && detail.isLoading;
+  const detailError =
+    orderParam && !shownSummary && !detailLoading
+      ? validOrderParam
+        ? (detail.error?.message ?? "Order not found.")
+        : "Order not found."
+      : null;
+
+  function view(order: OrderSummary) {
+    setViewing(order);
+    setManualOpen(true);
+    replaceSearchParams(searchParams, (params) => {
+      params.set("order", order.id);
+    });
+  }
+
+  function handleDetailOpenChange(open: boolean) {
+    if (!open && shownSummary) setViewing(shownSummary);
+    setManualOpen(open);
+    if (!open) {
+      const inUrl =
+        Boolean(orderParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("order"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("order");
+        });
+      }
+    }
+  }
   const filtered = Boolean(query.trim() || payment || status !== "all");
   const changed = filtered || hasExplicit || allDates;
 
@@ -153,10 +199,7 @@ export default function OrdersPage() {
 
       <OrdersTable
         orders={orders}
-        onView={(order) => {
-          setViewing(order);
-          setModalOpen(true);
-        }}
+        onView={view}
         loading={isPending && !error}
         refreshing={isPlaceholderData}
         skeletonRows={orders.length || ORDERS_PAGE_SIZE}
@@ -174,21 +217,23 @@ export default function OrdersPage() {
         }
       />
 
-      {viewing || modalOpen ? (
+      {shownSummary || detailModalOpen ? (
         <OrderDetailModal
-          order={viewing}
-          detail={viewing && detail.data ? toOrderDetail(viewing, detail.data) : null}
+          order={shownSummary}
+          detail={shownDetail}
           error={detail.error?.message ?? null}
+          loading={detailLoading}
+          loadError={detailError}
           payment={viewingPayment.data ?? null}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
+          open={detailModalOpen}
+          onOpenChange={handleDetailOpenChange}
           onOpenChangeComplete={(open) => {
             if (!open) setViewing(null);
           }}
           onOpenTicket={(ticket, orderDetail) => {
             flushSync(() => {
               setViewing(null);
-              setModalOpen(false);
+              setManualOpen(false);
             });
             const sentAt = new Date(orderDetail.confirmedAt ?? orderDetail.placedAt);
             const ticketDay = Number.isNaN(sentAt.getTime()) ? undefined : todayInManila(sentAt);

@@ -2,7 +2,7 @@ import RequireRole from "@/src/features/auth/components/require-role";
 import { ORDER_ROLES } from "@/src/features/auth/utils/webRoles";
 import OrdersPage from "@/src/features/orders/containers/orders";
 
-// Reads ?from, ?to, ?payment, ?status from the URL.
+// Reads ?q, ?from, ?to, ?dates, ?payment, ?status, ?order from the URL.
 export default function Orders() {
   return (
     <RequireRole

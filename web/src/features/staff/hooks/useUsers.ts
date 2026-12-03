@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { UserRole } from "../schemas/userSchema";
-import { getUsers } from "../services/users.service";
+import { getUser, getUsers } from "../services/users.service";
 import type { StaffSort, StaffStatusFilter } from "../utils/staff";
 
 export const USERS_PAGE_SIZE = 15;
@@ -14,6 +14,16 @@ export function useUsers({ status, search, role, sort, page }: UseUsersParams) {
     queryKey: ["users", { status, search, role, sort, page, limit: USERS_PAGE_SIZE }],
     queryFn: () => getUsers({ page, limit: USERS_PAGE_SIZE, status, search, role, sort }),
     placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+/** One staff account by ID (active or inactive), for deep-linking ?staff=<uuid>. */
+export function useUser(userId: string | null) {
+  return useQuery({
+    queryKey: ["user", userId],
+    queryFn: () => getUser(userId!),
+    enabled: userId !== null,
     retry: false,
   });
 }

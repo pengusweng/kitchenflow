@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { validateSync } from 'class-validator';
+import { assertExists } from '../../shared/assertions/assert-exists';
 import { assertValidPagination } from '../../shared/assertions/assert-valid-pagination';
 import { AuditRepository } from './audit.repository';
 import { FindAuditLogsDTO } from './dto/find-audit-logs.dto';
@@ -9,6 +10,12 @@ export class AuditService {
   private readonly logger = new Logger(AuditService.name);
 
   constructor(private readonly repository: AuditRepository) {}
+
+  async findOne(auditLogId: string) {
+    const log = await this.repository.findOne(auditLogId);
+    assertExists(log, 'Audit log', auditLogId, this.logger);
+    return log;
+  }
 
   async findAll(query: Partial<FindAuditLogsDTO> = {}) {
     // Internal callers do not pass through Nest's HTTP validation pipe.

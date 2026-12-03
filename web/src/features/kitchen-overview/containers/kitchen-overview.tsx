@@ -90,11 +90,16 @@ export default function KitchenOverviewPage() {
 
   function handleModalOpenChange(open: boolean) {
     setManualOpen(open);
-    if (!open && ticketParam) {
+    if (!open) {
       setManualViewingId(null);
-      replaceSearchParams(searchParams, (params) => {
-        params.delete("ticket");
-      });
+      const inUrl =
+        Boolean(ticketParam) ||
+        (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("ticket"));
+      if (inUrl) {
+        replaceSearchParams(searchParams, (params) => {
+          params.delete("ticket");
+        });
+      }
     }
   }
 
@@ -162,6 +167,9 @@ export default function KitchenOverviewPage() {
         onView={(ticket) => {
           setManualViewingId(ticket.id);
           setManualOpen(true);
+          replaceSearchParams(searchParams, (params) => {
+            params.set("ticket", ticket.id);
+          });
         }}
         emptyMessage={emptyMessage}
         footer={

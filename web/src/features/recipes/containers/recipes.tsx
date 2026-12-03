@@ -21,9 +21,23 @@ import RecipesFilterBar from "../components/organisms/recipes-filter-bar";
 import RecipesTable from "../components/organisms/recipes-table";
 import { useRecipeBrands } from "../hooks/useRecipeBrands";
 import { useRecipes } from "../hooks/useRecipes";
-import { RECIPES_PAGE_SIZE, toRecipe, type RecipeSort, type RecipeStatusFilter } from "../utils/recipes";
+import {
+  RECIPES_PAGE_SIZE,
+  toRecipe,
+  type RecipeSort,
+  type RecipeSortField,
+  type RecipeStatusFilter,
+} from "../utils/recipes";
 import LoadError from "@/src/components/ui/molecules/load-error";
 import { useUrlSearch } from "@/src/hooks/useUrlSearch";
+
+const VALID_SORT = new Set<string>(["name", "modified_at"]);
+
+function parseSort(raw: string | null): RecipeSort {
+  const [by, order] = raw?.split(":") ?? [];
+  if (!by || !VALID_SORT.has(by) || (order !== "asc" && order !== "desc")) return null;
+  return { by: by as RecipeSortField, order };
+}
 
 // Every brand by default, most recently updated first. Picking a brand narrows
 // the table and the URL keeps it (?brand=GC), as on the menu page. Search,
@@ -44,7 +58,7 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
     statusParam === "all" ? undefined : statusParam === "inactive" ? "inactive" : "active";
 
   const [query, setQuery] = useUrlSearch();
-  const [sort, setSort] = useState<RecipeSort>(null);
+  const sort = parseSort(searchParams.get("sort"));
   const search = useDebouncedValue(query.trim());
 
   // Any filter or sort change returns to page 1.
@@ -65,6 +79,13 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
       if (next === undefined) params.set("status", "all");
       else if (next === "inactive") params.set("status", "inactive");
       else params.delete("status");
+    });
+  }
+
+  function setSort(next: RecipeSort) {
+    replaceSearchParams(searchParams, (params) => {
+      if (next) params.set("sort", `${next.by}:${next.order}`);
+      else params.delete("sort");
     });
   }
 
@@ -156,7 +177,7 @@ export default function RecipesPage({ canCreate }: { canCreate: boolean }) {
         recipes={rows}
         showBrand={!brand}
         sort={sort}
-        onSort={(by) => setSort((current) => nextSort(current, by))}
+        onSort={(by) => setSort(nextSort(sort, by))}
         onEdit={canCreate ? (recipe) => router.push(`/dashboard/recipes/${recipe.id}/edit`) : undefined}
         onDeactivate={canCreate ? (recipe) => {
           setActive.reset();

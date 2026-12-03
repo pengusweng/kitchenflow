@@ -34,11 +34,12 @@ export async function getBrands({ page, limit, status, search }: GetBrandsParams
   return result.data;
 }
 
-/** Only finds active brands; its logo_url is a display URL. */
-export async function getBrand(brandId: string): Promise<BrandResponse> {
+/** Fetches one brand; its logo_url is a display URL. Pass activeOnly=false to include inactive brands. */
+export async function getBrand(brandId: string, activeOnly = true): Promise<BrandResponse> {
+  const query = activeOnly ? "" : "?activeOnly=false";
   let response: Response;
   try {
-    response = await fetch(`/api/brands/${encodeURIComponent(brandId)}`, {
+    response = await fetch(`/api/brands/${encodeURIComponent(brandId)}${query}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),

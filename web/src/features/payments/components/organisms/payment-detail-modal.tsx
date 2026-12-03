@@ -29,6 +29,11 @@ type PaymentDetailModalProps = {
   onRetry?: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked payment is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked payment could not be loaded. */
+  loadError?: string;
 };
 
 // DESIGN.md › Elevation: dialogs get Shadow 3. Shadows vanish on the dark
@@ -121,6 +126,9 @@ export default function PaymentDetailModal({
   onRetry,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
 }: PaymentDetailModalProps) {
   const paid = payment ? formatMoment(payment.paidAt) : null;
   const refunded = payment?.refundedAt ? formatMoment(payment.refundedAt) : null;
@@ -128,7 +136,7 @@ export default function PaymentDetailModal({
   const placed = order ? formatMoment(order.placedAt) : null;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
       <DialogContent
         showCloseButton={false}
         className={`flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden rounded-xl bg-card p-0 text-ink ring-0 sm:max-w-xl ${SURFACE}`}
@@ -144,6 +152,8 @@ export default function PaymentDetailModal({
                     <span className="sr-only"> for</span> · {payment.orderCode}
                   </span>
                 </>
+              ) : loading ? (
+                "Loading payment…"
               ) : (
                 "Payment"
               )}
@@ -265,7 +275,19 @@ export default function PaymentDetailModal({
               Payment ID <Code>{payment.id}</Code>
             </p>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading payment…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Payment not found."}
+              </p>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

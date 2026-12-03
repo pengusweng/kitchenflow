@@ -1,7 +1,9 @@
 import {
   paidOrderSchema,
+  paymentSchema,
   paymentsPageSchema,
   type PaidOrderRecord,
+  type PaymentRecord,
   type PaymentsPage,
 } from "../schemas/paymentSchema";
 
@@ -80,6 +82,18 @@ export async function getPayments({
 
   const result = paymentsPageSchema.safeParse(body);
   if (!result.success) throw new Error("The server returned an invalid payment list.");
+  return result.data;
+}
+
+/** One payment by ID, for deep-linking ?payment=<uuid>. */
+export async function getPayment(paymentId: string): Promise<PaymentRecord> {
+  const { status: code, body } = await getJson(`/api/payments/${encodeURIComponent(paymentId)}`);
+  if (code === 403) throw new Error("You don't have permission to view this payment.");
+  if (code === 404) throw new Error("Payment not found.");
+  if (code < 200 || code >= 300) throw new Error("The payment didn't load. The server may be busy.");
+
+  const result = paymentSchema.safeParse(body);
+  if (!result.success) throw new Error("The server returned an invalid payment.");
   return result.data;
 }
 

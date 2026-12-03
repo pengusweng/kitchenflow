@@ -2,6 +2,7 @@ import RequireRole from "@/src/features/auth/components/require-role";
 import { AUDIT_ROLES } from "@/src/features/auth/utils/webRoles";
 import AuditHistoryPage from "@/src/features/audit-history/containers/audit-history";
 
+// Reads ?q, ?outcome, ?action, ?from, ?to, ?entry from the URL.
 export default function AuditHistory() {
   return (
     <RequireRole

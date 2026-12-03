@@ -44,6 +44,13 @@ function manilaMidnight(date: string): Date {
 export class AuditRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findOne(auditLogId: string) {
+    return this.prisma.auditLog.findUnique({
+      where: { audit_log_id: auditLogId },
+      select: AUDIT_LOG_SELECT,
+    });
+  }
+
   async findAll(
     filters: AuditLogFilters,
     outcome: AuditOutcome | undefined,

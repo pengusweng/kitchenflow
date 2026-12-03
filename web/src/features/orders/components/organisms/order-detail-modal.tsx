@@ -33,6 +33,10 @@ type OrderDetailModalProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked order is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked order could not be loaded. */
+  loadError?: string | null;
   onOpenTicket?: (ticket: KitchenTicket, order: OrderDetail) => void;
 };
 
@@ -61,6 +65,8 @@ export default function OrderDetailModal({
   open,
   onOpenChange,
   onOpenChangeComplete,
+  loading = false,
+  loadError = null,
   onOpenTicket,
 }: OrderDetailModalProps) {
   // The detail response is the fresher copy of the same order.
@@ -76,8 +82,16 @@ export default function OrderDetailModal({
         <DialogHeader className="flex-row items-center justify-between gap-4 border-b border-hairline py-3 pr-3 pl-6">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
             <DialogTitle className="text-lg font-semibold text-ink tabular-nums">
-              <span className="sr-only">Order </span>
-              {shown?.code}
+              {shown ? (
+                <>
+                  <span className="sr-only">Order </span>
+                  {shown.code}
+                </>
+              ) : loading ? (
+                "Loading order…"
+              ) : (
+                "Order"
+              )}
             </DialogTitle>
             {shown ? <OrderStatusBadge status={shown.status} /> : null}
           </div>
@@ -155,7 +169,19 @@ export default function OrderDetailModal({
               </>
             )}
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading order…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Order not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {detail ? (
           <DialogFooter className="mx-0 mb-0 flex-row items-center justify-between gap-4 border-hairline bg-transparent px-6 py-4 sm:justify-between">
