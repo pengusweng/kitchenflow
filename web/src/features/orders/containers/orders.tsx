@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import Pagination from "@/src/components/ui/molecules/pagination";
 import PageTitle from "@/src/features/dashboard/components/atoms/page-title";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
@@ -12,6 +13,8 @@ import OrdersFilterBar from "../components/organisms/orders-filter-bar";
 import OrdersTable from "../components/organisms/orders-table";
 
 const OrderDetailModal = dynamic(() => import("../components/organisms/order-detail-modal"), { ssr: false });
+import { todayInManila } from "@/src/features/audit-history/utils/audit";
+import { kitchenHref } from "@/src/features/dashboard/utils/workspace";
 import { useOrder, useOrderPayment, useOrders } from "../hooks/useOrders";
 import { useTodayInManila } from "../hooks/useTodayInManila";
 import {
@@ -179,9 +182,15 @@ export default function OrdersPage() {
           payment={viewingPayment.data ?? null}
           open={modalOpen}
           onOpenChange={setModalOpen}
-          onOpenTicket={(ticket) => {
-            setModalOpen(false);
-            router.push(`/dashboard/kitchen-overview?ticket=${encodeURIComponent(ticket.id)}`);
+          onOpenTicket={(ticket, orderDetail) => {
+            flushSync(() => {
+              setViewing(null);
+              setModalOpen(false);
+            });
+            const sentAt = new Date(orderDetail.confirmedAt ?? orderDetail.placedAt);
+            const ticketDay = Number.isNaN(sentAt.getTime()) ? undefined : todayInManila(sentAt);
+            const day = ticketDay && today && ticketDay < today ? ticketDay : undefined;
+            router.push(kitchenHref({ day, ticketId: ticket.id }));
           }}
         />
       ) : null}

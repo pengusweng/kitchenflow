@@ -34,6 +34,10 @@ type TicketDetailModalProps = {
   now: number | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** True while a deep-linked ticket is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked ticket could not be loaded. */
+  error?: string | null;
   /** The open ticket's QC checks, first one first. */
   qc: Loadable<QcAttempt[]>;
   /** Signed URLs of its handoff photos. */
@@ -68,7 +72,16 @@ function flagMessage(reason: FlagReason, ticket: KitchenTicket, now: number) {
   }
 }
 
-export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc, photos }: TicketDetailModalProps) {
+export default function TicketDetailModal({
+  ticket,
+  now,
+  open,
+  onOpenChange,
+  loading = false,
+  error = null,
+  qc,
+  photos,
+}: TicketDetailModalProps) {
   const reason = ticket && now !== undefined ? flagReason(ticket, now) : null;
   const flag = reason && ticket && now !== undefined ? flagMessage(reason, ticket, now) : null;
   // Which handoff photo is open full size, tied to the ticket so another ticket starts with it closed.
@@ -120,7 +133,9 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               </p>
             </div>
           ) : (
-            <DialogTitle className="sr-only">Ticket</DialogTitle>
+            <DialogTitle className="text-lg leading-snug font-semibold text-ink">
+              {loading ? "Loading ticket…" : "Kitchen ticket"}
+            </DialogTitle>
           )}
           <DialogClose
             render={
@@ -231,7 +246,19 @@ export default function TicketDetailModal({ ticket, now, open, onOpenChange, qc,
               </ul>
             </section>
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading || (ticket !== null && now === undefined) ? (
+              <p className="text-ink-muted" role="status">
+                Loading kitchen ticket…
+              </p>
+            ) : (
+              <p className={error ? "text-danger-ink" : "text-ink-muted"} role={error ? "alert" : undefined}>
+                {error ?? "Kitchen ticket not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {ticket ? (
           <PhotoViewer
