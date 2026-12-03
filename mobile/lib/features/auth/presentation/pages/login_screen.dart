@@ -78,6 +78,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (!mounted) return;
       final role = ref.read(authRepositoryProvider).cachedRole;
 
+      if (role != null && !role.canAccessApp) {
+        await ref.read(authRepositoryProvider).logout(token);
+        if (!mounted) return;
+        setState(() => _status = LoginStatus.unauthorizedRole);
+        return;
+      }
+
       // When superadmin is logging in, require PIN confirmation popup
       if (role == UserRole.superadmin) {
         setState(() => _status = LoginStatus.idle);
@@ -158,6 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           AuthFailure.network ||
           AuthFailure.unexpected => LoginStatus.networkError,
           AuthFailure.pinSetupRequired => LoginStatus.pinSetupRequired,
+          AuthFailure.unauthorizedRole => LoginStatus.unauthorizedRole,
         };
       });
     } catch (_) {

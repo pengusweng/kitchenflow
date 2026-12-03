@@ -533,5 +533,34 @@ void main() {
       expect(find.byType(PinConfirmationDialog), findsNothing);
       expect(container.read(sessionTokenProvider), isNull);
     });
+
+    testWidgets(
+      'WT-MOB-LOGIN-019 recipe manager login shows access denied notice and does not start a session',
+      (tester) async {
+        final repo = _FakeAuthRepository((_, _) async {
+          throw const AuthException(
+            'Your role does not have permission to sign in to the POS app.',
+            kind: AuthFailure.unauthorizedRole,
+          );
+        });
+
+        final container = await _pumpLogin(tester, authRepository: repo);
+
+        await tester.enterText(_username, 'recipe_mgr');
+        await tester.enterText(_password, 'correct-password');
+        await _tapSignIn(tester);
+        await tester.pumpAndSettle();
+
+        expect(_status(tester), LoginStatus.unauthorizedRole);
+        expect(find.text('Access denied'), findsOneWidget);
+        expect(
+          find.text(
+            'Recipe Manager accounts do not have permission to sign in to the POS app.',
+          ),
+          findsOneWidget,
+        );
+        expect(container.read(sessionTokenProvider), isNull);
+      },
+    );
   });
 }

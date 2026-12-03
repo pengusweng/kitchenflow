@@ -104,6 +104,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         return AppRoutes.login;
       }
 
+      if (isLoggedIn && role != null && !role.canAccessApp) {
+        return onLogin ? null : AppRoutes.login;
+      }
+
       final canAccessPos = role?.canAccessPos ?? true;
       final canAccessKitchen = role?.canAccessKitchenBoard ?? false;
       final onKitchenPage =

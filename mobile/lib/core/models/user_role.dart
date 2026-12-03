@@ -49,15 +49,22 @@ enum UserRole {
   bool get canSwitchWorkspace =>
       this == UserRole.superadmin || this == UserRole.supervisor;
 
+  /// Whether this role is allowed to sign in and use the POS mobile app.
+  /// Recipe managers work exclusively on the web dashboard and have no POS permissions.
+  bool get canAccessApp => this != UserRole.recipeManager;
+
   /// Whether this role is allowed to open the kitchen board page.
-  bool get canAccessKitchenBoard => isKitchen || this == UserRole.superadmin;
+  bool get canAccessKitchenBoard =>
+      canAccessApp && (isKitchen || this == UserRole.superadmin);
 
   /// Whether this role is allowed to open the availability screen.
-  /// Cashier staff cannot access availability management.
-  bool get canAccessAvailability => this != UserRole.cashierStaff;
+  /// Cashier staff and roles without POS app access cannot access availability management.
+  bool get canAccessAvailability =>
+      canAccessApp && this != UserRole.cashierStaff;
 
   /// Whether this role is allowed to open POS pages (menu, orders, etc.).
-  bool get canAccessPos => !isKitchen || this == UserRole.supervisor;
+  bool get canAccessPos =>
+      canAccessApp && (!isKitchen || this == UserRole.supervisor);
 
   /// Whether this role is authorized to cancel tickets.
   /// Only supervisors and superadmins may cancel. KITCHEN_HEAD and KITCHEN_STAFF cannot.

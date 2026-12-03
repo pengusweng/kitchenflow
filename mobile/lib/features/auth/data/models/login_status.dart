@@ -7,6 +7,9 @@ enum LoginStatus {
 
   /// A superadmin with no PIN yet; setup happens on the web dashboard.
   pinSetupRequired,
+
+  /// Authenticated account belongs to a role without POS app permissions.
+  unauthorizedRole,
 }
 
 extension LoginStatusX on LoginStatus {
@@ -16,9 +19,10 @@ extension LoginStatusX on LoginStatus {
       this == LoginStatus.missingFields ||
       this == LoginStatus.invalidCredentials ||
       this == LoginStatus.networkError ||
-      this == LoginStatus.pinSetupRequired;
+      this == LoginStatus.pinSetupRequired ||
+      this == LoginStatus.unauthorizedRole;
 
-  /// Network problems shouldn't turn the inputs red.
+  /// Network problems and role access blocks shouldn't turn the inputs red.
   bool get fieldsInError =>
       this == LoginStatus.missingFields ||
       this == LoginStatus.invalidCredentials;
@@ -28,6 +32,7 @@ extension LoginStatusX on LoginStatus {
     LoginStatus.invalidCredentials => 'Not signed in',
     LoginStatus.networkError => 'Unable to connect',
     LoginStatus.pinSetupRequired => 'PIN setup needed',
+    LoginStatus.unauthorizedRole => 'Access denied',
     _ => '',
   };
 
@@ -39,6 +44,8 @@ extension LoginStatusX on LoginStatus {
       'Connection problem. Check your network and retry.',
     LoginStatus.pinSetupRequired =>
       'Set up your superadmin PIN on the web dashboard, then sign in here.',
+    LoginStatus.unauthorizedRole =>
+      'Recipe Manager accounts do not have permission to sign in to the POS app.',
     _ => '',
   };
 }
