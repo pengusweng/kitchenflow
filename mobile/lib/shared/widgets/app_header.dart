@@ -180,7 +180,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
 
     final logoImage = Image.asset(
       'assets/images/logo_light.png',
-      height: isCompact ? 28.0 : 34.0,
+      height: isCompact ? 24.0 : 34.0,
       fit: BoxFit.contain,
       semanticLabel: 'KitchenFlow',
       errorBuilder: (context, error, stackTrace) => const Text(
@@ -197,7 +197,7 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
 
     final logoWidget = ConstrainedBox(
       constraints: BoxConstraints(
-        maxWidth: isCompact ? (isVeryNarrow ? 74.0 : 148.0) : 220.0,
+        maxWidth: isCompact ? (isVeryNarrow ? 74.0 : 120.0) : 220.0,
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -230,16 +230,32 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
           Flexible(child: titleWidget!),
         ] else if (title != null && title!.isNotEmpty) ...[
           Flexible(
-            child: Text(
-              title!,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: KkfcFonts.ibmPlexSans,
-                fontSize: isCompact ? 16.0 : KkfcTextSizes.textLg,
-                fontWeight: KkfcFontWeights.bold,
-                color: Colors.white,
-              ),
-            ),
+            child: isCompact
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title!,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(
+                        fontFamily: KkfcFonts.ibmPlexSans,
+                        fontSize: 16.0,
+                        fontWeight: KkfcFontWeights.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                  )
+                : Text(
+                    title!,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: KkfcFonts.ibmPlexSans,
+                      fontSize: KkfcTextSizes.textLg,
+                      fontWeight: KkfcFontWeights.bold,
+                      color: Colors.white,
+                    ),
+                  ),
           ),
         ],
       ],
@@ -296,7 +312,9 @@ class AppHeader extends ConsumerWidget implements PreferredSizeWidget {
                 ),
                 Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: isCompact ? KkfcSpace.s4 : KkfcSpace.s12,
+                    horizontal: isCompact
+                        ? (isVeryNarrow ? KkfcSpace.s4 : KkfcSpace.s12)
+                        : KkfcSpace.s12,
                   ),
                   child: logoWidget,
                 ),
