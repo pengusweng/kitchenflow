@@ -120,7 +120,8 @@ class KitchenBoardEnricher {
                     }
                   }
 
-                  AssignedBrand? itemBrand = currItem.brand ?? matchedPrev?.brand;
+                  AssignedBrand? itemBrand =
+                      currItem.brand ?? matchedPrev?.brand;
                   if (itemBrand == null && _cachedCatalog != null) {
                     if (currItem.menuItemId != null) {
                       itemBrand = _cachedCatalog![currItem.menuItemId];

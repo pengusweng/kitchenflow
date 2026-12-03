@@ -73,14 +73,17 @@ void main() {
   });
 
   group('bucketMenuImageWidth', () {
-    test('UT-MOB-MENU-IMG-003 quantizes physical widths into shared cache buckets', () {
-      expect(bucketMenuImageWidth(180), 256);
-      expect(bucketMenuImageWidth(256), 256);
-      expect(bucketMenuImageWidth(310), 384);
-      expect(bucketMenuImageWidth(480), 512);
-      expect(bucketMenuImageWidth(900), 720);
-      expect(bucketMenuImageWidth(double.infinity), 512);
-    });
+    test(
+      'UT-MOB-MENU-IMG-003 quantizes physical widths into shared cache buckets',
+      () {
+        expect(bucketMenuImageWidth(180), 256);
+        expect(bucketMenuImageWidth(256), 256);
+        expect(bucketMenuImageWidth(310), 384);
+        expect(bucketMenuImageWidth(480), 512);
+        expect(bucketMenuImageWidth(900), 720);
+        expect(bucketMenuImageWidth(double.infinity), 512);
+      },
+    );
   });
 
   group('MenuCatalogView progressive rendering', () {
@@ -150,46 +153,43 @@ void main() {
       name: "Aurelia's Inasal",
     );
 
-    test(
-      'UT-MOB-MENU-IMG-004 reuses cached brand catalog across brand switches and refetches on invalidation',
-      () async {
-        final brandRepo = _FakeBrandRepository([brandA, brandB]);
-        final menuRepo = _CountingMenuRepository();
+    test('UT-MOB-MENU-IMG-004 reuses cached brand catalog across brand switches and refetches on invalidation', () async {
+      final brandRepo = _FakeBrandRepository([brandA, brandB]);
+      final menuRepo = _CountingMenuRepository();
 
-        final container = ProviderContainer(
-          overrides: [
-            brandRepositoryProvider.overrideWithValue(brandRepo),
-            menuRepositoryProvider.overrideWithValue(menuRepo),
-          ],
-        );
-        addTearDown(container.dispose);
+      final container = ProviderContainer(
+        overrides: [
+          brandRepositoryProvider.overrideWithValue(brandRepo),
+          menuRepositoryProvider.overrideWithValue(menuRepo),
+        ],
+      );
+      addTearDown(container.dispose);
 
-        final sub = container.listen(menuItemsProvider, (_, _) {});
-        addTearDown(sub.close);
+      final sub = container.listen(menuItemsProvider, (_, _) {});
+      addTearDown(sub.close);
 
-        container.read(activeBrandProvider.notifier).select(brandA);
-        final firstA = await container.read(menuItemsProvider.future);
-        expect(firstA.single.id, 'item-${brandA.id}');
-        expect(menuRepo.callsByBrand[brandA.id], 1);
+      container.read(activeBrandProvider.notifier).select(brandA);
+      final firstA = await container.read(menuItemsProvider.future);
+      expect(firstA.single.id, 'item-${brandA.id}');
+      expect(menuRepo.callsByBrand[brandA.id], 1);
 
-        // Switch to brand B -> fetches brand B once.
-        container.read(activeBrandProvider.notifier).select(brandB);
-        final firstB = await container.read(menuItemsProvider.future);
-        expect(firstB.single.id, 'item-${brandB.id}');
-        expect(menuRepo.callsByBrand[brandB.id], 1);
+      // Switch to brand B -> fetches brand B once.
+      container.read(activeBrandProvider.notifier).select(brandB);
+      final firstB = await container.read(menuItemsProvider.future);
+      expect(firstB.single.id, 'item-${brandB.id}');
+      expect(menuRepo.callsByBrand[brandB.id], 1);
 
-        // Switch back to brand A -> served from cache (no second fetch).
-        container.read(activeBrandProvider.notifier).select(brandA);
-        final secondA = await container.read(menuItemsProvider.future);
-        expect(secondA.single.id, 'item-${brandA.id}');
-        expect(menuRepo.callsByBrand[brandA.id], 1);
+      // Switch back to brand A -> served from cache (no second fetch).
+      container.read(activeBrandProvider.notifier).select(brandA);
+      final secondA = await container.read(menuItemsProvider.future);
+      expect(secondA.single.id, 'item-${brandA.id}');
+      expect(menuRepo.callsByBrand[brandA.id], 1);
 
-        // Explicit invalidation triggers a fresh fetch.
-        container.invalidate(brandMenuCatalogProvider);
-        container.invalidate(menuItemsProvider);
-        await container.read(menuItemsProvider.future);
-        expect(menuRepo.callsByBrand[brandA.id], 2);
-      },
-    );
+      // Explicit invalidation triggers a fresh fetch.
+      container.invalidate(brandMenuCatalogProvider);
+      container.invalidate(menuItemsProvider);
+      await container.read(menuItemsProvider.future);
+      expect(menuRepo.callsByBrand[brandA.id], 2);
+    });
   });
 }

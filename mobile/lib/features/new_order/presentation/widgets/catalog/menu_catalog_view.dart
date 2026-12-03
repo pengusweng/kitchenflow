@@ -93,9 +93,7 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
             ),
           )
         : const <MenuItem>[];
-    if (!isInitialLoading &&
-        allItems != null &&
-        currentPage < totalPages) {
+    if (!isInitialLoading && allItems != null && currentPage < totalPages) {
       final nextStart = currentPage * kMenuItemsPerPage;
       final nextEnd = (nextStart + kMenuItemsPerPage).clamp(0, allItems.length);
       if (nextStart < nextEnd) {

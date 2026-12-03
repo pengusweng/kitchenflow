@@ -146,8 +146,7 @@ class _VoidOrderConfirmDialogState extends State<VoidOrderConfirmDialog> {
 
                   // Description
                   Text(
-                    widget.description ??
-                        'This will permanently void this order and remove its kitchen ticket from the queue. This action cannot be undone.',
+                    widget.description ?? 'This will permanently void this order and remove its kitchen ticket from the queue. This action cannot be undone.',
                     style: const TextStyle(
                       fontFamily: KkfcFonts.ibmPlexSans,
                       fontSize: KkfcTextSizes.textSm,

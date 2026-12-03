@@ -105,8 +105,7 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
     final voided = await showVoidOrderConfirmDialog(
       context,
       order: summaryOrder,
-      description:
-          'This will permanently void this draft order and return to the menu. This action cannot be undone.',
+      description: 'This will permanently void this draft order and return to the menu. This action cannot be undone.',
       onConfirm: () async {
         if (realOrderId != null && realOrderId.isNotEmpty) {
           final repo = ref.read(orderEntryRepositoryProvider);
@@ -149,7 +148,8 @@ class _ReviewOrderStepViewState extends ConsumerState<ReviewOrderStepView>
       ref.read(activeOrderDraftProvider.notifier).clear();
       ref.read(clientOrderIdProvider.notifier).regenerate();
 
-      if (context.mounted && Overlay.maybeOf(context, rootOverlay: true) != null) {
+      if (context.mounted &&
+          Overlay.maybeOf(context, rootOverlay: true) != null) {
         KkfcToaster.success(context, message: 'Order voided.');
       }
 

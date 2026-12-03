@@ -146,7 +146,9 @@ class MenuItemImage extends StatelessWidget {
     }
 
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final targetWidth = bucketMenuImageWidth((targetLogicalWidth ?? 220.0) * dpr);
+    final targetWidth = bucketMenuImageWidth(
+      (targetLogicalWidth ?? 220.0) * dpr,
+    );
 
     if (url.startsWith('http://') || url.startsWith('https://')) {
       if (cacheManager != null || menuItemDiskCacheSupported) {

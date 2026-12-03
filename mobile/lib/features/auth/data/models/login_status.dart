@@ -44,8 +44,7 @@ extension LoginStatusX on LoginStatus {
       'Connection problem. Check your network and retry.',
     LoginStatus.pinSetupRequired =>
       'Set up your superadmin PIN on the web dashboard, then sign in here.',
-    LoginStatus.unauthorizedRole =>
-      'Recipe Manager accounts do not have permission to sign in to the POS app.',
+    LoginStatus.unauthorizedRole => 'Recipe Manager accounts do not have permission to sign in to the POS app.',
     _ => '',
   };
 }

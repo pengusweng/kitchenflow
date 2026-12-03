@@ -76,7 +76,10 @@ void main() {
       });
 
       expect(ticket, isNotNull);
-      expect(ticket!.data.items.first.modifiers, contains('Note: No chili oil'));
+      expect(
+        ticket!.data.items.first.modifiers,
+        contains('Note: No chili oil'),
+      );
       expect(
         ticket.data.items.first.modifiers,
         contains('Note: Pack sauces separately'),

@@ -263,10 +263,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Confirm and send'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('void-order-button')),
-          findsOneWidget,
-        );
+        expect(find.byKey(const ValueKey('void-order-button')), findsOneWidget);
 
         // 3. Kitchen role: Void order button is hidden
         final kitchenContainer = ProviderContainer(

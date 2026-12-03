@@ -287,36 +287,33 @@ void main() {
     expect(store.cleared, isTrue);
   });
 
-  test(
-    'UT-MOB-AUTH-REPO-011 RECIPE_MANAGER login is blocked with unauthorizedRole and session is not stored',
-    () async {
-      final store = _FakeTokenStore();
-      var callCount = 0;
-      late _FakeAdapter adapter;
-      adapter = _FakeAdapter((_) async {
-        callCount++;
-        if (adapter.lastRequest?.path.endsWith('/auth/logout') == true) {
-          return ResponseBody.fromString('', 204);
-        }
-        return _json({
-          'token': 'rm-tok',
-          'user': {'user_id': 'u-rm', 'role': 'RECIPE_MANAGER'},
-        });
-      });
-      final repo = _repo(adapter, store);
-
-      try {
-        await repo.login(username: 'recipe_mgr', password: 'Password123!');
-        fail('Expected an AuthException.');
-      } on AuthException catch (e) {
-        expect(e.kind, AuthFailure.unauthorizedRole);
+  test('UT-MOB-AUTH-REPO-011 RECIPE_MANAGER login is blocked with unauthorizedRole and session is not stored', () async {
+    final store = _FakeTokenStore();
+    var callCount = 0;
+    late _FakeAdapter adapter;
+    adapter = _FakeAdapter((_) async {
+      callCount++;
+      if (adapter.lastRequest?.path.endsWith('/auth/logout') == true) {
+        return ResponseBody.fromString('', 204);
       }
+      return _json({
+        'token': 'rm-tok',
+        'user': {'user_id': 'u-rm', 'role': 'RECIPE_MANAGER'},
+      });
+    });
+    final repo = _repo(adapter, store);
 
-      expect(callCount, 2);
-      expect(adapter.lastRequest?.path, endsWith('/auth/logout'));
-      expect(store.written, isNull);
-      expect(store.cleared, isTrue);
-      expect(repo.cachedRole, isNull);
-    },
-  );
+    try {
+      await repo.login(username: 'recipe_mgr', password: 'Password123!');
+      fail('Expected an AuthException.');
+    } on AuthException catch (e) {
+      expect(e.kind, AuthFailure.unauthorizedRole);
+    }
+
+    expect(callCount, 2);
+    expect(adapter.lastRequest?.path, endsWith('/auth/logout'));
+    expect(store.written, isNull);
+    expect(store.cleared, isTrue);
+    expect(repo.cachedRole, isNull);
+  });
 }
