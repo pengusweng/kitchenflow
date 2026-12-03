@@ -87,7 +87,7 @@ function WorkspaceFallback() {
 
 async function WorkspaceForViewer() {
   const viewer = await requireViewer();
-  return <WorkspacePage userId={viewer.user_id} firstName={viewer.first_name} role={viewer.role} />;
+  return <WorkspacePage firstName={viewer.first_name} role={viewer.role} />;
 }
 
 export default function Workspace() {
