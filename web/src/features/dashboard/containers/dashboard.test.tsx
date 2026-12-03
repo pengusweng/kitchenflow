@@ -166,15 +166,13 @@ const MENU_PAYLOAD = {
   },
 };
 
-const TEST_USER_ID = "00000000-0000-4000-8000-000000000099";
-
 function renderWorkspace(role: string, firstName = "King") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <WorkspacePage userId={TEST_USER_ID} firstName={firstName} role={role} />
+      <WorkspacePage firstName={firstName} role={role} />
     </QueryClientProvider>,
   );
 }
@@ -505,35 +503,5 @@ describe("WorkspacePage", () => {
     expect(screen.getByText("1 open")).toBeInTheDocument();
     expect(updated()).toHaveAttribute("datetime", "2026-11-27T06:31:00.000Z");
     expect(kitchenRequests).toBe(3);
-  });
-
-  test("shows Your account security controls for SUPERADMIN only", async () => {
-    server.use(
-      http.get("*/api/brands", () => HttpResponse.json(BRANDS_PAYLOAD)),
-      http.get("*/api/orders", () => HttpResponse.json(makeOrdersPage(0))),
-      http.get("*/api/menu-catalog", () => HttpResponse.json(MENU_PAYLOAD)),
-      http.get("*/api/kitchen-ticket/date/:day", () => HttpResponse.json([])),
-      http.get("*/api/recipes", () =>
-        HttpResponse.json({
-          data: [],
-          meta: { page: 1, limit: 10, total: 0, totalPages: 1, counts: { all: 0, active: 0, inactive: 0 } },
-        }),
-      ),
-    );
-
-    const superadmin = renderWorkspace("SUPERADMIN");
-    expect(await screen.findByRole("heading", { name: "Your account security" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reset PIN" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reset password" })).toBeInTheDocument();
-    superadmin.unmount();
-
-    for (const nonSuperadmin of ["SUPERVISOR", "KITCHEN_HEAD", "RECIPE_MANAGER"]) {
-      const rendered = renderWorkspace(nonSuperadmin);
-      expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Your account security" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Reset PIN" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Reset password" })).not.toBeInTheDocument();
-      rendered.unmount();
-    }
   });
 });
