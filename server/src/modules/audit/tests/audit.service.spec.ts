@@ -94,7 +94,9 @@ describe('AuditService defensive boundaries', () => {
 
   it('UT-AUDIT-025: returns a matching audit entry or throws NotFoundException when absent', async () => {
     const record = { audit_log_id: '00000000-0000-4000-8000-000000000001' };
-    repository.findOne.mockResolvedValueOnce(record).mockResolvedValueOnce(null);
+    repository.findOne
+      .mockResolvedValueOnce(record)
+      .mockResolvedValueOnce(null);
 
     expect(await service.findOne(record.audit_log_id)).toEqual(record);
     await expect(service.findOne(record.audit_log_id)).rejects.toBeInstanceOf(
