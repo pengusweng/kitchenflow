@@ -1,0 +1,293 @@
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import {
+  OrderChannel,
+  DiscountType,
+  OrderStatus,
+  PaymentStatus,
+  KitchenTicketStatus,
+} from '@prisma/client';
+
+export class OrderModifierResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_item_modifier_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_item_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  modifier_id: string;
+
+  @ApiProperty({ type: String })
+  modifier_name: string;
+
+  @ApiProperty({
+    type: String,
+    example: '125.5',
+    description: 'Decimal amount serialized as a JSON string.',
+  })
+  additional_price: string;
+}
+
+export class OrderItemResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_item_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  menu_item_id: string;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  applied_recipe_id: string | null;
+
+  @ApiProperty({ type: String })
+  item_name: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: 9999 })
+  quantity: number;
+
+  @ApiProperty({
+    type: String,
+    example: '125.5',
+    description: 'Decimal amount serialized as a JSON string.',
+  })
+  unit_price: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  notes: string | null;
+
+  @ApiProperty({ type: [OrderModifierResponseDTO] })
+  order_item_modifiers_order_item: OrderModifierResponseDTO[];
+}
+
+export class OrderTicketResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  kitchen_ticket_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_id: string;
+
+  @ApiProperty({ type: String })
+  order_code: string;
+
+  @ApiProperty({ type: String })
+  ticket_number: string;
+
+  @ApiProperty({ type: String, enum: KitchenTicketStatus })
+  status: KitchenTicketStatus;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  preparer_id: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  checker_id: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  created_by_id: string;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  acknowledged_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  preparation_started_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  ready_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  handed_over_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  cancelled_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  voided_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  notes: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  modified_at: string;
+}
+
+export class OrderDiscountResponseDTO {
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_discount_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  applied_by_id: string;
+
+  @ApiProperty({ type: String, enum: DiscountType })
+  discount_type: DiscountType;
+
+  @ApiProperty({ type: String, example: 'OSCA-2026-001234' })
+  id_number: string;
+
+  @ApiProperty({ type: String, example: 'Juan Dela Cruz' })
+  holder_name: string;
+
+  @ApiProperty({ type: String, example: '60' })
+  vat_exempt_amount: string;
+
+  @ApiProperty({ type: String, example: '100' })
+  discount_amount: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  applied_at: string;
+}
+
+export class OrderResponseDTO {
+  @ApiProperty({ type: 'integer', minimum: 1 })
+  order_number: number;
+
+  @ApiProperty({ enum: OrderChannel })
+  order_channel: OrderChannel;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  order_id: string;
+
+  @ApiProperty({ type: String })
+  order_code: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  order_date: string;
+
+  @ApiProperty({ type: String, format: 'uuid' })
+  created_by_id: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  merchant_store_reference: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  external_order_reference: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  table_reference: string | null;
+
+  @ApiProperty({ type: String, enum: OrderStatus })
+  status: OrderStatus;
+
+  @ApiProperty({ type: String, enum: PaymentStatus })
+  payment_status: PaymentStatus;
+
+  @ApiProperty({
+    type: String,
+    example: '560',
+    description:
+      'Sum of the lines before any discount. Set when the draft is created.',
+  })
+  subtotal: string;
+
+  @ApiProperty({
+    type: String,
+    example: '400',
+    description:
+      'Amount due: the subtotal less any senior citizen or PWD discount. The payment is recorded for this amount.',
+  })
+  total: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  notes: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  cancelled_by_id: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  cancellation_reason: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  cancelled_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'uuid' })
+  voided_by_id: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  voided_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  confirmed_at: string | null;
+
+  @ApiProperty({ type: String, nullable: true, format: 'date-time' })
+  completed_at: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  modified_at: string;
+
+  @ApiProperty({ type: [OrderItemResponseDTO] })
+  order_items_order: OrderItemResponseDTO[];
+
+  @ApiProperty({ type: OrderTicketResponseDTO, nullable: true })
+  kitchen_tickets_order: OrderTicketResponseDTO | null;
+
+  @ApiProperty({ type: OrderDiscountResponseDTO, nullable: true })
+  discount_order: OrderDiscountResponseDTO | null;
+}
+
+/** A row of GET /orders: the order without its lines or ticket. */
+export class OrderSummaryResponseDTO extends OmitType(OrderResponseDTO, [
+  'order_items_order',
+  'kitchen_tickets_order',
+  'discount_order',
+] as const) {}
+
+export class OrderStatusCountsDTO {
+  @ApiProperty({ example: 40, description: 'Every status.' })
+  all: number;
+  @ApiProperty({ example: 1 })
+  DRAFT: number;
+  @ApiProperty({ example: 1 })
+  CONFIRMED: number;
+  @ApiProperty({ example: 1 })
+  PREPARING: number;
+  @ApiProperty({ example: 31 })
+  COMPLETED: number;
+  @ApiProperty({ example: 6 })
+  CANCELLED: number;
+  @ApiProperty({ example: 0 })
+  VOIDED: number;
+}
+
+export class OrdersPageMetaDTO {
+  @ApiProperty({ example: 1 })
+  page: number;
+  @ApiProperty({ example: 15 })
+  limit: number;
+  @ApiProperty({ example: 40 })
+  total: number;
+  @ApiProperty({
+    example: 3,
+    description: 'Zero when there are no matching orders.',
+  })
+  totalPages: number;
+  @ApiProperty({
+    type: OrderStatusCountsDTO,
+    description:
+      'Orders per status under every filter except status, for labelling status tabs.',
+  })
+  counts: OrderStatusCountsDTO;
+}
+
+export class OrdersPageResponseDTO {
+  @ApiProperty({ type: [OrderSummaryResponseDTO] })
+  data: OrderSummaryResponseDTO[];
+  @ApiProperty({ type: OrdersPageMetaDTO })
+  meta: OrdersPageMetaDTO;
+}
+
+export class UnpaidOrdersPageMetaDTO extends OmitType(OrdersPageMetaDTO, [
+  'counts',
+] as const) {}
+
+export class UnpaidOrdersPageResponseDTO {
+  @ApiProperty({ type: [OrderSummaryResponseDTO] })
+  data: OrderSummaryResponseDTO[];
+  @ApiProperty({ type: UnpaidOrdersPageMetaDTO })
+  meta: UnpaidOrdersPageMetaDTO;
+}

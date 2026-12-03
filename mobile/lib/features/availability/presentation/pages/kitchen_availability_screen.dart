@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mobile/app/theme/tokens.dart';
+import 'package:mobile/app/theme/typography.dart';
+import 'package:mobile/core/models/user_role.dart';
+import 'package:mobile/features/auth/providers/session_provider.dart';
+import 'package:mobile/features/availability/presentation/widgets/availability_item_card.dart';
+import 'package:mobile/features/availability/presentation/widgets/availability_list_skeleton.dart';
+import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_search_bar.dart';
+import 'package:mobile/features/new_order/providers/brand_providers.dart';
+import 'package:mobile/features/new_order/providers/menu_providers.dart';
+import 'package:mobile/shared/widgets/kkfc_brand_picker.dart';
+import 'package:mobile/shared/widgets/kkfc_curved_header_shell.dart';
+import 'package:mobile/shared/widgets/kkfc_navigation_drawer.dart';
+import 'package:mobile/shared/widgets/kkfc_scaffold.dart';
+import 'package:mobile/shared/widgets/wave_accents.dart';
+
+/// Availability screen opened from Kitchen Board.
+///
+/// Features:
+/// - App header reflecting Kitchen Board's app bar with title "Availability".
+/// - Brand & channel selector mirroring menu_screen.dart brand picker.
+/// - Search bar mirroring menu_screen.dart's CatalogSearchBar.
+/// - Category filter pills omitted.
+/// - Item cards displaying name, category · brand, and availability status.
+/// - Direct 'Mark unavailable' / 'Mark available' button to toggle availability.
+/// - 'Kitchen Board' button navigating back to the kitchen board.
+class KitchenAvailabilityScreen extends ConsumerStatefulWidget {
+  const KitchenAvailabilityScreen({
+    super.key,
+    this.showLogout = true,
+    this.onUpdateAvailability,
+  });
+
+  final bool showLogout;
+  final Future<void> Function(bool availability)? onUpdateAvailability;
+
+  static String _roleLabelFor(UserRole? role) => switch (role) {
+    UserRole.kitchenStaff => 'Kitchen Staff',
+    UserRole.kitchenHead => 'Kitchen Head',
+    UserRole.supervisor => 'Supervisor',
+    UserRole.superadmin => 'Superadmin',
+    _ => 'Kitchen Head',
+  };
+
+  @override
+  ConsumerState<KitchenAvailabilityScreen> createState() =>
+      _KitchenAvailabilityScreenState();
+}
+
+class _KitchenAvailabilityScreenState
+    extends ConsumerState<KitchenAvailabilityScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(menuSearchProvider.notifier).clear();
+      ref.read(hideUnavailableProvider.notifier).set(false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeBrand = ref.watch(activeBrandProvider);
+    final selectedChannel = ref.watch(menuChannelProvider);
+    final visibleItemsAsync = ref.watch(visibleMenuItemsProvider);
+    final userRole = ref.watch(userRoleProvider);
+    final roleLabel = KitchenAvailabilityScreen._roleLabelFor(userRole);
+
+    final width = MediaQuery.sizeOf(context).width;
+    final isWide = width >= 850.0;
+
+    return KkfcScaffold(
+      topSafeArea: false,
+      statusBarIconBrightness: Brightness.light,
+      drawer: const KkfcNavigationDrawer(),
+      body: KkfcCurvedHeaderShell(
+        title: 'Availability',
+        role: roleLabel,
+        showLogout: widget.showLogout,
+        body: ColoredBox(
+          color: KkfcColors.canvas,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Fluid organic wave landscape & precision contours from the KKFC design system
+              const Positioned.fill(child: KkfcCanvasWaves()),
+
+              Positioned.fill(
+                child: RefreshIndicator(
+                  onRefresh: () async {
+                    try {
+                      invalidateMenuCatalog(ref);
+                      await ref.read(menuItemsProvider.future);
+                    } catch (_) {}
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                      KkfcSpace.s16,
+                      isWide ? KkfcSpace.s20 : KkfcSpace.s16,
+                      KkfcSpace.s32,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1040.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Single-row toolbar: Brand picker + Search bar
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                final pickerMaxWidth =
+                                    constraints.maxWidth < 480.0
+                                    ? (constraints.maxWidth * 0.42).clamp(
+                                        120.0,
+                                        180.0,
+                                      )
+                                    : 220.0;
+
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minWidth: 112.0,
+                                        maxWidth: pickerMaxWidth,
+                                      ),
+                                      child: const KkfcBrandPicker(),
+                                    ),
+                                    const SizedBox(width: 8.0),
+                                    const Expanded(
+                                      child: CatalogSearchBar(
+                                        showUnavailableFilter: false,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: KkfcSpace.s16),
+
+                            // 2. Menu Item Cards List (staying as vertical lists)
+                            visibleItemsAsync.when(
+                              loading: () => const AvailabilityListSkeleton(),
+                              error: (error, _) => Container(
+                                padding: const EdgeInsets.all(KkfcSpace.s20),
+                                decoration: BoxDecoration(
+                                  color: KkfcColors.surface,
+                                  borderRadius: BorderRadius.circular(
+                                    KkfcRadius.md,
+                                  ),
+                                  border: Border.all(
+                                    color: KkfcColors.border,
+                                    width: KkfcBorderWidth.thin,
+                                  ),
+                                ),
+                                child: Column(
+                                  children: [
+                                    const Icon(
+                                      Icons.wifi_off_rounded,
+                                      size: 36.0,
+                                      color: KkfcColors.borderStrong,
+                                    ),
+                                    const SizedBox(height: KkfcSpace.s8),
+                                    const Text(
+                                      "Couldn't load menu items",
+                                      style: TextStyle(
+                                        fontFamily: KkfcFonts.ibmPlexSans,
+                                        fontSize: 15.0,
+                                        fontWeight: FontWeight.w600,
+                                        color: KkfcColors.ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: KkfcSpace.s8),
+                                    TextButton(
+                                      onPressed: () =>
+                                          invalidateMenuCatalog(ref),
+                                      child: const Text('Try again'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              data: (items) {
+                                if (items.isEmpty) {
+                                  final isSearching = ref
+                                      .watch(menuSearchProvider)
+                                      .trim()
+                                      .isNotEmpty;
+                                  final isHidingUnavailable = ref.watch(
+                                    hideUnavailableProvider,
+                                  );
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: KkfcSpace.s48,
+                                      horizontal: KkfcSpace.s16,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: KkfcColors.surface,
+                                      borderRadius: BorderRadius.circular(
+                                        KkfcRadius.md,
+                                      ),
+                                      border: Border.all(
+                                        color: KkfcColors.border,
+                                        width: KkfcBorderWidth.thin,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      children: [
+                                        const Icon(
+                                          Icons.search_off_rounded,
+                                          size: 36.0,
+                                          color: KkfcColors.borderStrong,
+                                        ),
+                                        const SizedBox(height: KkfcSpace.s8),
+                                        Text(
+                                          isSearching || isHidingUnavailable
+                                              ? 'No items matching search'
+                                              : 'No menu items available for this brand',
+                                          style: const TextStyle(
+                                            fontFamily: KkfcFonts.ibmPlexSans,
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: KkfcColors.ink3,
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                return Column(
+                                  children: [
+                                    for (final item in items)
+                                      AvailabilityItemCard(
+                                        item: item,
+                                        brandName: activeBrand.name,
+                                        channel: selectedChannel,
+                                        onUpdateAvailability:
+                                            widget.onUpdateAvailability,
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: KkfcSpace.s16),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
