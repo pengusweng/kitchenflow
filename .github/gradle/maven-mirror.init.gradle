@@ -1,0 +1,30 @@
+// Prepend Google's Maven Central mirror to Gradle repositories
+// (including Flutter's included :gradle build) so GitHub Actions runners
+// avoid repo.maven.apache.org HTTP 429 rate limits while keeping
+// Google and Gradle Plugin Portal repositories intact.
+def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2"
+
+def prependMirror = { repositories ->
+    def hadRepos = !repositories.isEmpty()
+    def mirror = repositories.maven { url = mirrorUrl }
+    if (hadRepos) {
+        repositories.remove(mirror)
+        repositories.add(0, mirror)
+    } else {
+        // An empty pluginManagement.repositories block normally defaults to
+        // Gradle Plugin Portal; keep it when prepending our mirror.
+        repositories.gradlePluginPortal()
+    }
+}
+
+gradle.settingsEvaluated { settings ->
+    prependMirror(settings.pluginManagement.repositories)
+}
+
+gradle.allprojects {
+    buildscript {
+        if (!repositories.isEmpty()) {
+            prependMirror(repositories)
+        }
+    }
+}
