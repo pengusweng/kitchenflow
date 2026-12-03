@@ -16,6 +16,11 @@ type ModifierDetailModalProps = {
   usesError?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenChangeComplete?: (open: boolean) => void;
+  /** True while a deep-linked modifier is still being fetched. */
+  loading?: boolean;
+  /** Error message if a deep-linked modifier could not be loaded. */
+  loadError?: string;
   brands: MenuBrand[];
   onEdit?: (modifier: Modifier) => void;
   onDeactivate?: (modifier: Modifier) => void;
@@ -46,6 +51,9 @@ export default function ModifierDetailModal({
   usesError,
   open,
   onOpenChange,
+  onOpenChangeComplete,
+  loading = false,
+  loadError,
   brands,
   onEdit,
   onDeactivate,
@@ -64,6 +72,7 @@ export default function ModifierDetailModal({
         if (!next) setConfirmingId(null);
         onOpenChange(next);
       }}
+      onOpenChangeComplete={onOpenChangeComplete}
     >
       <DialogContent
         showCloseButton={false}
@@ -80,7 +89,9 @@ export default function ModifierDetailModal({
               </p>
             </div>
           ) : (
-            <DialogTitle className="sr-only">Modifier</DialogTitle>
+            <DialogTitle className="text-lg leading-snug font-semibold text-ink">
+              {loading ? "Loading modifier…" : "Modifier"}
+            </DialogTitle>
           )}
           <DialogClose
             render={
@@ -118,7 +129,19 @@ export default function ModifierDetailModal({
 
             <UsedOnList modifier={modifier} uses={uses} error={usesError} brands={brands} />
           </div>
-        ) : null}
+        ) : (
+          <div className="px-6 py-6 text-sm">
+            {loading ? (
+              <p className="text-ink-muted" role="status">
+                Loading modifier…
+              </p>
+            ) : (
+              <p className={loadError ? "text-danger-ink" : "text-ink-muted"} role={loadError ? "alert" : undefined}>
+                {loadError ?? "Modifier not found."}
+              </p>
+            )}
+          </div>
+        )}
 
         {modifier && actionError ? (
           <p role="alert" className="border-t border-hairline px-6 pt-3 text-sm leading-5 text-danger-ink">
