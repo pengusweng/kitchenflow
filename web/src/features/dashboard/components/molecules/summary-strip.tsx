@@ -33,7 +33,7 @@ function SegmentContent({ item, dense }: { item: SummaryStripItem; dense: boolea
         </span>
         {item.href ? (
           <ChevronRight
-            className="mt-0.5 size-3.5 shrink-0 text-ink-muted group-hover:text-ink"
+            className="mt-0.5 size-3.5 shrink-0 text-ink-muted transition-colors duration-150 ease-out group-hover:text-ink motion-safe:transition-[color,transform] motion-safe:group-hover:translate-x-0.5"
             aria-hidden="true"
           />
         ) : null}
@@ -41,7 +41,7 @@ function SegmentContent({ item, dense }: { item: SummaryStripItem; dense: boolea
 
       <div className="flex min-h-7 items-center justify-between gap-3 sm:min-h-8">
         {item.isLoading ? (
-          <SkeletonBar className="h-6 w-14 sm:h-7 sm:w-16" />
+          <SkeletonBar className="h-6 w-14 motion-safe:animate-pulse sm:h-7 sm:w-16" />
         ) : item.isError || item.value === null ? (
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-2xl font-semibold tracking-tight tabular-nums text-ink-muted" aria-label="Unavailable">
@@ -88,7 +88,7 @@ export default function SummaryStrip({
               key={item.id}
               href={item.href}
               className={cn(
-                "group transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-muted",
+                "group transition-colors duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-muted",
                 segment,
               )}
             >

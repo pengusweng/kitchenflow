@@ -26,7 +26,10 @@ export default function ElapsedBar({ ms, tone, flagged = false, className }: Ela
     <span aria-hidden="true" className={cn("relative flex h-3 items-center", className)}>
       <span className="relative h-1.5 w-full overflow-hidden rounded-full bg-ink/8">
         <span
-          className={cn("absolute inset-0 origin-left rounded-full", FILL[flagged ? "late" : tone])}
+          className={cn(
+            "absolute inset-0 origin-left rounded-full motion-safe:transition-[transform,background-color] motion-safe:duration-300 motion-safe:ease-out motion-reduce:transition-[background-color] motion-reduce:duration-150",
+            FILL[flagged ? "late" : tone],
+          )}
           style={{ transform: `scaleX(${fill})` }}
         />
       </span>

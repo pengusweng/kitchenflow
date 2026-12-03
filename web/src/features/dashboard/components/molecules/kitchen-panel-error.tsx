@@ -10,7 +10,7 @@ export default function KitchenPanelError({ message, onRetry }: { message: strin
       <button
         type="button"
         onClick={onRetry}
-        className="min-h-11 rounded-md px-2 font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted"
+        className="min-h-11 rounded-md px-2 font-medium text-ink underline-offset-4 transition-[color,transform] duration-150 ease-out hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted motion-safe:active:scale-[0.97]"
       >
         Retry
       </button>

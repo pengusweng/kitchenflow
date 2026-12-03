@@ -50,9 +50,17 @@ export default function WorkspaceHeader({
           onClick={() => { if (!isRefreshing) onRefresh(); }}
           aria-disabled={isRefreshing}
           aria-label="Refresh workspace data"
-          className="inline-flex min-h-11 min-w-[7.5rem] shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted aria-disabled:cursor-wait aria-disabled:text-ink-muted"
+          className="group inline-flex min-h-11 min-w-[7.5rem] shrink-0 items-center justify-center gap-2 rounded-lg border border-hairline bg-card px-3 text-sm font-medium text-ink transition-[color,background-color,transform] duration-150 ease-out hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-muted motion-safe:active:scale-[0.97] aria-disabled:cursor-wait aria-disabled:text-ink-muted aria-disabled:active:scale-100"
         >
-          <RefreshCw className={cn("size-4 text-ink-muted", isRefreshing && "motion-safe:animate-spin")} aria-hidden="true" />
+          <RefreshCw
+            className={cn(
+              "size-4 text-ink-muted",
+              isRefreshing
+                ? "motion-safe:animate-spin"
+                : "motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-expo motion-safe:group-hover:rotate-45",
+            )}
+            aria-hidden="true"
+          />
           {isRefreshing ? "Refreshing" : "Refresh"}
         </button>
       </div>
