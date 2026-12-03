@@ -37,12 +37,39 @@ function isVercelDeployment(deployment, status) {
   return [status?.target_url, status?.log_url, status?.environment_url].some(isVercelUrl);
 }
 
+function isVercelCommitStatus(payload) {
+  const ctx = String(payload?.context || '').trim();
+  if (/^vercel\b/i.test(ctx)) return true;
+  return isVercelUrl(payload?.target_url);
+}
+
 function isStagingDeployment(deployment, status) {
   const ref = normalizeRef(deployment?.ref);
   if (ref === 'staging') return true;
 
   const envName = String(status?.environment || deployment?.environment || '');
   return /\bstaging\b/i.test(envName);
+}
+
+async function isStagingCommitStatus(payload, github, context) {
+  if (Array.isArray(payload?.branches) && payload.branches.length > 0) {
+    return payload.branches.some((branch) => branch?.name === 'staging');
+  }
+
+  if (payload?.sha && github?.rest?.repos?.listBranchesForHeadCommit && context?.repo?.owner && context?.repo?.repo) {
+    try {
+      const { data } = await github.rest.repos.listBranchesForHeadCommit({
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        commit_sha: payload.sha,
+      });
+      return Array.isArray(data) && data.some((branch) => branch?.name === 'staging');
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 }
 
 function sanitizeText(text, maxLength = 200) {
@@ -54,22 +81,29 @@ function sanitizeText(text, maxLength = 200) {
   return `${clean.slice(0, maxLength - 1)}…`;
 }
 
-function buildDiscordPayload({ deployment, status, repository, commitSummary }) {
-  const state = status.state;
+function buildDiscordPayload({
+  state,
+  sha,
+  ref,
+  environment,
+  description,
+  deployUrl,
+  logUrl,
+  timestamp,
+  repository,
+  commitSummary,
+}) {
   const style = EMBED_STYLE[state] || EMBED_STYLE.error;
   const repoName = repository?.full_name || 'unknown/repo';
   const repoUrl = repository?.html_url || `https://github.com/${repoName}`;
-  const sha = typeof deployment?.sha === 'string' ? deployment.sha : '';
   const shortSha = sha ? sha.slice(0, 7) : 'unknown';
   const commitUrl = sha ? `${repoUrl}/commit/${sha}` : null;
-  const ref = normalizeRef(deployment?.ref) || 'staging';
-  const environment = status?.environment || deployment?.environment || 'Staging';
-  const deployUrl = status?.environment_url || null;
-  const logUrl = status?.log_url || status?.target_url || null;
+  const cleanRef = normalizeRef(ref) || 'staging';
+  const cleanEnv = environment || 'Staging';
 
   const fields = [
-    { name: 'Branch', value: `\`${ref}\``, inline: true },
-    { name: 'Environment', value: sanitizeText(environment, 80), inline: true },
+    { name: 'Branch', value: `\`${cleanRef}\``, inline: true },
+    { name: 'Environment', value: sanitizeText(cleanEnv, 80), inline: true },
     {
       name: 'Commit',
       value: commitUrl ? `[\`${shortSha}\`](${commitUrl})` : `\`${shortSha}\``,
@@ -101,7 +135,7 @@ function buildDiscordPayload({ deployment, status, repository, commitSummary }) 
     fields.push({ name: 'Build Details', value: `[Inspect on Vercel](${logUrl})`, inline: true });
   }
 
-  const description = status?.description ? sanitizeText(status.description, 240) : undefined;
+  const cleanDesc = description ? sanitizeText(description, 240) : undefined;
 
   return {
     username: 'KitchenFlow CI',
@@ -109,15 +143,24 @@ function buildDiscordPayload({ deployment, status, repository, commitSummary }) 
     embeds: [
       {
         title: style.title,
-        ...(description ? { description } : {}),
+        ...(cleanDesc ? { description: cleanDesc } : {}),
         ...(deployUrl && state === 'success' ? { url: deployUrl } : logUrl ? { url: logUrl } : {}),
         color: style.color,
         fields,
         footer: { text: repoName },
-        timestamp: status?.updated_at || status?.created_at || new Date().toISOString(),
+        timestamp: timestamp || new Date().toISOString(),
       },
     ],
   };
+}
+
+function extractCommitSummaryFromStatus(payload) {
+  const commit = payload?.commit;
+  if (!commit) return null;
+  const firstLine = (commit?.commit?.message || '').split(/\r?\n/)[0]?.trim() || '';
+  const author = commit?.author?.login || commit?.commit?.author?.name || '';
+  if (!firstLine && !author) return null;
+  return { message: firstLine, author };
 }
 
 async function resolveCommitSummary(github, context, sha) {
@@ -141,27 +184,64 @@ async function resolveCommitSummary(github, context, sha) {
 
 async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, fetchImpl = fetch }) {
   const payload = context?.payload || {};
-  const deployment = payload.deployment;
-  const status = payload.deployment_status;
+  const isDeploymentEvent = Boolean(payload.deployment && payload.deployment_status);
+  const isStatusEvent = !isDeploymentEvent && typeof payload.state === 'string' && typeof payload.context === 'string';
 
-  if (!deployment || !status) {
-    core.info('Skipping: missing deployment or deployment_status payload.');
+  if (!isDeploymentEvent && !isStatusEvent) {
+    core.info('Skipping: missing deployment_status or commit status payload.');
     return { sent: false, reason: 'missing_payload' };
   }
 
-  if (!TERMINAL_STATES.has(status.state)) {
-    core.info(`Skipping non-terminal deployment state: ${status.state}`);
-    return { sent: false, reason: 'non_terminal_state' };
-  }
-
-  if (!isVercelDeployment(deployment, status)) {
-    core.info('Skipping: deployment was not created by Vercel.');
-    return { sent: false, reason: 'not_vercel' };
-  }
-
-  if (!isStagingDeployment(deployment, status)) {
-    core.info(`Skipping: deployment ref "${deployment.ref}" / environment "${deployment.environment}" is not staging.`);
-    return { sent: false, reason: 'not_staging' };
+  let eventDetails;
+  if (isDeploymentEvent) {
+    const { deployment, deployment_status: status } = payload;
+    if (!TERMINAL_STATES.has(status.state)) {
+      core.info(`Skipping non-terminal deployment state: ${status.state}`);
+      return { sent: false, reason: 'non_terminal_state' };
+    }
+    if (!isVercelDeployment(deployment, status)) {
+      core.info('Skipping: deployment was not created by Vercel.');
+      return { sent: false, reason: 'not_vercel' };
+    }
+    if (!isStagingDeployment(deployment, status)) {
+      core.info(`Skipping: deployment ref "${deployment.ref}" / environment "${deployment.environment}" is not staging.`);
+      return { sent: false, reason: 'not_staging' };
+    }
+    eventDetails = {
+      state: status.state,
+      sha: typeof deployment.sha === 'string' ? deployment.sha : '',
+      ref: deployment.ref,
+      environment: status.environment || deployment.environment || 'Staging',
+      description: status.description,
+      deployUrl: status.environment_url || null,
+      logUrl: status.log_url || status.target_url || null,
+      timestamp: status.updated_at || status.created_at,
+      commitSummary: null,
+    };
+  } else {
+    if (!TERMINAL_STATES.has(payload.state)) {
+      core.info(`Skipping non-terminal commit status state: ${payload.state}`);
+      return { sent: false, reason: 'non_terminal_state' };
+    }
+    if (!isVercelCommitStatus(payload)) {
+      core.info(`Skipping: commit status "${payload.context}" is not from Vercel.`);
+      return { sent: false, reason: 'not_vercel' };
+    }
+    if (!(await isStagingCommitStatus(payload, github, context))) {
+      core.info('Skipping: commit status is not for the staging branch.');
+      return { sent: false, reason: 'not_staging' };
+    }
+    eventDetails = {
+      state: payload.state,
+      sha: typeof payload.sha === 'string' ? payload.sha : '',
+      ref: 'staging',
+      environment: 'Staging',
+      description: payload.description,
+      deployUrl: null,
+      logUrl: payload.target_url || null,
+      timestamp: payload.updated_at || payload.created_at,
+      commitSummary: extractCommitSummaryFromStatus(payload),
+    };
   }
 
   const trimmedWebhook = typeof webhookUrl === 'string' ? webhookUrl.trim() : '';
@@ -172,10 +252,10 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
     return { sent: false, reason: 'invalid_webhook' };
   }
 
-  const commitSummary = await resolveCommitSummary(github, context, deployment.sha);
+  const commitSummary =
+    eventDetails.commitSummary || (await resolveCommitSummary(github, context, eventDetails.sha));
   const body = buildDiscordPayload({
-    deployment,
-    status,
+    ...eventDetails,
     repository: payload.repository,
     commitSummary,
   });
@@ -190,11 +270,14 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
     throw new Error(`Discord webhook request failed with HTTP ${response.status}.`);
   }
 
-  core.info(`Reported Vercel staging build (${status.state}) for ${deployment.sha?.slice(0, 7) || 'unknown'} to Discord.`);
-  return { sent: true, state: status.state, payload: body };
+  core.info(
+    `Reported Vercel staging build (${eventDetails.state}) for ${eventDetails.sha.slice(0, 7) || 'unknown'} to Discord.`,
+  );
+  return { sent: true, state: eventDetails.state, payload: body };
 }
 
 module.exports = notifyVercelStagingDiscord;
 module.exports.buildDiscordPayload = buildDiscordPayload;
 module.exports.isStagingDeployment = isStagingDeployment;
 module.exports.isVercelDeployment = isVercelDeployment;
+module.exports.isVercelCommitStatus = isVercelCommitStatus;
