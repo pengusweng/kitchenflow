@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 3
     env:
       # Override with a repository variable if the staging API moves.
-      API_URL: ${{ vars.STAGING_API_URL || 'https://kkfc-demo-api.onrender.com' }}
+      API_URL: ${{ vars.STAGING_API_URL || 'https://kitchenflow-staging.accela.moe' }}
     steps:
       # /api/docs needs no auth or database and isn't audited, so pings leave no trace in the audit log.
       - name: Ping API
