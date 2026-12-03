@@ -40,7 +40,6 @@ void main() {
       expect(UserRole.kitchenHead.canCancelTicket, isFalse);
       expect(UserRole.kitchenStaff.canCancelTicket, isFalse);
       expect(UserRole.cashierStaff.canCancelTicket, isFalse);
-      expect(UserRole.manager.canCancelTicket, isFalse);
     });
 
     test('UT-MOB-KITCHEN-CANCEL-002 SUPERVISOR and SUPERADMIN are authorized to cancel tickets', () {

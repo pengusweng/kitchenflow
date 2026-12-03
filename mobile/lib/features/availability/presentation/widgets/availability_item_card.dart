@@ -90,7 +90,7 @@ class _AvailabilityItemCardState extends ConsumerState<AvailabilityItemCard> {
             : MenuAvailability.manualOff;
       });
 
-      ref.invalidate(menuItemsProvider);
+      invalidateMenuCatalog(ref);
       ref.invalidate(visibleMenuItemsProvider);
       widget.onAvailabilityChanged?.call();
 

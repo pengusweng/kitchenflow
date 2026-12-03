@@ -205,7 +205,7 @@ void main() {
     });
 
     testWidgets(
-      'WT-MOB-ORDER-ENTRY-REPO-001 ReviewOrderStepView hides Cancel order button for Cashier Staff but shows for Supervisor',
+      'WT-MOB-ORDER-ENTRY-REPO-001 ReviewOrderStepView shows Void order button for Cashier Staff and Supervisor, hides for Kitchen Staff',
       (tester) async {
         final sampleBrand = const AssignedBrand(
           id: 'brand-gc',
@@ -213,7 +213,7 @@ void main() {
           name: 'Gamcheon',
         );
 
-        // 1. Cashier role: Cancel order button is hidden
+        // 1. Cashier role: Void order button is visible
         final cashierContainer = ProviderContainer(
           overrides: [
             initialRoleProvider.overrideWithValue(UserRole.cashierStaff),
@@ -237,9 +237,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Confirm and send'), findsOneWidget);
-        expect(find.byKey(const ValueKey('cancel-order-button')), findsNothing);
+        expect(find.byKey(const ValueKey('void-order-button')), findsOneWidget);
 
-        // 2. Supervisor role: Cancel order button is visible
+        // 2. Supervisor role: Void order button is visible
         final supervisorContainer = ProviderContainer(
           overrides: [
             initialRoleProvider.overrideWithValue(UserRole.supervisor),
@@ -263,10 +263,32 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Confirm and send'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('cancel-order-button')),
-          findsOneWidget,
+        expect(find.byKey(const ValueKey('void-order-button')), findsOneWidget);
+
+        // 3. Kitchen role: Void order button is hidden
+        final kitchenContainer = ProviderContainer(
+          overrides: [
+            initialRoleProvider.overrideWithValue(UserRole.kitchenStaff),
+            assignedBrandsProvider.overrideWithValue([sampleBrand]),
+            activeBrandProvider.overrideWith(
+              () => FakeActiveBrandNotifier(sampleBrand),
+            ),
+          ],
         );
+        addTearDown(kitchenContainer.dispose);
+        kitchenContainer.read(cartProvider.notifier).add(sampleItem);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: kitchenContainer,
+            child: MaterialApp(
+              home: Scaffold(body: ReviewOrderStepView(onConfirm: () {})),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('void-order-button')), findsNothing);
       },
     );
   });

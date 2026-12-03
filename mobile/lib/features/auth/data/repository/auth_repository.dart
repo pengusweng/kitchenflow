@@ -16,6 +16,10 @@ enum AuthFailure {
 
   /// A superadmin with no PIN yet; they set one up on the web dashboard.
   pinSetupRequired,
+
+  /// Authenticated user's role does not have permission to use the POS app
+  /// (e.g. `RECIPE_MANAGER`).
+  unauthorizedRole,
 }
 
 class AuthException implements Exception {
@@ -65,17 +69,32 @@ class AuthRepository {
         throw const AuthException('Server response did not include a token.');
       }
 
+      final userMap = res.data?['user'];
+      String? roleStr;
+      UserRole? parsedRole;
+      String? userId;
+      if (userMap is Map<String, dynamic>) {
+        roleStr = userMap['role'] as String?;
+        parsedRole = UserRole.fromApiValue(roleStr);
+        userId = userMap['user_id'] as String?;
+      }
+
+      if (parsedRole != null && !parsedRole.canAccessApp) {
+        await logout(token);
+        throw const AuthException(
+          'Your role does not have permission to sign in to the POS app.',
+          kind: AuthFailure.unauthorizedRole,
+        );
+      }
+
       await _store.write(token);
 
-      final userMap = res.data?['user'];
       if (userMap is Map<String, dynamic>) {
-        final roleStr = userMap['role'] as String?;
-        _cachedRole = UserRole.fromApiValue(roleStr);
+        _cachedRole = parsedRole;
         if (roleStr != null && roleStr.isNotEmpty) {
           await _store.writeRole(roleStr);
         }
 
-        final userId = userMap['user_id'] as String?;
         if (userId != null && userId.isNotEmpty) {
           _cachedUserId = userId;
           await _store.writeUserId(userId);

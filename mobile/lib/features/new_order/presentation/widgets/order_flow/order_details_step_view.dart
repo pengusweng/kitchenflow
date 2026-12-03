@@ -169,7 +169,7 @@ class _OrderDetailsStepViewState extends ConsumerState<OrderDetailsStepView> {
     } catch (e) {
       if (mounted) {
         if (e is DioException && e.response?.statusCode == 400) {
-          ref.invalidate(menuItemsProvider);
+          invalidateMenuCatalog(ref);
         }
         setState(() {
           _isSubmitting = false;

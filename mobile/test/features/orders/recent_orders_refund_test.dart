@@ -106,7 +106,6 @@ void main() {
       expect(UserRole.supervisor.canRefundOrder, isTrue);
       expect(UserRole.superadmin.canRefundOrder, isTrue);
       expect(UserRole.cashierStaff.canRefundOrder, isFalse);
-      expect(UserRole.manager.canRefundOrder, isFalse);
       expect(UserRole.kitchenHead.canRefundOrder, isFalse);
       expect(UserRole.kitchenStaff.canRefundOrder, isFalse);
     });
@@ -115,7 +114,6 @@ void main() {
       expect(UserRole.cashierStaff.canVoidOrder, isTrue);
       expect(UserRole.supervisor.canVoidOrder, isTrue);
       expect(UserRole.superadmin.canVoidOrder, isTrue);
-      expect(UserRole.manager.canVoidOrder, isFalse);
       expect(UserRole.recipeManager.canVoidOrder, isFalse);
     });
   });
@@ -493,11 +491,11 @@ void main() {
           findsNothing,
         );
 
-        // Manager cannot see Void button even on an unpaid queued Dine In order
+        // Recipe manager cannot see Void button even on an unpaid queued Dine In order
         await pumpOrdersScreen(
           tester,
           adapter: adapter,
-          role: UserRole.manager,
+          role: UserRole.recipeManager,
         );
         expect(
           find.byKey(const ValueKey('order-detail-void-button')),

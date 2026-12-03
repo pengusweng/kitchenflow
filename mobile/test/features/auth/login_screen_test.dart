@@ -206,10 +206,19 @@ void main() {
         expect(titleWidget.style?.fontWeight, KkfcFontWeights.bold);
         expect(titleWidget.style?.fontSize, KkfcTextSizes.textMd);
 
-        // Brands are rendered with bullet separators
-        expect(find.text('Gamcheon'), findsOneWidget);
-        expect(find.text("Aurelia's Inasal"), findsOneWidget);
-        expect(find.text('King Kungs Kafé'), findsOneWidget);
+        // Brands are rendered as white monochrome logos with bullet separators
+        expect(
+          find.byKey(const ValueKey('brand-panel-logo-Gamcheon')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey("brand-panel-logo-Aurelia's Inasal")),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('brand-panel-logo-King Kungs Kafé')),
+          findsOneWidget,
+        );
 
         // On phone, brands are centered horizontally in the middle of the header
         final brandsRect = tester.getRect(brandsFinder);
@@ -533,5 +542,34 @@ void main() {
       expect(find.byType(PinConfirmationDialog), findsNothing);
       expect(container.read(sessionTokenProvider), isNull);
     });
+
+    testWidgets(
+      'WT-MOB-LOGIN-020 recipe manager login shows access denied notice and does not start a session',
+      (tester) async {
+        final repo = _FakeAuthRepository((_, _) async {
+          throw const AuthException(
+            'Your role does not have permission to sign in to the POS app.',
+            kind: AuthFailure.unauthorizedRole,
+          );
+        });
+
+        final container = await _pumpLogin(tester, authRepository: repo);
+
+        await tester.enterText(_username, 'recipe_mgr');
+        await tester.enterText(_password, 'correct-password');
+        await _tapSignIn(tester);
+        await tester.pumpAndSettle();
+
+        expect(_status(tester), LoginStatus.unauthorizedRole);
+        expect(find.text('Access denied'), findsOneWidget);
+        expect(
+          find.text(
+            'Recipe Manager accounts do not have permission to sign in to the POS app.',
+          ),
+          findsOneWidget,
+        );
+        expect(container.read(sessionTokenProvider), isNull);
+      },
+    );
   });
 }

@@ -86,6 +86,11 @@ class FakeOrderEntryRepository implements OrderEntryRepository {
       'cancellation_reason': cancellationReason,
     };
   }
+
+  @override
+  Future<Map<String, dynamic>> voidDraftOrder({required String orderId}) async {
+    return {'order_id': orderId, 'status': 'VOIDED'};
+  }
 }
 
 void main() {
@@ -266,7 +271,7 @@ void main() {
       expect(find.text('1 line · 2 items'), findsOneWidget);
       expect(find.text('2×'), findsOneWidget);
       expect(find.text('Confirm and send'), findsOneWidget);
-      expect(find.text('Cancel order'), findsOneWidget);
+      expect(find.text('Void order'), findsOneWidget);
 
       // Test Back from Step 4 returns to Step 3
       await tester.tap(find.text('Back'));

@@ -312,12 +312,12 @@ class RecentOrderDetailPane extends StatelessWidget {
           elevation: 2.0,
         ),
         icon: const Icon(Icons.point_of_sale_outlined, size: 20.0),
-        label: FittedBox(
+        label: const FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            'Proceed to Payment (${formatPeso(ord.totalCentavos)})',
+            'Payment',
             maxLines: 1,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: KkfcFonts.ibmPlexSans,
               fontSize: KkfcTextSizes.textBase,
               fontWeight: FontWeight.w700,
@@ -461,7 +461,11 @@ class RecentOrderDetailPane extends StatelessWidget {
             TextButton.icon(
               key: const ValueKey('recent-orders-drawer-button'),
               onPressed: onOpenDrawer,
-              icon: const Icon(Icons.menu, color: KkfcColors.ink, size: 22.0),
+              icon: const Icon(
+                Icons.receipt_long_outlined,
+                color: KkfcColors.ink,
+                size: 20.0,
+              ),
               label: const Text(
                 'Order list',
                 style: TextStyle(

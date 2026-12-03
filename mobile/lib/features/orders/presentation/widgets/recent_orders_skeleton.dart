@@ -273,9 +273,9 @@ class _RecentOrderDetailSkeletonState extends State<RecentOrderDetailSkeleton>
                           TextButton.icon(
                             onPressed: widget.onOpenDrawer,
                             icon: const Icon(
-                              Icons.menu,
+                              Icons.receipt_long_outlined,
                               color: KkfcColors.ink,
-                              size: 22.0,
+                              size: 20.0,
                             ),
                             label: const Text('Order list'),
                             style: TextButton.styleFrom(

@@ -27,7 +27,7 @@ void main() {
       expect(UserRole.kitchenHead.canAccessPos, isFalse);
       expect(UserRole.supervisor.canAccessKitchenBoard, isTrue);
       expect(UserRole.superadmin.canAccessKitchenBoard, isTrue);
-      expect(UserRole.manager.canAccessKitchenBoard, isFalse);
+      expect(UserRole.recipeManager.canAccessKitchenBoard, isFalse);
     },
   );
 

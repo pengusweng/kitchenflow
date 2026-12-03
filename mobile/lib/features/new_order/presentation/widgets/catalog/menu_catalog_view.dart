@@ -9,6 +9,7 @@ import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_s
 import 'package:mobile/features/new_order/presentation/widgets/catalog/catalog_view_mode_toggle.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_card.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_item_grid_card.dart';
+import 'package:mobile/features/new_order/presentation/widgets/menu_item_image.dart';
 import 'package:mobile/features/new_order/presentation/widgets/menu_states.dart';
 import 'package:mobile/features/new_order/providers/brand_providers.dart';
 import 'package:mobile/features/new_order/providers/menu_providers.dart';
@@ -31,10 +32,7 @@ class MenuCatalogView extends ConsumerStatefulWidget {
 }
 
 class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
-  static const _preloadTimeout = Duration(seconds: 6);
-
-  final Set<String> _settledImageUrls = <String>{};
-  final Set<String> _inFlightImageUrls = <String>{};
+  final Set<String> _prefetchedImageKeys = <String>{};
 
   bool _isNetworkUrl(String? url) {
     if (url == null) return false;
@@ -42,48 +40,34 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
     return trimmed.startsWith('http://') || trimmed.startsWith('https://');
   }
 
-  List<String> _pendingNetworkUrls(List<MenuItem> items) {
-    final pending = <String>[];
-    final seen = <String>{};
+  /// Non-blocking background prefetch for upcoming page images so paging
+  /// forward renders photos immediately from disk/memory cache without ever
+  /// blocking the current page behind a skeleton.
+  void _prefetchNextPageImages(
+    List<MenuItem> items, {
+    required int memCacheWidth,
+  }) {
+    final urlsToPrefetch = <String>[];
     for (final item in items) {
       final raw = item.imageUrl;
       if (!_isNetworkUrl(raw)) continue;
       final url = raw!.trim();
-      if (_settledImageUrls.contains(url) || !seen.add(url)) continue;
-      pending.add(url);
-    }
-    return pending;
-  }
-
-  void _schedulePreload(List<String> urls) {
-    final toStart = urls
-        .where((url) => !_inFlightImageUrls.contains(url))
-        .toList();
-    if (toStart.isEmpty) return;
-
-    _inFlightImageUrls.addAll(toStart);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) {
-        _inFlightImageUrls.removeAll(toStart);
-        return;
+      final key = '${menuImageCacheKey(url)}@$memCacheWidth';
+      if (_prefetchedImageKeys.add(key)) {
+        urlsToPrefetch.add(url);
       }
+    }
+    if (urlsToPrefetch.isEmpty) return;
 
-      await Future.wait(
-        toStart.map(
-          (url) => precacheImage(
-            NetworkImage(url),
-            context,
-            onError: (_, _) {},
-          ).timeout(_preloadTimeout, onTimeout: () {}),
-        ),
-      );
-
-      _inFlightImageUrls.removeAll(toStart);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      setState(() {
-        _settledImageUrls.addAll(toStart);
-      });
+      for (final url in urlsToPrefetch) {
+        precacheImage(
+          buildMenuItemImageProvider(url, memCacheWidth: memCacheWidth),
+          context,
+          onError: (_, _) {},
+        );
+      }
     });
   }
 
@@ -99,7 +83,7 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
         ? 1
         : ((totalItems - 1) ~/ kMenuItemsPerPage) + 1;
     final currentPage = ref.watch(menuPageProvider).clamp(1, totalPages);
-    final isCatalogLoading = visibleItems.isLoading;
+    final isInitialLoading = visibleItems.isLoading && !visibleItems.hasValue;
     final pageItems = (allItems != null && allItems.isNotEmpty)
         ? allItems.sublist(
             (currentPage - 1) * kMenuItemsPerPage,
@@ -109,14 +93,20 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
             ),
           )
         : const <MenuItem>[];
-    final pendingImageUrls = isCatalogLoading
-        ? const <String>[]
-        : _pendingNetworkUrls(pageItems);
+    if (!isInitialLoading && allItems != null && currentPage < totalPages) {
+      final nextStart = currentPage * kMenuItemsPerPage;
+      final nextEnd = (nextStart + kMenuItemsPerPage).clamp(0, allItems.length);
+      if (nextStart < nextEnd) {
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final estimatedCardWidth = isWide ? 220.0 : 180.0;
+        _prefetchNextPageImages(
+          allItems.sublist(nextStart, nextEnd),
+          memCacheWidth: bucketMenuImageWidth(estimatedCardWidth * dpr),
+        );
+      }
+    }
     final hasPagination =
-        !isCatalogLoading &&
-        allItems != null &&
-        allItems.isNotEmpty &&
-        pendingImageUrls.isEmpty;
+        !isInitialLoading && allItems != null && allItems.isNotEmpty;
     final viewMode = ref.watch(menuViewModeProvider);
 
     return Column(
@@ -185,12 +175,10 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: () async {
-              setState(() {
-                _settledImageUrls.clear();
-              });
+              _prefetchedImageKeys.clear();
               try {
                 ref.invalidate(brandsListProvider);
-                ref.invalidate(menuItemsProvider);
+                invalidateMenuCatalog(ref);
                 await ref.read(menuItemsProvider.future);
               } catch (_) {
                 // The catalog's error state provides the retry action.
@@ -208,7 +196,7 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
                     hasPagination ? KkfcSpace.s12 : bottomPadding,
                   ),
                   sliver: visibleItems.when(
-                    skipLoadingOnRefresh: false,
+                    skipLoadingOnRefresh: true,
                     loading: () => SliverToBoxAdapter(
                       child: MenuGridSkeleton(
                         isWide: isWide,
@@ -223,7 +211,7 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
                         actionLabel: 'Try again',
                         onAction: () {
                           ref.invalidate(brandsListProvider);
-                          ref.invalidate(menuItemsProvider);
+                          invalidateMenuCatalog(ref);
                         },
                       ),
                     ),
@@ -286,17 +274,7 @@ class _MenuCatalogViewState extends ConsumerState<MenuCatalogView> {
                             title: 'No menu items available',
                             body: 'No items found in this brand catalog.',
                             actionLabel: 'Refresh catalog',
-                            onAction: () => ref.invalidate(menuItemsProvider),
-                          ),
-                        );
-                      }
-
-                      if (pendingImageUrls.isNotEmpty) {
-                        _schedulePreload(pendingImageUrls);
-                        return SliverToBoxAdapter(
-                          child: MenuGridSkeleton(
-                            isWide: isWide,
-                            viewMode: viewMode,
+                            onAction: () => invalidateMenuCatalog(ref),
                           ),
                         );
                       }
