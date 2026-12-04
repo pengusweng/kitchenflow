@@ -1,0 +1,53 @@
+name: Notify Discord on Vercel production builds
+
+# Reports completed Vercel builds for the main (production) branch/environment to Discord.
+# Uses DISCORD_PROD_WEBHOOK_URL if set, otherwise falls back to DISCORD_WEBHOOK_URL.
+on:
+  status:
+  deployment_status:
+
+permissions:
+  contents: read
+  deployments: read
+
+jobs:
+  notify-discord:
+    name: Report Vercel production build to Discord
+    if: >-
+      (github.event_name == 'status' &&
+       (github.event.context == 'Vercel' || startsWith(github.event.context, 'Vercel')) &&
+       (github.event.state == 'success' ||
+        github.event.state == 'failure' ||
+        github.event.state == 'error')) ||
+      (github.event_name == 'deployment_status' &&
+       (github.event.deployment_status.state == 'success' ||
+        github.event.deployment_status.state == 'failure' ||
+        github.event.deployment_status.state == 'error') &&
+       (github.event.deployment.ref == 'main' ||
+        github.event.deployment.ref == 'refs/heads/main' ||
+        contains(format('{0}', github.event.deployment.environment), 'production')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout notification script
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Send Vercel production build status to Discord
+        uses: actions/github-script@v7
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_PROD_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_URL }}
+        with:
+          script: |
+            const { notifyVercelBuild } = require('./.github/scripts/notify-vercel-staging-discord.cjs');
+            await notifyVercelBuild({
+              github,
+              context,
+              core,
+              webhookUrl: process.env.DISCORD_WEBHOOK_URL,
+              targetBranch: 'main',
+              environmentLabel: 'Production',
+              secretName: 'DISCORD_PROD_WEBHOOK_URL / DISCORD_WEBHOOK_URL',
+            });
