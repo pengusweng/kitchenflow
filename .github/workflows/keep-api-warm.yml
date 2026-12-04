@@ -37,7 +37,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           # Override with a repository variable if the staging API moves.
-          STAGING_API_URL: ${{ vars.STAGING_API_URL || 'https://kitchenflow-staging.accela.moe' }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL || 'https://kitchenflow.accela.moe' }}
           DISCORD_WEBHOOK_URL: ${{ secrets.STAGING_HEALTH_DISCORD_WEBHOOK_URL }}
         with:
           script: |
