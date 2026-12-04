@@ -5,9 +5,9 @@ const DISCORD_WEBHOOK_RE = /^https:\/\/(?:discord|discordapp)\.com\/api\/webhook
 const VERCEL_HOST_RE = /(?:^|\.)vercel\.(?:com|app)$/i;
 
 const EMBED_STYLE = {
-  success: { title: 'Vercel Staging Build Succeeded', color: 0x166b3a },
-  failure: { title: 'Vercel Staging Build Failed', color: 0xb3261e },
-  error: { title: 'Vercel Staging Build Errored', color: 0xb3261e },
+  success: { suffix: 'Build Succeeded', color: 0x166b3a },
+  failure: { suffix: 'Build Failed', color: 0xb3261e },
+  error: { suffix: 'Build Errored', color: 0xb3261e },
 };
 
 function normalizeRef(ref) {
@@ -43,17 +43,22 @@ function isVercelCommitStatus(payload) {
   return isVercelUrl(payload?.target_url);
 }
 
-function isStagingDeployment(deployment, status) {
+function isTargetDeployment(deployment, status, targetBranch = 'staging', environmentLabel = 'Staging') {
   const ref = normalizeRef(deployment?.ref);
-  if (ref === 'staging') return true;
+  if (ref === targetBranch) return true;
 
   const envName = String(status?.environment || deployment?.environment || '');
-  return /\bstaging\b/i.test(envName);
+  const envPattern = new RegExp(`\\b${environmentLabel}\\b`, 'i');
+  return envPattern.test(envName);
 }
 
-async function isStagingCommitStatus(payload, github, context) {
+function isStagingDeployment(deployment, status) {
+  return isTargetDeployment(deployment, status, 'staging', 'Staging');
+}
+
+async function isTargetCommitStatus(payload, github, context, targetBranch = 'staging') {
   if (Array.isArray(payload?.branches) && payload.branches.length > 0) {
-    return payload.branches.some((branch) => branch?.name === 'staging');
+    return payload.branches.some((branch) => branch?.name === targetBranch);
   }
 
   if (payload?.sha && github?.rest?.repos?.listBranchesForHeadCommit && context?.repo?.owner && context?.repo?.repo) {
@@ -63,7 +68,7 @@ async function isStagingCommitStatus(payload, github, context) {
         repo: context.repo.repo,
         commit_sha: payload.sha,
       });
-      return Array.isArray(data) && data.some((branch) => branch?.name === 'staging');
+      return Array.isArray(data) && data.some((branch) => branch?.name === targetBranch);
     } catch {
       return false;
     }
@@ -86,6 +91,7 @@ function buildDiscordPayload({
   sha,
   ref,
   environment,
+  environmentLabel = 'Staging',
   description,
   deployUrl,
   logUrl,
@@ -98,8 +104,8 @@ function buildDiscordPayload({
   const repoUrl = repository?.html_url || `https://github.com/${repoName}`;
   const shortSha = sha ? sha.slice(0, 7) : 'unknown';
   const commitUrl = sha ? `${repoUrl}/commit/${sha}` : null;
-  const cleanRef = normalizeRef(ref) || 'staging';
-  const cleanEnv = environment || 'Staging';
+  const cleanRef = normalizeRef(ref) || environmentLabel.toLowerCase();
+  const cleanEnv = environment || environmentLabel;
 
   const fields = [
     { name: 'Branch', value: `\`${cleanRef}\``, inline: true },
@@ -142,7 +148,7 @@ function buildDiscordPayload({
     allowed_mentions: { parse: [] },
     embeds: [
       {
-        title: style.title,
+        title: `Vercel ${environmentLabel} ${style.suffix}`,
         ...(cleanDesc ? { description: cleanDesc } : {}),
         ...(deployUrl && state === 'success' ? { url: deployUrl } : logUrl ? { url: logUrl } : {}),
         color: style.color,
@@ -182,7 +188,16 @@ async function resolveCommitSummary(github, context, sha) {
   }
 }
 
-async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, fetchImpl = fetch }) {
+async function notifyVercelBuild({
+  github,
+  context,
+  core,
+  webhookUrl,
+  fetchImpl = fetch,
+  targetBranch = 'staging',
+  environmentLabel = 'Staging',
+  secretName = 'DISCORD_WEBHOOK_URL',
+}) {
   const payload = context?.payload || {};
   const isDeploymentEvent = Boolean(payload.deployment && payload.deployment_status);
   const isStatusEvent = !isDeploymentEvent && typeof payload.state === 'string' && typeof payload.context === 'string';
@@ -203,15 +218,18 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
       core.info('Skipping: deployment was not created by Vercel.');
       return { sent: false, reason: 'not_vercel' };
     }
-    if (!isStagingDeployment(deployment, status)) {
-      core.info(`Skipping: deployment ref "${deployment.ref}" / environment "${deployment.environment}" is not staging.`);
-      return { sent: false, reason: 'not_staging' };
+    if (!isTargetDeployment(deployment, status, targetBranch, environmentLabel)) {
+      core.info(
+        `Skipping: deployment ref "${deployment.ref}" / environment "${deployment.environment}" is not ${targetBranch}.`,
+      );
+      return { sent: false, reason: `not_${targetBranch}` };
     }
     eventDetails = {
       state: status.state,
       sha: typeof deployment.sha === 'string' ? deployment.sha : '',
       ref: deployment.ref,
-      environment: status.environment || deployment.environment || 'Staging',
+      environment: status.environment || deployment.environment || environmentLabel,
+      environmentLabel,
       description: status.description,
       deployUrl: status.environment_url || null,
       logUrl: status.log_url || status.target_url || null,
@@ -227,15 +245,16 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
       core.info(`Skipping: commit status "${payload.context}" is not from Vercel.`);
       return { sent: false, reason: 'not_vercel' };
     }
-    if (!(await isStagingCommitStatus(payload, github, context))) {
-      core.info('Skipping: commit status is not for the staging branch.');
-      return { sent: false, reason: 'not_staging' };
+    if (!(await isTargetCommitStatus(payload, github, context, targetBranch))) {
+      core.info(`Skipping: commit status is not for the ${targetBranch} branch.`);
+      return { sent: false, reason: `not_${targetBranch}` };
     }
     eventDetails = {
       state: payload.state,
       sha: typeof payload.sha === 'string' ? payload.sha : '',
-      ref: 'staging',
-      environment: 'Staging',
+      ref: targetBranch,
+      environment: environmentLabel,
+      environmentLabel,
       description: payload.description,
       deployUrl: null,
       logUrl: payload.target_url || null,
@@ -246,8 +265,7 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
 
   const trimmedWebhook = typeof webhookUrl === 'string' ? webhookUrl.trim() : '';
   if (!DISCORD_WEBHOOK_RE.test(trimmedWebhook)) {
-    const message =
-      'DISCORD_WEBHOOK_URL secret is missing or invalid. Add a Discord webhook URL under Repository Settings -> Secrets and variables -> Actions.';
+    const message = `${secretName} secret is missing or invalid. Add a Discord webhook URL under Repository Settings -> Secrets and variables -> Actions.`;
     core.setFailed(message);
     return { sent: false, reason: 'invalid_webhook' };
   }
@@ -271,13 +289,24 @@ async function notifyVercelStagingDiscord({ github, context, core, webhookUrl, f
   }
 
   core.info(
-    `Reported Vercel staging build (${eventDetails.state}) for ${eventDetails.sha.slice(0, 7) || 'unknown'} to Discord.`,
+    `Reported Vercel ${targetBranch} build (${eventDetails.state}) for ${eventDetails.sha.slice(0, 7) || 'unknown'} to Discord.`,
   );
   return { sent: true, state: eventDetails.state, payload: body };
 }
 
+async function notifyVercelStagingDiscord(options) {
+  return notifyVercelBuild({
+    ...options,
+    targetBranch: 'staging',
+    environmentLabel: 'Staging',
+    secretName: 'DISCORD_WEBHOOK_URL',
+  });
+}
+
 module.exports = notifyVercelStagingDiscord;
+module.exports.notifyVercelBuild = notifyVercelBuild;
 module.exports.buildDiscordPayload = buildDiscordPayload;
 module.exports.isStagingDeployment = isStagingDeployment;
+module.exports.isTargetDeployment = isTargetDeployment;
 module.exports.isVercelDeployment = isVercelDeployment;
 module.exports.isVercelCommitStatus = isVercelCommitStatus;

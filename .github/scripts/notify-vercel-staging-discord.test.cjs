@@ -361,3 +361,54 @@ test('throws on non-2xx Discord responses without exposing the webhook URL', asy
     },
   );
 });
+
+test('sends a green Production Discord embed when a Vercel commit status succeeds on main', async () => {
+  const core = makeCore();
+  const requests = [];
+  const fetchImpl = async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
+    return { ok: true, status: 204 };
+  };
+
+  const result = await notify.notifyVercelBuild({
+    github: null,
+    context: makeStatusContext({ branches: [{ name: 'main' }] }),
+    core,
+    webhookUrl: VALID_WEBHOOK,
+    fetchImpl,
+    targetBranch: 'main',
+    environmentLabel: 'Production',
+    secretName: 'DISCORD_PROD_WEBHOOK_URL / DISCORD_WEBHOOK_URL',
+  });
+
+  assert.equal(result.sent, true);
+  assert.equal(requests.length, 1);
+  const [embed] = requests[0].body.embeds;
+  assert.equal(embed.title, 'Vercel Production Build Succeeded');
+  assert.equal(embed.color, 0x166b3a);
+  assert.ok(embed.fields.some((f) => f.name === 'Branch' && f.value === '`main`'));
+  assert.ok(embed.fields.some((f) => f.name === 'Environment' && f.value === 'Production'));
+});
+
+test('skips staging commit status when notifyVercelBuild targets main (production)', async () => {
+  const core = makeCore();
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return { ok: true, status: 204 };
+  };
+
+  const result = await notify.notifyVercelBuild({
+    github: null,
+    context: makeStatusContext({ branches: [{ name: 'staging' }] }),
+    core,
+    webhookUrl: VALID_WEBHOOK,
+    fetchImpl,
+    targetBranch: 'main',
+    environmentLabel: 'Production',
+  });
+
+  assert.equal(result.sent, false);
+  assert.equal(result.reason, 'not_main');
+  assert.equal(calls, 0);
+});
