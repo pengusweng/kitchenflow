@@ -321,7 +321,7 @@ void main() {
     const brandGc = AssignedBrand(id: 'brand-gc', code: 'GC', name: 'Gamcheon');
 
     testWidgets(
-      'WT-MOB-KITCHEN-TIMER-010 single-brand ticket displays standard single brand row',
+      'WT-MOB-KITCHEN-TIMER-010 single-brand ticket omits brand row in KitchenTicketCard',
       (tester) async {
         final ticket = KitchenTicketData(
           ticketNumber: 'T-010',
@@ -342,19 +342,20 @@ void main() {
 
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-row-single')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-row-multi')),
           findsNothing,
         );
-        expect(find.text('KK'), findsOneWidget);
-        expect(find.text('King Kungs Kafé'), findsOneWidget);
+        expect(find.text('KK'), findsNothing);
+        expect(find.text('King Kungs Kafé'), findsNothing);
+        expect(find.text('Latte'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'WT-MOB-KITCHEN-TIMER-011 multi-brand ticket removes top brand badges in KitchenTicketCard as items are labeled by brand',
+      'WT-MOB-KITCHEN-TIMER-011 multi-brand ticket omits brand badges and brand group headers in KitchenTicketCard',
       (tester) async {
         final multiBrandTicket = KitchenTicketData(
           ticketNumber: 'T-020',
@@ -378,7 +379,6 @@ void main() {
           ),
         );
 
-        // Brands at the top are removed
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-row-multi')),
           findsNothing,
@@ -387,20 +387,21 @@ void main() {
           find.byKey(const ValueKey('kitchen-ticket-brand-row-single')),
           findsNothing,
         );
-
-        // Verify all brand group headers are present with items arranged by brand
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-group-kk')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-group-ai')),
-          findsOneWidget,
+          findsNothing,
         );
         expect(
           find.byKey(const ValueKey('kitchen-ticket-brand-group-gc')),
-          findsOneWidget,
+          findsNothing,
         );
+        expect(find.text('Iced Latte'), findsOneWidget);
+        expect(find.text('Inasal Pecho'), findsOneWidget);
+        expect(find.text('Samgyupsal Bowl'), findsOneWidget);
       },
     );
 

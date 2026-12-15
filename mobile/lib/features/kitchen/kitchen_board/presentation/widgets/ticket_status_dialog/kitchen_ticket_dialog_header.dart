@@ -310,27 +310,11 @@ class _KitchenTicketDialogHeaderState extends State<KitchenTicketDialogHeader> {
           ),
           const SizedBox(height: KkfcSpace.s12),
 
-          // Row 2: Brand badge + name and Channel + reference inline
-          Wrap(
-            spacing: KkfcSpace.s12,
-            runSpacing: KkfcSpace.s4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (!data.isMultiBrand)
-                IntrinsicWidth(
-                  child: KitchenTicketBrandRow(
-                    brand: data.brand,
-                    brands: data.effectiveBrands,
-                  ),
-                ),
-              IntrinsicWidth(
-                child: KitchenTicketChannelLine(
-                  channel: data.channel,
-                  reference: data.reference,
-                  useChannelSpecificIcon: true,
-                ),
-              ),
-            ],
+          // Row 2: Channel + reference inline
+          KitchenTicketChannelLine(
+            channel: data.channel,
+            reference: data.reference,
+            useChannelSpecificIcon: true,
           ),
           const SizedBox(height: KkfcSpace.s12),
 
