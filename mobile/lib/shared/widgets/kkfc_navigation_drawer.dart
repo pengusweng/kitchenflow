@@ -260,7 +260,13 @@ class KkfcNavigationDrawer extends ConsumerWidget {
             width: 180.0,
             height: 110.0,
             child: IgnorePointer(
-              child: CustomPaint(painter: HeaderWavesPainter()),
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  painter: HeaderWavesPainter(),
+                  isComplex: true,
+                  willChange: false,
+                ),
+              ),
             ),
           ),
 

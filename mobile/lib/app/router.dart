@@ -26,8 +26,9 @@ import '../features/kitchen/kitchen_board/presentation/pages/kitchen_board_scree
 import 'routes.dart';
 import 'theme/tokens.dart';
 
-/// Unified transition for top-level switchable screens in the navigation panel,
-/// matching the Recent Orders lateral slide, fade, and depth-parallax motion.
+/// Unified transition for top-level switchable screens in the navigation panel.
+/// Uses a single GPU-cached fade + subtle lateral slide without stacked
+/// secondary-route offscreen layers so screen switches stay smooth (>= 30 fps).
 CustomTransitionPage<void> _buildWorkspacePage({
   required LocalKey key,
   required Widget child,
@@ -35,8 +36,8 @@ CustomTransitionPage<void> _buildWorkspacePage({
   return CustomTransitionPage<void>(
     key: key,
     child: child,
-    transitionDuration: KkfcMotion.durLayout,
-    reverseTransitionDuration: KkfcMotion.durScreen,
+    transitionDuration: KkfcMotion.durScreen,
+    reverseTransitionDuration: const Duration(milliseconds: 200),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
       if (MediaQuery.disableAnimationsOf(context)) {
         return child;
@@ -46,40 +47,15 @@ CustomTransitionPage<void> _buildWorkspacePage({
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       );
-      final secondaryCurved = CurvedAnimation(
-        parent: secondaryAnimation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
 
-      // Primary entrance: lateral slide from right (+6%) with fade in
-      final Widget content = FadeTransition(
+      return FadeTransition(
         opacity: inCurve,
         child: SlideTransition(
           position: Tween<Offset>(
-            begin: const Offset(0.06, 0.0),
+            begin: const Offset(0.04, 0.0),
             end: Offset.zero,
           ).animate(inCurve),
-          child: child,
-        ),
-      );
-
-      // Coordinated depth parallax when pushing deeper:
-      // glides slightly left, subtly recedes in scale, and softly dims.
-      return SlideTransition(
-        position: Tween<Offset>(
-          begin: Offset.zero,
-          end: const Offset(-0.04, 0.0),
-        ).animate(secondaryCurved),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 1.0, end: 0.985).animate(secondaryCurved),
-          child: FadeTransition(
-            opacity: Tween<double>(
-              begin: 1.0,
-              end: 0.86,
-            ).animate(secondaryCurved),
-            child: content,
-          ),
+          child: RepaintBoundary(child: child),
         ),
       );
     },
@@ -190,8 +166,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage<void>(
             key: state.pageKey,
             child: MobileOrderFlowScreen(initialStep: initialStep),
-            transitionDuration: KkfcMotion.durLayout,
-            reverseTransitionDuration: KkfcMotion.durScreen,
+            transitionDuration: KkfcMotion.durScreen,
+            reverseTransitionDuration: const Duration(milliseconds: 200),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   if (MediaQuery.disableAnimationsOf(context)) {
@@ -203,19 +179,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                     curve: Curves.easeOutCubic,
                     reverseCurve: Curves.easeInCubic,
                   );
-                  final fadeCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: const Interval(0.0, 0.70, curve: Curves.easeOut),
-                    reverseCurve: const Interval(
-                      0.15,
-                      1.0,
-                      curve: Curves.easeIn,
-                    ),
-                  );
 
                   return SlideTransition(
                     position: Tween<Offset>(
-                      begin: const Offset(0.07, 0.0),
+                      begin: const Offset(0.06, 0.0),
                       end: Offset.zero,
                     ).animate(moveCurve),
                     child: ScaleTransition(
@@ -224,35 +191,8 @@ final routerProvider = Provider<GoRouter>((ref) {
                         end: 1.0,
                       ).animate(moveCurve),
                       child: FadeTransition(
-                        opacity: fadeCurve,
-                        child: AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, content) {
-                            final inFlight =
-                                animation.value > 0.0 && animation.value < 1.0;
-                            if (!inFlight) {
-                              return content!;
-                            }
-                            final shadowStrength =
-                                (1.0 - (animation.value - 0.5).abs() * 2.0)
-                                    .clamp(0.0, 1.0);
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KkfcElevation.shadowColor.withValues(
-                                      alpha: 0.16 * shadowStrength,
-                                    ),
-                                    blurRadius: 28.0,
-                                    offset: const Offset(-6.0, 0.0),
-                                  ),
-                                ],
-                              ),
-                              child: content,
-                            );
-                          },
-                          child: child,
-                        ),
+                        opacity: moveCurve,
+                        child: RepaintBoundary(child: child),
                       ),
                     ),
                   );
@@ -289,8 +229,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage<void>(
             key: state.pageKey,
             child: CheckoutScreen(order: order),
-            transitionDuration: KkfcMotion.durLayout,
-            reverseTransitionDuration: KkfcMotion.durScreen,
+            transitionDuration: KkfcMotion.durScreen,
+            reverseTransitionDuration: const Duration(milliseconds: 200),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
                   if (MediaQuery.disableAnimationsOf(context)) {
@@ -302,59 +242,15 @@ final routerProvider = Provider<GoRouter>((ref) {
                     curve: Curves.easeOutCubic,
                     reverseCurve: Curves.easeInCubic,
                   );
-                  final fadeCurve = CurvedAnimation(
-                    parent: animation,
-                    curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
-                    reverseCurve: const Interval(
-                      0.2,
-                      1.0,
-                      curve: Curves.easeIn,
-                    ),
-                  );
 
-                  // Subtle navy elevation shadow along the incoming edge while in flight
-                  // so Checkout feels like a physical surface gliding over Recent Orders.
                   return SlideTransition(
                     position: Tween<Offset>(
-                      begin: const Offset(0.08, 0.0),
+                      begin: const Offset(0.06, 0.0),
                       end: Offset.zero,
                     ).animate(moveCurve),
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.985,
-                        end: 1.0,
-                      ).animate(moveCurve),
-                      child: FadeTransition(
-                        opacity: fadeCurve,
-                        child: AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, content) {
-                            final inFlight =
-                                animation.value > 0.0 && animation.value < 1.0;
-                            if (!inFlight) {
-                              return content!;
-                            }
-                            final shadowStrength =
-                                (1.0 - (animation.value - 0.5).abs() * 2.0)
-                                    .clamp(0.0, 1.0);
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KkfcElevation.shadowColor.withValues(
-                                      alpha: 0.16 * shadowStrength,
-                                    ),
-                                    blurRadius: 28.0,
-                                    offset: const Offset(-6.0, 0.0),
-                                  ),
-                                ],
-                              ),
-                              child: content,
-                            );
-                          },
-                          child: child,
-                        ),
-                      ),
+                    child: FadeTransition(
+                      opacity: moveCurve,
+                      child: RepaintBoundary(child: child),
                     ),
                   );
                 },
