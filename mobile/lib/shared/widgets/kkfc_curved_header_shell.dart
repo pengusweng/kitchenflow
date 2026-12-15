@@ -197,7 +197,7 @@ class _KkfcCurvedHeaderShellState extends State<KkfcCurvedHeaderShell> {
       header = widget.headerWrapper!(context, header);
     }
 
-    Widget sheetChild = widget.body;
+    Widget sheetChild = RepaintBoundary(child: widget.body);
     if (widget.listenToBodyScroll) {
       sheetChild = NotificationListener<ScrollNotification>(
         onNotification: controller.handleScroll,

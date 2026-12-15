@@ -17,14 +17,29 @@ class _FadeSlideInState extends State<FadeSlideIn>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: MenuMotion.medium,
+    duration: const Duration(milliseconds: 180),
   );
   late final Animation<double> _curve = CurvedAnimation(
     parent: _controller,
     curve: MenuMotion.curve,
   );
+  late final Animation<Offset> _slide = Tween<Offset>(
+    begin: const Offset(0, 0.04),
+    end: Offset.zero,
+  ).animate(_curve);
   Timer? _timer;
   bool _started = false;
+  bool _completed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted && !_completed) {
+        setState(() => _completed = true);
+      }
+    });
+  }
 
   @override
   void didChangeDependencies() {
@@ -33,11 +48,16 @@ class _FadeSlideInState extends State<FadeSlideIn>
     _started = true;
     if (context.reduceMotion) {
       _controller.value = 1;
+      _completed = true;
     } else {
-      final delay = Duration(milliseconds: 40 * widget.index.clamp(0, 10));
-      _timer = Timer(delay, () {
-        if (mounted) _controller.forward();
-      });
+      final delay = Duration(milliseconds: 25 * widget.index.clamp(0, 4));
+      if (delay == Duration.zero) {
+        _controller.forward();
+      } else {
+        _timer = Timer(delay, () {
+          if (mounted) _controller.forward();
+        });
+      }
     }
   }
 
@@ -50,14 +70,14 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   Widget build(BuildContext context) {
+    if (_completed) {
+      return widget.child;
+    }
     return FadeTransition(
       opacity: _curve,
       child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.06),
-          end: Offset.zero,
-        ).animate(_curve),
-        child: widget.child,
+        position: _slide,
+        child: RepaintBoundary(child: widget.child),
       ),
     );
   }

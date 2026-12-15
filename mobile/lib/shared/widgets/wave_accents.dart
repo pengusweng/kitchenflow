@@ -195,7 +195,7 @@ class CanvasWavesPainter extends CustomPainter {
     canvas.drawPath(path4, fill4);
 
     // =========================================================================
-    // CONTOUR ACCENTS: Hand-crafted Precision Stroke Lines
+    // CONTOUR ACCENTS: Key ridge strokes (simplified for fast rasterization)
     // =========================================================================
 
     // Contour 1: Tracing the ridge of Wave 1
@@ -205,104 +205,20 @@ class CanvasWavesPainter extends CustomPainter {
       ..cubicTo(w * 0.64, h * 0.72, w * 0.78, h * 0.78, w * 0.90, h * 0.68)
       ..cubicTo(w * 0.95, h * 0.63, w * 0.98, h * 0.60, w, h * 0.58);
 
-    final strokePaint1 = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [Color(0x15A8562A), Color(0x45A8562A), Color(0x20C5A28D)],
-      ).createShader(rect);
-    canvas.drawPath(strokePath1, strokePaint1);
-
-    // Contour 2: Harmonic Echo line floating above Wave 1
-    final strokePath2 = Path()
-      ..moveTo(0, h * 0.87)
-      ..cubicTo(w * 0.18, h * 0.81, w * 0.32, h * 0.85, w * 0.48, h * 0.77)
-      ..cubicTo(w * 0.64, h * 0.69, w * 0.78, h * 0.75, w * 0.90, h * 0.65)
-      ..cubicTo(w * 0.95, h * 0.60, w * 0.98, h * 0.57, w, h * 0.55);
-
-    final strokePaint2 = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.9
-      ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [Color(0x05C5A28D), Color(0x30C5A28D), Color(0x05C5A28D)],
-      ).createShader(rect);
-    canvas.drawPath(strokePath2, strokePaint2);
-
-    // Contour 3: Tracing the ridge of Wave 2
-    final strokePath3 = Path()
-      ..moveTo(w * 0.18, h)
-      ..cubicTo(w * 0.32, h * 0.88, w * 0.46, h * 0.82, w * 0.60, h * 0.85)
-      ..cubicTo(w * 0.74, h * 0.88, w * 0.86, h * 0.74, w, h * 0.68);
-
-    final strokePaint3 = Paint()
+    final strokePaint = Paint()
       ..isAntiAlias = true
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.1
       ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomLeft,
-        end: Alignment.topRight,
-        colors: [Color(0x10B86843), Color(0x48B86843), Color(0x20A8562A)],
-      ).createShader(rect);
-    canvas.drawPath(strokePath3, strokePaint3);
+      ..color = const Color(0x30A8562A);
+    canvas.drawPath(strokePath1, strokePaint);
 
-    // Contour 4: Tracing the ridge of Wave 3 (Warm copper foreground crest)
-    final strokePath4 = Path()
+    // Contour 2: Tracing the ridge of Wave 3 (Warm copper foreground crest)
+    final strokePath2 = Path()
       ..moveTo(w * 0.42, h)
       ..cubicTo(w * 0.58, h * 0.91, w * 0.70, h * 0.84, w * 0.82, h * 0.86)
       ..cubicTo(w * 0.91, h * 0.88, w * 0.96, h * 0.80, w, h * 0.78);
-
-    final strokePaint4 = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(
-        begin: Alignment.bottomCenter,
-        end: Alignment.topRight,
-        colors: [Color(0x20A8562A), Color(0x55A8562A), Color(0x15A8562A)],
-      ).createShader(rect);
-    canvas.drawPath(strokePath4, strokePaint4);
-
-    // Contour 5: Top-Left Aura contour stroke
-    final strokePath5 = Path()
-      ..moveTo(w * 0.36, 0)
-      ..cubicTo(w * 0.28, h * 0.14, w * 0.22, h * 0.22, w * 0.12, h * 0.30)
-      ..cubicTo(w * 0.06, h * 0.35, w * 0.02, h * 0.40, 0, h * 0.44);
-
-    final strokePaint5 = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..strokeCap = StrokeCap.round
-      ..shader = const LinearGradient(
-        begin: Alignment.topRight,
-        end: Alignment.bottomLeft,
-        colors: [Color(0x35C5A28D), Color(0x15DDD6C9)],
-      ).createShader(rect);
-    canvas.drawPath(strokePath5, strokePaint5);
-
-    // Contour 6: Inner Top-Left echo arc
-    final strokePath6 = Path()
-      ..moveTo(w * 0.26, 0)
-      ..cubicTo(w * 0.20, h * 0.10, w * 0.15, h * 0.16, w * 0.08, h * 0.22)
-      ..cubicTo(w * 0.04, h * 0.26, w * 0.01, h * 0.29, 0, h * 0.32);
-
-    final strokePaint6 = Paint()
-      ..isAntiAlias = true
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8
-      ..strokeCap = StrokeCap.round
-      ..color = const Color(0x20DDD6C9);
-    canvas.drawPath(strokePath6, strokePaint6);
+    canvas.drawPath(strokePath2, strokePaint);
   }
 
   @override
@@ -316,9 +232,15 @@ class KkfcCanvasWaves extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(color: KkfcColors.canvas),
-      child: CustomPaint(painter: CanvasWavesPainter()),
+    return const RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: KkfcColors.canvas),
+        child: CustomPaint(
+          painter: CanvasWavesPainter(),
+          isComplex: true,
+          willChange: false,
+        ),
+      ),
     );
   }
 }
@@ -332,9 +254,15 @@ class KkfcHeaderWaves extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: const CustomPaint(painter: HeaderWavesPainter()),
+    return RepaintBoundary(
+      child: SizedBox(
+        width: width,
+        child: const CustomPaint(
+          painter: HeaderWavesPainter(),
+          isComplex: true,
+          willChange: false,
+        ),
+      ),
     );
   }
 }

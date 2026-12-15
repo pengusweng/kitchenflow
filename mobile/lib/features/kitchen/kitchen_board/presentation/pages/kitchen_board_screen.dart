@@ -47,10 +47,6 @@ class KitchenBoardScreen extends ConsumerStatefulWidget {
 class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _entranceController;
-  late final Animation<double> _headerFade;
-  late final Animation<Offset> _headerSlide;
-  late final Animation<double> _toolbarFade;
-  late final Animation<Offset> _toolbarSlide;
   late final Animation<double> _boardFade;
   late final Animation<Offset> _boardSlide;
 
@@ -60,41 +56,16 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
     WidgetsBinding.instance.addObserver(this);
     _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 520),
+      duration: const Duration(milliseconds: 180),
     );
-    _headerFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
-    );
-    _headerSlide =
-        Tween<Offset>(begin: const Offset(0, -0.06), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
-          ),
-        );
-    _toolbarFade = CurvedAnimation(
-      parent: _entranceController,
-      curve: const Interval(0.08, 0.65, curve: Curves.easeOutCubic),
-    );
-    _toolbarSlide =
-        Tween<Offset>(begin: const Offset(0, -0.04), end: Offset.zero).animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Interval(0.08, 0.65, curve: Curves.easeOutCubic),
-          ),
-        );
     _boardFade = CurvedAnimation(
       parent: _entranceController,
-      curve: const Interval(0.14, 1.0, curve: Curves.easeOutCubic),
+      curve: Curves.easeOutCubic,
     );
-    _boardSlide = Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero)
-        .animate(
-          CurvedAnimation(
-            parent: _entranceController,
-            curve: const Interval(0.14, 1.0, curve: Curves.easeOutCubic),
-          ),
-        );
+    _boardSlide = Tween<Offset>(
+      begin: const Offset(0, 0.02),
+      end: Offset.zero,
+    ).animate(_boardFade);
   }
 
   @override
@@ -145,30 +116,19 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
         title: 'Kitchen',
         role: roleLabel,
         showLogout: widget.showLogout,
-        headerWrapper: (context, header) => SlideTransition(
-          position: _headerSlide,
-          child: FadeTransition(opacity: _headerFade, child: header),
-        ),
         body: ColoredBox(
           color: KkfcColors.canvas,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SlideTransition(
-                position: _toolbarSlide,
-                child: FadeTransition(
-                  opacity: _toolbarFade,
-                  child: KitchenBoardToolbar(
-                    activeCount: boardState.activeCount,
-                    updatedAt: boardState.updatedAt,
-                    isRefreshing:
-                        boardState.isRefreshing || boardState.isLoading,
-                    isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
-                    readOnlyText: 'QC check and handover only',
-                    onRefresh: () =>
-                        ref.read(kitchenBoardProvider.notifier).refresh(),
-                  ),
-                ),
+              KitchenBoardToolbar(
+                activeCount: boardState.activeCount,
+                updatedAt: boardState.updatedAt,
+                isRefreshing: boardState.isRefreshing || boardState.isLoading,
+                isReadOnly: userRole?.isKitchenReadOnlyExceptQc ?? false,
+                readOnlyText: 'QC check and handover only',
+                onRefresh: () =>
+                    ref.read(kitchenBoardProvider.notifier).refresh(),
               ),
               AnimatedSwitcher(
                 duration: reduceMotion ? Duration.zero : KkfcMotion.durOverlay,
@@ -206,25 +166,27 @@ class _KitchenBoardScreenState extends ConsumerState<KitchenBoardScreen>
                         position: _boardSlide,
                         child: FadeTransition(
                           opacity: _boardFade,
-                          child: KitchenBoardLanesView(
-                            state: boardState,
-                            userRole: userRole,
-                            canPassQc: userRole?.canPassQc ?? false,
-                            onTicketAction: (ticket) =>
-                                showKitchenTicketStatusDialog(
-                                  context,
-                                  ticket: ticket,
-                                  imagePicker: widget.imagePicker,
-                                  onPickImage: widget.onPickImage,
-                                ),
-                            onTicketDetails:
-                                widget.onTicketDetails ??
-                                (ticket) => showKitchenTicketStatusDialog(
-                                  context,
-                                  ticket: ticket,
-                                  imagePicker: widget.imagePicker,
-                                  onPickImage: widget.onPickImage,
-                                ),
+                          child: RepaintBoundary(
+                            child: KitchenBoardLanesView(
+                              state: boardState,
+                              userRole: userRole,
+                              canPassQc: userRole?.canPassQc ?? false,
+                              onTicketAction: (ticket) =>
+                                  showKitchenTicketStatusDialog(
+                                    context,
+                                    ticket: ticket,
+                                    imagePicker: widget.imagePicker,
+                                    onPickImage: widget.onPickImage,
+                                  ),
+                              onTicketDetails:
+                                  widget.onTicketDetails ??
+                                  (ticket) => showKitchenTicketStatusDialog(
+                                    context,
+                                    ticket: ticket,
+                                    imagePicker: widget.imagePicker,
+                                    onPickImage: widget.onPickImage,
+                                  ),
+                            ),
                           ),
                         ),
                       ),

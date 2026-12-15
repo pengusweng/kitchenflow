@@ -66,9 +66,8 @@ class KitchenBoardLaneColumn extends StatelessWidget {
       final cards = <Widget>[
         for (var i = 0; i < tickets.length; i++) ...[
           if (i > 0) const SizedBox(height: KkfcSpace.s12),
-          _AnimatedTicketEntry(
+          RepaintBoundary(
             key: ValueKey('ticket-entry-${tickets[i].kitchenTicketId}'),
-            index: i,
             child: _buildTicketCard(tickets[i]),
           ),
         ],
@@ -165,106 +164,6 @@ class KitchenBoardLaneColumn extends StatelessWidget {
       onDetails: onTicketDetails != null
           ? () => onTicketDetails!(boardTicket)
           : null,
-    );
-  }
-}
-
-/// Animates each kitchen ticket card into its lane with a staggered `18ms`
-/// offset (capped at [KkfcMotion.staggerMaxRows]) and a subtle `6px` vertical
-/// rise ([KkfcMotion.peerOffset]) over [KkfcMotion.durLayout] (`320ms`).
-class _AnimatedTicketEntry extends StatefulWidget {
-  const _AnimatedTicketEntry({
-    super.key,
-    required this.index,
-    required this.child,
-  });
-
-  final int index;
-  final Widget child;
-
-  @override
-  State<_AnimatedTicketEntry> createState() => _AnimatedTicketEntryState();
-}
-
-class _AnimatedTicketEntryState extends State<_AnimatedTicketEntry>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fade;
-  late final Animation<double> _translateY;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-    final staggerDelayMs =
-        widget.index.clamp(0, KkfcMotion.staggerMaxRows) *
-        KkfcMotion.stagger.inMilliseconds;
-    final totalDurationMs =
-        KkfcMotion.durLayout.inMilliseconds + staggerDelayMs;
-    _controller = AnimationController(
-      vsync: this,
-      duration: Duration(milliseconds: totalDurationMs),
-    );
-    final delayFraction = staggerDelayMs / totalDurationMs.toDouble();
-    final curved = CurvedAnimation(
-      parent: _controller,
-      curve: Interval(
-        delayFraction.clamp(0.0, 0.75),
-        1.0,
-        curve: KkfcMotion.easeOut,
-      ),
-    );
-    final springCurved = CurvedAnimation(
-      parent: _controller,
-      curve: Interval(
-        delayFraction.clamp(0.0, 0.75),
-        1.0,
-        curve: KkfcMotion.easeSpring,
-      ),
-    );
-    _fade = curved;
-    _translateY = Tween<double>(
-      begin: KkfcMotion.peerOffset,
-      end: 0.0,
-    ).animate(curved);
-    _scale = Tween<double>(begin: 0.98, end: 1.0).animate(springCurved);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_controller.isAnimating && !_controller.isCompleted) {
-      if (MediaQuery.disableAnimationsOf(context)) {
-        _controller.value = 1.0;
-      } else {
-        _controller.forward();
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (context, child) {
-        if (_controller.isCompleted) {
-          return child!;
-        }
-        return Opacity(
-          opacity: _fade.value.clamp(0.0, 1.0),
-          child: Transform.translate(
-            offset: Offset(0, _translateY.value),
-            child: Transform.scale(scale: _scale.value, child: child),
-          ),
-        );
-      },
     );
   }
 }
